@@ -117,6 +117,20 @@ def cover_fig(a):
             f'<figcaption>{cap}</figcaption></figure>')
 
 
+def worked_table(a):
+    """"What worked" and "What did not work" as one two-column table, the two lists side by side (Steven, 2026-11-28).
+    On a phone the columns stack, each under its own heading. The old anchors #worked and #did-not stay."""
+    w, d = a.get("worked", []), a.get("didnt", [])
+    if not w and not d:
+        return ""
+    def cell(items, h, cid):
+        li = "".join(f"<li>{x}</li>" for x in items) or "<li>Nothing recorded.</li>"
+        return f'<td id="{cid}" data-h="{h}"><ul class="l">{li}</ul></td>'
+    t = (f'<div class="tablewrap wd"><table class="wdt"><thead><tr><th scope="col">What worked</th><th scope="col">What did not work</th></tr></thead>'
+         f'<tbody><tr>{cell(w, "What worked", "worked-list")}{cell(d, "What did not work", "did-not")}</tr></tbody></table></div>')
+    return f'<section id="worked"><h2>What worked and what did not</h2>{t}{after(a, "worked")}{after(a, "didnt")}</section>'
+
+
 def article_body(a, i):
     craft, team = P[a["author"]]
     who = "Steven, the creative director, made this call." if a["author"] == "Steven" else (
@@ -126,6 +140,11 @@ def article_body(a, i):
            cover_fig(a), f'<p class="finding">{a["lede"]}</p>', after(a, "top")]
     for key, label in SECTIONS:
         items = a.get(key, [])
+        if key == "didnt":
+            continue  # shares one table with "worked"
+        if key == "worked":
+            out.append(worked_table(a))
+            continue
         if not items:
             continue
         sid = {"did": "did", "worked": "worked", "didnt": "did-not", "learnings": "learnings"}[key]

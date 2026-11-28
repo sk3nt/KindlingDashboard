@@ -630,3 +630,71 @@ table.ctab{border-collapse:separate;border-spacing:0;min-width:1240px;width:100%
 .t-article main p.small{font-size:15px;line-height:1.55}
 .t-article .xh3{margin:30px 0 4px}
 @media (max-width:760px){.author{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}.author a.team{grid-column:2;padding:8px 0}.t-article .band h1{font-size:34px}}
+
+/* ======================================================================================================
+   One image per row, on every page (Steven, 2026-11-28). Galleries, strips, pairs and grids are one column of
+   large images, each with its caption under it. Exceptions: the character images table (.ctab) and the blog card
+   grid (.bgrid). Before and after: before above after, the caption says which is which.
+   ====================================================================================================== */
+.pair,.gal,.wfig .gal,ol.cstrip,ol.astrip,ol.vstrip,ol.envref,ol.lookdirs,.char .pics,.sketches,.gallery,.previs,.wide,.journey,.chain,.guides,.hub{grid-template-columns:minmax(0,1fr)!important}
+.journey img,.chain img,.guides img,.previs img,.gallery img{width:auto;max-width:100%;height:auto;max-height:85vh}
+.gallery>*,.char .pics .plate{grid-column:auto!important}
+.pair{gap:26px}
+.pair figure{display:block}
+.pair a.im{display:block}
+.pair img{height:auto;max-height:85vh}
+.gal{gap:10px}
+ol.cstrip{gap:26px}
+.cc{display:flex;flex-direction:column;padding:10px 10px 12px}
+.cc>.im,.cc>.gen{order:1}
+.cc>.cl{order:2;margin:10px 2px 0}
+.cc>*:not(.im):not(.gen):not(.cl){order:3}
+.cc .im,ol.envref .im,ol.lookdirs .im,.stylehero .im{height:auto;max-height:none}
+.cc .im img{width:auto;max-width:100%;height:auto;max-height:85vh}
+.sketches img,.char .pics .poster img,.g-quarter img{aspect-ratio:auto;object-fit:contain}
+figure img,a.im img{max-width:100%}
+.im.gen,.cc .gen{height:120px}
+/* nothing sticks out of its column (Steven, 2026-11-28): the hero and wide figures stay inside the reading column */
+.hero,.wfig{width:auto;max-width:100%;left:auto;transform:none;position:static}
+.hero figcaption,.wfig h3{max-width:none}
+.hero{margin:0 0 40px}
+main code,main pre,main a{overflow-wrap:anywhere}
+main pre{white-space:pre-wrap}
+main img{max-width:100%}
+@media (max-width:760px){.bfilters{margin-right:0;padding-right:0}ol.cstrip,ol.astrip{grid-template-columns:minmax(0,1fr)!important}.cc .im,.im.gen{height:auto}}
+/* "What worked" and "What did not work": one table, two lists side by side; stacked with their headings on a phone */
+table.wdt{width:100%;border-collapse:collapse;table-layout:fixed;margin:14px 0 0}
+table.wdt th{text-align:left;font-size:17px;padding:0 18px 10px 0;border-bottom:2px solid var(--ash);color:#fff;width:50%}
+table.wdt th+th,table.wdt td+td{padding-left:22px;border-left:1px solid var(--ash-2)}
+table.wdt td{vertical-align:top;padding:14px 18px 0 0}
+table.wdt ul.l{margin:0;padding-left:20px}
+table.wdt th:first-child{color:#7FD19B}table.wdt th+th{color:#F2917F}
+@media (max-width:760px){table.wdt thead{display:none}table.wdt,table.wdt tbody,table.wdt tr,table.wdt td{display:block;width:auto}
+ table.wdt td+td{padding-left:0;border-left:0;margin-top:22px}
+ table.wdt td::before{content:attr(data-h);display:block;font-weight:700;font-size:17px;padding-bottom:8px;margin-bottom:10px;border-bottom:2px solid var(--ash)}
+ table.wdt td:first-child::before{color:#7FD19B}table.wdt td+td::before{color:#F2917F}}
+/* ---------- vehicles: every version of every craft, one per row (tools/build_engine_vehicles.py) ---------- */
+ul.vsum{list-style:none;margin:10px 0 0;padding:0;max-width:820px;border-top:2px solid var(--slag)}
+ul.vsum li{padding:8px 0;border-bottom:1px solid var(--ash-2);font-size:15.5px}
+ul.vsum li a{font-weight:700;margin-right:6px}
+ul.vsum li span{color:var(--slag-soft)}
+ol.vlist{list-style:none;margin:16px 0 0;padding:0;max-width:1100px}
+.ver{margin:0 0 44px;padding:0}
+.ver figure{margin:0}
+.ver a.im{background:var(--slag);display:flex;justify-content:center}
+.ver img{display:block;width:auto;max-width:100%;height:auto;max-height:85vh}
+.ver figcaption{max-width:none;font-size:15.5px;color:var(--slag);margin-top:10px}
+.ver .vh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:4px}
+.ver .vh b{font-size:17px}
+.ver .vt{color:var(--slag-soft);font-size:14.5px}
+.ver .vf{display:block;margin-top:4px;font-size:13.5px;color:var(--slag-soft)}
+.ver .vf code{font-size:12.5px}
+.ver.kept{border-left:6px solid var(--mustard);padding-left:14px}
+.ver .vpr{margin-top:10px;background:var(--chalk);padding:8px 12px}
+.ver .vpr summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.ver .vpr .snip{font-size:13.5px}
+.ver .vpr .more{margin:0}
+.ny{background:var(--chalk);border-left:6px solid var(--slate);padding:10px 14px;max-width:900px;font-size:15.5px}
+.vcraft{margin-top:46px}
+.gal a.im,.pair a.im,.journey a.im,.chain a.im,.guides a.im,.previs a.im,.gallery a.im,.sketches a.im{display:flex;justify-content:center;align-items:center}
+.gal img,.pair img{width:auto;max-width:100%;height:auto;max-height:85vh}

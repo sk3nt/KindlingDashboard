@@ -82,3 +82,33 @@ Notes on dates and facts (for Steven or the chat integrator):
 - Harness table: the faces page says skin drift "up to 25"; the prompt file says 23 (sheet 3). Kept the page's table.
 - Team page: Nora's line read "Nils, dialogue" (a rename slip); restored to "Lore, dialogue" per docs/crafts.md.
 - Terrain "Area map" sketch is a drawn area map built from Steven's sketches, not his hand sketch; captions fixed.
+
+# Run 3: one image per row, all vehicles, worked/did-not table, margins (Ilse v2, 2026-11-28, base dcd6ce0)
+Kept from dcd6ce0: the 16:9 card covers in img/blog/ and the "<name> AI" bylines.
+- **One image per row, every page** (Steven): `shared/site.css` end block turns every gallery, strip, pair and grid
+  (.pair, .gal, ol.cstrip/astrip/vstrip/envref/lookdirs, .journey, .chain, .guides, .previs, .gallery, .sketches,
+  .wide, .char .pics, Home .hub) into one column of large images (max 85vh, centred), caption under each (.cc label
+  moved under its image). Exceptions as Steven confirmed: the character table (.ctab) and the blog card grid (.bgrid).
+  This overrides the persona's "pairs sit side by side". Before and after: faces sheets now say "Before: as
+  generated" above "After: normalised"; terrain hillshades say Before/After (`tools/blocks.py`).
+- **Vehicles** (`tools/build_engine_vehicles.py` rewritten): all 28 images in the game repo's Production/Ideas/Vehicles
+  (a913c44e-image.png skipped: byte-identical to HoverQuad v4-style3; the builder stops if that changes or if a new
+  file is not listed). Faction craft 19 (Hollow ribbon 3, Deepwood crystal 3, Lampwrights ring 6, crown flower 2,
+  Snowline stone-shard 5, v3 Kept), exploration 2, before the fresh start 7 (hover quad 4, v1 Rejected; hover bike 2;
+  skimmer 1, Rejected). Times and prompts from game repo git: the prompt is the file as it stood at the commit that
+  added the image (its parent when that commit also rewrote the prompts). Webp in img/vehicles/ (1100 px box, -full at
+  original size, at most 1672 px; nothing is larger than 2400). Old five *-concept images removed. "Generate"
+  placeholders gone; "Not generated yet" lines instead. Blog article updated (27 Nov exploration, 28 Nov real batches,
+  times from git log; the file times match).
+- **What worked / What did not**: one two-column table per article (`worked_table` in `tools/build_blog.py`), the two
+  lists side by side, stacked with their headings under 760 px; #worked and #did-not anchors kept.
+- **Margins**: hero and wide figures now stay inside the reading column; the phone filter strip no longer bleeds;
+  code, links and pre wrap. New `tools/check_layout.py` (headless Chrome; 1400 and 2400 are window widths, 390 is a
+  390 px iframe): overflow against `<main>` and the viewport, and two content images sharing a row.
+- Also: terrain page heading "Sketches and design" read "Steven's hand sketches first" after the sketches were
+  removed; now "Design".
+- Checks: check_site OK (60 pages, 336 images, 123/123 old anchors); check_layout 0 overflows and 0 shared rows at
+  390, 1400, 2400 and also 360, 760, 1100, 2560; build_all twice byte-identical; screenshots read at 1400 and 390
+  (blog index, face calisthenics, vehicles article, vehicles page, terrain, Discovery).
+- Unverified: Snowline v3's prompt (the commit names none; the page shows EDIT-SNOWLINE-v2b, the edit filed with v2b,
+  and says so). Hover bike v1 and v2 share one commit, so one prompt is shown for both.

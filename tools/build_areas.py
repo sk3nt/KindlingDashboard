@@ -131,7 +131,7 @@ def build_terrain():
     hist, v55 = B.TERRAIN_HISTORY, B.TERRAIN_V55
     body = f'''<h1>Level and world: terrain</h1>
 <p class="lede">The 8 by 8 km island terrain. The scripted pass is frozen at v5.5 and imported into Unity. What is left is looking at it, then fixing the south-west face and the textures.</p>
-<section id="design"><h2>Sketches and design</h2><p>Where the island comes from: Steven's hand sketches first, then the design blueprint the terrain follows and the aerial concept.</p>{B.terrain_design()}</section>
+<section id="design"><h2>Design</h2><p>Where the island comes from: the design blueprint the terrain follows, then the aerial concept.</p>{B.terrain_design()}</section>
 <section id="status"><h2>Where it stands</h2>
 <p><span class="chip proven">Frozen</span> v5.5 is the final scripted terrain pass (27 November). Unity import works: 64 tiles with identical edges, splat weights sum to 1.</p>
 <table class="t"><tr><th>Item</th><th>State</th></tr>

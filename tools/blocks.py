@@ -48,8 +48,8 @@ def faces_sheets(chip):
         v = "".join(f'<li><span>{E(t)}</span>{chip(*VERDICT[c])}</li>' for t, c in vs)
         rows.append(
             f'<div class="sheetset" id="{key}"><h3>{E(name)} <small>{E(tot)}</small></h3><div class="pair">'
-            + fig(F + key + "-original.webp", f"{name}, as generated", "As generated: the Gemini original, 2528 by 1696.", F + key + "-original-full.webp")
-            + fig(F + key + ".webp", f"{name}, normalised", "Normalised by the harness: 768 px frames, base grey, matched scale and skin.")
+            + fig(F + key + "-original.webp", f"{name}, as generated", "<b>Before:</b> as generated, the Gemini original, 2528 by 1696.", F + key + "-original-full.webp")
+            + fig(F + key + ".webp", f"{name}, normalised", "<b>After:</b> normalised by the harness, 768 px frames, base grey, matched scale and skin.")
             + f'</div><ul class="verdict">{v}</ul></div>')
     return "".join(rows)
 
@@ -110,7 +110,7 @@ VIEWS = [("view-castle-cliff-from-sea", "Castle from the sea. Judge: does the he
          ("view-west-tarns", "West tarns"),
          ("view-badland-gullies", "Badland gullies"),
          ("view-world-from-south", "Whole island from the south")]
-MAPS = [("hillshade-before", "Hillshade before the v5.5 pass"), ("hillshade-after", "Hillshade after: castle crag varied, pool one level"),
+MAPS = [("hillshade-before", "Before: hillshade before the v5.5 pass"), ("hillshade-after", "After: hillshade after the v5.5 pass, castle crag varied, pool one level"),
         ("paths-overview", "Routes and streams over hillshade"), ("splat-world", "Ground materials, whole map"),
         ("splat-episode01-km", "Ground materials, Episode 01 kilometre"), ("vegetation-world", "Tree and cover density, whole map"),
         ("vegetation-episode01-km", "Cover density, Episode 01 kilometre"), ("masks-strip", "Masks: curvature, cavity, sun, wetness")]
