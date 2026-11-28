@@ -1,0 +1,66 @@
+<p class="lede">Kindling is game-agnostic: it holds the rules, the agents, the pipeline, budgets and judges. The first game built on it is Kindling Discovery, whose lore and assets live in their own repo.</p>
+<figure class="strip"><a class="im" href="img/strip-landscape.webp" target="_blank" rel="noopener"><img src="img/strip-landscape.webp" width="2400" height="1180" alt="Four rows, one per character (Tomas, Ines, the King, Tally). Left to right: painted concept art, a neutral character plate, a photoreal introduction shot, a realistic film poster and a 4K close-up of the face."></a>
+  <figcaption><b>Proven:</b> the character pipeline, from game concept art to a true-to-life 4K head shot, for all four characters. Concept, plate, photoreal intro, poster, 4K close-up.</figcaption></figure>
+<section id="spaces"><h2>Inside Engine</h2>
+<h3 class="group-h">How Kindling works</h3>
+{{routes:engine/pipeline.html,engine/team.html,engine/ledger.html}}
+<h3 class="group-h">Game dev areas</h3>
+{{routes:areas/index.html,areas/faces.html,areas/terrain.html}}
+<h3 class="group-h">Look development</h3>
+{{routes:engine/look.html,engine/style.html,engine/characters.html,engine/environment.html,engine/structures.html,engine/props.html,engine/vehicles.html,engine/previs.html}}
+<h3 class="group-h">State of the work</h3>
+<p class="small">Tasks, experiments E1 to E9, standards S1 to S9 and what needs Steven are on <a data-space="dev">Development</a>.</p>
+</section>
+<section id="how"><h2>How it works</h2>
+  <ol class="flowline" aria-label="How a night of work flows">
+    <li><b>Steven</b><span>Creative director. Briefs, sketches, scores, money, merges.</li>
+    <li><b>Chat integrator</b><span>Claude in the phone or desktop app, often by voice. Turns decisions into tasks and specs.</li>
+    <li><b>Git handover</b><span>Queue and inbox in KindlingEngine; lore and assets in KindlingDiscovery.</li>
+    <li><b>Claude Code</b><span>Integrator and step builder on the PC. Builds in its own work repo.</li>
+    <li><b>Nightly build</b><span>Steven plays it each morning and scores Fun and Look out of 10.</li>
+  </ol>
+  <p class="small">Every choice is optimised for those two morning scores, per dollar and per hour of Steven's attention.</p>
+
+</section>
+<section id="rules"><h2>The rules in four lines</h2>
+  <p class="small">The full set is the twelve rules in the engine repo's CLAUDE.md.</p>
+  <div class="cols">
+    <div><h3>Control</h3><ul>
+      <li>The Unity editor may be automated on the work repo or a copy, never on main, night jobs included (rule 1, changed 2026-11-26).</li>
+      <li>One control plane wraps Unity and every AI generator into typed results.</li>
+      <li>Main is read-only to every agent. Steven merges with one click.</li>
+    </ul></div>
+    <div><h3>Safety and money</h3><ul>
+      <li>Budgets are enforced before dispatch: hard ceiling, warn-and-hold, per-run caps.</li>
+      <li>No unattended paid generation. Unreadable spend means hold.</li>
+      <li>Per-role permission profiles, checked by a two-way canary at dispatch.</li>
+    </ul></div>
+    <div><h3>Quality</h3><ul>
+      <li>Done means a real end-to-end run with pasted evidence, never just unit tests.</li>
+      <li>Missing input fails closed with one clear reason.</li>
+      <li>Judges are separate, adversarial and read-only. They report; they never approve.</li>
+    </ul></div>
+    <div><h3>Persistence</h3><ul>
+      <li>A level is a master scene plus five owned layers: layout, design, environment, look, characters.</li>
+      <li>A reconciler applies diffs only and escalates conflicts.</li>
+      <li>A nightly clean-rebuild check proves the build is reproducible.</li>
+    </ul></div>
+  </div></section>
+
+<section id="build-order"><h2>Build order</h2>
+  <p class="small">Each step starts when the previous one's evidence passes. Which steps have reports is on <a data-space="dev" data-hash="#build">Development</a>.</p>
+  <ol class="steps">
+    <li>Project root abstraction and headless copy sync</li>
+    <li>Pipeline package: Unity wrapper, typed CLI results</li>
+    <li>Budget client</li>
+    <li>Dashboard job runner</li>
+    <li>Permission profiles and canary</li>
+    <li>Build and player smoke test</li>
+    <li>Stub morning report</li>
+    <li>Reconciler and five layer scenes</li>
+    <li>Work repo and one-click merge into main</li>
+    <li>Production agents, then judges, then the watcher</li>
+  </ol>
+</section>
+
+{{moved}}

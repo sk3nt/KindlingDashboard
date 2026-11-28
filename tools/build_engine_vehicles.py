@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-r"""Builds the "Look development: vehicles" section of engine.html between <!--vehicles:start--> and
+r"""Now writes the Engine page(s) for vehicles (engine/*.html) through tools/site_lib.py; the CSS string below is
+unused, styles live in shared/site.css (Ilse redesign, 2026-11-28). History:
+Builds the "Look development: vehicles" section of engine.html between <!--vehicles:start--> and
 <!--vehicles:end--> (after the environment section). Prompts come from the game repo:
 Production/Design/prompts/vehicle-prompts.md.
   python tools/build_engine_vehicles.py [path-to-game-repo]
@@ -69,18 +71,8 @@ ol.vstrip{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:900px){ol.vstrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /*vehicles:end*/'''
 
-p = ROOT / "engine.html"
-s = p.read_text(encoding="utf-8")
-if "<!--vehicles:start-->" in s:
-    s = re.sub(r"<!--vehicles:start-->.*?<!--vehicles:end-->", lambda m: SECTION, s, flags=re.S)
-else:
-    s = s.replace("<!--environment:end-->", "<!--environment:end-->\n" + SECTION, 1)
-if "/*vehicles:start*/" in s:
-    s = re.sub(r"/\*vehicles:start\*/.*?/\*vehicles:end\*/", lambda m: CSS, s, flags=re.S)
-else:
-    s = s.replace("/*environment:end*/", "/*environment:end*/\n" + CSS, 1)
-if 'href="#vehicles"' not in s:
-    s = s.replace('<li><a href="#environment">Environment</a></li>', '<li><a href="#environment">Environment</a></li><li><a href="#vehicles">Vehicles</a></li>', 1)
-    s = s.replace('<a href="#environment">environment</a></dd>', '<a href="#environment">environment</a>; <a href="#vehicles">vehicles</a></dd>', 1)
-p.write_text(s, encoding="utf-8")
-print("vehicles section:", len(P), "prompts")
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_lib  # shared page shell; styles live in shared/site.css
+site_lib.write("engine/vehicles.html", SECTION, do_lift=True)
+print("wrote engine/vehicles.html:", len(P), "prompts")

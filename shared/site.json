@@ -1,0 +1,239 @@
+{
+ "_about": "Sitemap and labels for every page. tools/site_lib.py reads it for the bar, local tree, breadcrumb and moved anchors. One name per thing: nav is the tree label, title the h1 and <title>.",
+ "spaces": [
+  {
+   "id": "home",
+   "label": "Kindling",
+   "path": "index.html"
+  },
+  {
+   "id": "engine",
+   "label": "Engine",
+   "path": "engine.html"
+  },
+  {
+   "id": "dev",
+   "label": "Development",
+   "path": "dev-dashboard.html"
+  },
+  {
+   "id": "discovery",
+   "label": "Discovery",
+   "path": "discovery/index.html"
+  },
+  {
+   "id": "thought",
+   "label": "Thought leadership",
+   "path": "thought.html"
+  }
+ ],
+ "pages": [
+  {
+   "path": "index.html",
+   "space": "home",
+   "title": "Kindling",
+   "nav": "Kindling"
+  },
+  {
+   "path": "engine.html",
+   "space": "engine",
+   "group": "How Kindling works",
+   "title": "Engine",
+   "nav": "Overview"
+  },
+  {
+   "path": "engine/pipeline.html",
+   "space": "engine",
+   "group": "How Kindling works",
+   "title": "Pipeline",
+   "nav": "Pipeline",
+   "scope": "From brief to nightly build: stages, makers, judges, experiment order.",
+   "h1id": "pbr"
+  },
+  {
+   "path": "engine/team.html",
+   "space": "engine",
+   "group": "How Kindling works",
+   "title": "Team",
+   "nav": "Team",
+   "scope": "Thirteen builders and seven judges, one name per craft.",
+   "h1id": "team"
+  },
+  {
+   "path": "engine/ledger.html",
+   "space": "engine",
+   "group": "How Kindling works",
+   "title": "What we tried and learned",
+   "nav": "What we tried and learned",
+   "scope": "What is proven, promising, parked, and the dead ends.",
+   "h1id": "ledger"
+  },
+  {
+   "path": "areas/index.html",
+   "space": "engine",
+   "group": "Game dev areas",
+   "title": "Game dev areas",
+   "nav": "All areas",
+   "scope": "Every craft: who builds it, who judges it, now and next.",
+   "h1id": "areas"
+  },
+  {
+   "path": "areas/faces.html",
+   "space": "engine",
+   "group": "Game dev areas",
+   "title": "Faces and rigging",
+   "nav": "Faces and rigging",
+   "scope": "Tomas facial pipeline test: 30 expression frames to judge."
+  },
+  {
+   "path": "areas/terrain.html",
+   "space": "engine",
+   "group": "Game dev areas",
+   "title": "Level and world: terrain",
+   "nav": "Level and world: terrain",
+   "scope": "Terrain from real elevation data, views to judge."
+  },
+  {
+   "path": "engine/look.html",
+   "space": "engine",
+   "group": "Look development",
+   "title": "Look development",
+   "nav": "Overview",
+   "scope": "The image pages, and how the look moved."
+  },
+  {
+   "path": "engine/style.html",
+   "space": "engine",
+   "group": "Look development",
+   "title": "Style guide",
+   "nav": "Style guide",
+   "scope": "Palette, light, look keys and rules."
+  },
+  {
+   "path": "engine/characters.html",
+   "space": "engine",
+   "group": "Look development",
+   "title": "Character images",
+   "nav": "Character images",
+   "scope": "Seven steps per character, every prompt."
+  },
+  {
+   "path": "engine/environment.html",
+   "space": "engine",
+   "group": "Look development",
+   "title": "Environment images",
+   "nav": "Environment images",
+   "scope": "World map, village and castle locations."
+  },
+  {
+   "path": "engine/structures.html",
+   "space": "engine",
+   "group": "Look development",
+   "title": "Key structure images",
+   "nav": "Key structure images",
+   "scope": "Structures with references and prompts."
+  },
+  {
+   "path": "engine/props.html",
+   "space": "engine",
+   "group": "Look development",
+   "title": "Prop images",
+   "nav": "Prop images",
+   "scope": "Props with references and prompts."
+  },
+  {
+   "path": "engine/vehicles.html",
+   "space": "engine",
+   "group": "Look development",
+   "title": "Vehicle images",
+   "nav": "Vehicle images",
+   "scope": "Hover vehicles in Tally's design language."
+  },
+  {
+   "path": "engine/previs.html",
+   "space": "engine",
+   "group": "Look development",
+   "title": "Previs pipeline",
+   "nav": "Previs pipeline",
+   "scope": "Trailer shot 4: clay and depth guides to keyframes.",
+   "h1id": "previs"
+  },
+  {
+   "path": "dev-dashboard.html",
+   "space": "dev",
+   "title": "Development",
+   "nav": "Development"
+  },
+  {
+   "path": "discovery/index.html",
+   "space": "discovery",
+   "title": "Kindling Discovery",
+   "nav": "Game bible",
+   "theme": "night"
+  },
+  {
+   "path": "thought.html",
+   "space": "thought",
+   "title": "Interactive entertainment thought leadership",
+   "nav": "Thought leadership"
+  }
+ ],
+ "moved": [
+  [
+   "^how$",
+   "engine.html"
+  ],
+  [
+   "^areas$|^a-",
+   "areas/index.html"
+  ],
+  [
+   "^style$",
+   "engine/style.html"
+  ],
+  [
+   "^characters$|^c-(tomas|ines|king|tally|next)$",
+   "engine/characters.html"
+  ],
+  [
+   "^environment$|^env-",
+   "engine/environment.html"
+  ],
+  [
+   "^structures($|-)",
+   "engine/structures.html"
+  ],
+  [
+   "^props($|-)",
+   "engine/props.html"
+  ],
+  [
+   "^vehicles$|^v-",
+   "engine/vehicles.html"
+  ],
+  [
+   "^pbr$|^deptitle$|^depdesc$|^ah$",
+   "engine/pipeline.html"
+  ],
+  [
+   "^experiments$|^e[1-9]$",
+   "dev-dashboard.html"
+  ],
+  [
+   "^ledger$|^lessons$|^x-",
+   "engine/ledger.html"
+  ],
+  [
+   "^previs$",
+   "engine/previs.html"
+  ],
+  [
+   "^look$",
+   "engine/look.html"
+  ],
+  [
+   "^team$",
+   "engine/team.html"
+  ]
+ ]
+}

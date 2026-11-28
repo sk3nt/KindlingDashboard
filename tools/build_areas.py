@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-r"""Builds areas/index.html, areas/faces.html and areas/terrain.html from shared/areas.json and the game repo.
+r"""Builds areas/index.html, areas/faces.html and areas/terrain.html from shared/areas.json and the game repo,
+inside the shared shell (tools/site_lib.py, styles in shared/site.css). Links are written site-root-relative.
   python tools/build_areas.py [path-to-game-repo]
 Every image is a link that opens the full-size file in a new window (class "im")."""
 import html, json, os, re, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_lib  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KINDLING_GAME", ROOT.parent / "KindlingDiscovery"))
@@ -28,8 +31,10 @@ S2_5 = [l for l in PR.splitlines() if l.startswith('H + "')]
 
 def im(src, alt, full=None, cls="im"):
     full = full or re.sub(r"\.webp$", "-full.webp", src)
-    return (f'<a class="{cls}" href="../{full}" target="_blank" rel="noopener" title="Open full size in a new window">'
-            f'<img src="../{src}" alt="{E(alt)}" loading="lazy"></a>')
+    if not (ROOT / full).exists():
+        full = src  # no larger twin: open the file itself
+    return (f'<a class="{cls}" href="{full}" target="_blank" rel="noopener" title="Open full size in a new window">'
+            f'<img src="{src}" alt="{E(alt)}" loading="lazy"></a>')
 
 
 def fig(src, alt, cap, full=None):
@@ -40,56 +45,41 @@ def pre(title, text):
     return f'<details class="pr"><summary>{E(title)}</summary><pre>{E(text)}</pre></details>'
 
 
-STATUS = {"page": ("Page", "page"), "overview": ("Overview", "overview"), "parked": ("Parked", "parked")}
-
-
-def tree(cur):
-    out = ['<nav class="tree" aria-label="Game dev areas"><a class="home" href="../engine.html">&larr; Engine</a><a class="home" href="index.html">Game dev areas</a>']
-    for g in D["groups"]:
-        out.append(f'<p class="tg">{E(g["name"])}</p><ul>')
-        for a in D["areas"]:
-            if a["group"] != g["id"]:
-                continue
-            href = a["href"] if a["href"].startswith("..") or a["href"].startswith("http") else a["href"]
-            cur_attr = ' aria-current="page"' if a["id"] == cur else ""
-            out.append(f'<li><a href="{href}"{cur_attr}><i class="dot {a["status"]}"></i>{E(a["name"])}</a></li>')
-        out.append("</ul>")
-    out.append('<p class="tg">Studies</p><ul>' + "".join(f'<li><a href="{s["href"]}"><i class="dot page"></i>{E(s["name"])}</a></li>' for s in D["studies"]) + "</ul></nav>")
-    return "".join(out)
+WORDS = {"In progress": ("progress", "result"), "Frozen": ("frozen", "work"), "Queued": ("queued", "work"),
+         "Open": ("open", "work"), "Done": ("done", "work"), "Next": ("next", "work"), "Parked": ("parked", "result"),
+         "Archive": ("archived", "result"), "Keep": ("keep", "verdict"), "Usable": ("usable", "verdict"),
+         "Redo": ("redo", "verdict"), "Check": ("check", "verdict")}
+PATHS = {"": "areas/index.html", "faces": "areas/faces.html", "world": "areas/terrain.html"}
 
 
 def page(title, cur, crumbs, body, otp, desc):
-    on = "".join(f'<a href="#{i}">{E(t)}</a>' for i, t in otp)
-    return f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)} | Kindling</title><meta name="description" content="{E(desc)}">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/areas.css"></head>
-<body><script src="../shared/sitenav.js"></script>
-<div class="shell">{tree(cur)}<main id="main-content"><p class="crumbs"><a href="../index.html">Kindling</a> / <a href="../engine.html">Engine</a> / <a href="index.html">Game dev areas</a>{crumbs}</p>
-{body}</main><aside class="otp" aria-label="On this page"><b>On this page</b>{on}</aside></div></body></html>'''
+    """Render through the shared shell. title, crumbs and otp come from shared/site.json and the headings now."""
+    body = re.sub(r"^\s*<h1>.*?</h1>\s*", "", body, flags=re.S)
+    body = re.sub(r'<span class="chip [a-z]+">([^<]+)</span>', lambda m: site_lib.chip(WORDS[m.group(1)][0], WORDS[m.group(1)][1]), body)
+    return site_lib.render(PATHS[cur], body, do_lift=True)
 
 
 # ---------------------------------------------------------------- index
 def build_index():
     groups = []
     for g in D["groups"]:
-        cards = "".join(
-            f'<a class="card {a["status"]}" href="{a["href"]}"><h3>{E(a["name"])}</h3><p>{E(a["scope"])}</p>'
-            f'<span><span class="chip {"proven" if a["status"] == "page" else "parked"}">{STATUS[a["status"]][0]}</span></span></a>'
-            for a in D["areas"] if a["group"] == g["id"])
-        groups.append(f'<div><h2>{E(g["name"])}</h2><p class="small">{E(g["blurb"])}</p><div class="cards">{cards}</div></div>')
-    studies = "".join(f'<a class="card page" href="{s["href"]}"><h3>{E(s["name"])}</h3><p>{E(s["scope"])}</p></a>' for s in D["studies"])
+        rows = []
+        for a in D["areas"]:
+            if a["group"] != g["id"]:
+                continue
+            name = f'<a href="{a["page"]}">{E(a["name"])}</a>' if a.get("page") else E(a["name"])
+            tag = (' <span class="small">Full page</span>' if a.get("page") else "") + (" " + site_lib.chip(a["state"]) if a.get("state") else "")
+            rows.append(f'<li class="area{" has-page" if a.get("page") else ""}" id="{a["anchor"]}"><div><h3>{name}{tag}</h3>'
+                        f'<p>{a["summary"]}</p></div>{a["facts_html"]}</li>')
+        groups.append(f'<section id="g-{g["id"]}"><h2>{E(g["name"])}</h2><p class="small">{E(g["blurb"])}</p><ul class="areas">{"".join(rows)}</ul></section>')
+    studies = "".join(f'<li><a href="{s["href"]}"><b>{E(s["name"])}</b><span>{E(s["scope"])}</span></a></li>' for s in D["studies"])
     news = "".join(f'<li><time>{E(n["date"])}</time><a href="{n["href"]}">{E(n["text"])}</a></li>' for n in D["news"])
-    body = f'''<h1>Game dev areas</h1>
-<p class="lede">One page per craft: what it is for, how far along it is, the evidence, the prompts and the images to review. Pages open from the tree on the left.</p>
-<div class="legend"><span><i style="background:var(--proven)"></i>Page: full write-up with images</span><span><i style="background:var(--slag-2);opacity:.5"></i>Overview: summary on the Engine page</span><span><i style="border:2px solid var(--parked);background:none"></i>Parked</span></div>
-<section id="studies"><h2>Studies in progress</h2><div class="cards">{studies}</div></section>
-<section id="areas"><div class="groups">{"".join(groups)}</div></section>
+    body = f'''<p class="lede">Every area of making the game, who builds it, who judges it, where it stands, and its next experiment. The target is fully photoreal AAA PBR characters and environments with a stylised post-process, PC first, scaled by Unity down to mobile.</p>
+<section id="studies"><h2>Studies to review</h2><ul class="routes">{studies}</ul></section>
+{"".join(groups)}
 <section id="news"><h2>Recent changes</h2><ul class="news">{news}</ul></section>
-<section id="how"><h2>How this section is organised</h2><p>Areas are grouped by what a person would look for: look, characters, worlds, play, production. Each area page uses the same order: status, how the work runs, images to review, prompts, parked work, open items. An area moves from Overview to Page when it has images or evidence worth showing.</p><p class="small">Structure borrowed from the Unreal Engine documentation: a landing page of grouped categories with a left tree.</p></section>'''
-    return page("Game dev areas", "", "", body, [("studies", "Studies"), ("areas", "All areas"), ("news", "Recent changes"), ("how", "How it is organised")], "Game dev areas for Kindling Discovery")
+<section id="how"><h2>How this section is organised</h2><p>Areas are grouped by what a person would look for: look, characters, worlds, play, production. An area gets its own page when it has images or evidence worth showing; the page uses the same order: status, how the work runs, images to review, prompts, parked work, open items. Experiments (E1 to E9) and their states are on <a data-space="dev" data-hash="#experiments">Development</a>.</p><p class="small">Structure borrowed from the Unreal Engine documentation: a landing page of grouped categories with a left tree.</p></section>'''
+    return page("Game dev areas", "", "", body, [], "")
 
 
 # ---------------------------------------------------------------- faces
@@ -111,7 +101,7 @@ def build_faces():
         rows.append(f'''<div class="sheetrow" id="{key}"><div>{im(img + key + ".webp", name + ", normalised")}
 <p class="small">Normalised by the harness. <a href="../{img}{key}-original-full.webp" target="_blank" rel="noopener">Open the sheet as generated</a>.</p></div>
 <div><h3>{E(name)}</h3><p class="small">{E(tot)}</p><ul class="verdict">{v}</ul></div></div>''')
-    steps = '''<ol class="steps">
+    steps = '''<ol class="stages">
 <li class="done"><b>Close-up</b>Approved 4K close-up of Tomas.<span class="chip proven">Done</span></li>
 <li class="done"><b>Rig base</b>Edit: hair tied back, flat studio light, grey backdrop.<span class="chip proven">Done</span></li>
 <li class="done"><b>Five sheets</b>Six frames each, 30 expressions, one rig base attached.<span class="chip proven">Done</span></li>
@@ -138,7 +128,7 @@ def build_faces():
 <li><b>Skin noise:</b> ask for "no added noise, no marks"; do not ask for pores or wrinkles. The King v3 sheet came back noisy because of that wording.</li></ul></section>
 <section id="gallery"><h2>Sheets to review</h2><p class="small">Click any image to open it large in a new window. Normalised frames are 768 px, taken from the 2528 by 1696 Gemini originals.</p>{"".join(rows)}</section>
 <section id="harness"><h2>Consistency harness</h2><p>Sheets drift between runs. <code>Production/Tools/face_sheet_harness.py</code> splits a sheet, measures each frame against the rig base, re-frames every face to the same scale and position, replaces the backdrop with the base grey and matches skin tone. It fails closed: no face found means FAIL.</p>
-<div class="pair" style="grid-template-columns:minmax(0,1fr)">{fig(img + "harness-before-after.webp", "Harness before and after", "Before and after on one sheet")}{fig(img + "backdrop-drift.webp", "Backdrop drift between sheets", "Backdrop drift between sheets, before normalising")}</div>{harness}
+<div class="pair">{fig(img + "harness-before-after.webp", "Harness before and after", "Before and after on one sheet")}{fig(img + "backdrop-drift.webp", "Backdrop drift between sheets", "Backdrop drift between sheets, before normalising")}</div>{harness}
 <p class="note"><b>What it cannot do</b>It does not judge the expression or the likeness. The neck is cut where the generated frame ended and a small blue fringe can remain near an ear. The landmark check is blocked: the MediaPipe model returned 403 on the cloud and on the PC.</p></section>
 <section id="prompts"><h2>Prompts</h2>
 {pre("Rig base edit (attach the close-up alone)", RIG)}{pre("Sheet header H (sheets 2 to 5)", H)}{pre("Sheet footer F", F)}{pre("Sheet 2 poses", S2_5[0])}{pre("Sheet 3 poses", S2_5[1])}{pre("Sheet 4 poses", S2_5[2])}{pre("Sheet 5 poses (left side of the picture)", S2_5[3])}{pre("Wink, left side of the picture", WL)}{pre("Wink, right side of the picture", WR)}
@@ -208,7 +198,7 @@ def build_terrain():
 <tr><td>Gaea A/B (task 69)</td><td>Optional. Free edition caps at 1024 and is non-commercial; Indie licence is $99, Steven's call.</td></tr>
 <tr><td>Ground materials (task 70)</td><td>On hold. Textures to come from image tools later; spend needs Steven.</td></tr>
 <tr><td>South-west valley face</td><td><span class="chip warn">Open</span> Needs 2 m lidar or Gaea. The v5.2 combed face stands.</td></tr></table>
-<p class="note"><b>Waiting on Steven</b>Look score on the Unity import, spend approval for any paid generation, and a choice on Gaea Indie versus lidar for the south-west face.</p></section>
+<p class="note needs-steven"><b>Waiting on Steven</b>Look score on the Unity import, spend approval for any paid generation, and a choice on Gaea Indie versus lidar for the south-west face.</p></section>
 <section id="review"><h2>For human review</h2><p>These are the images to judge. Click any image to open it large in a new window. The previews are rendered in Blender from the v5.5 export; the Unity fly-through (task 75) replaces them.</p>
 <h3 class="gh">Views</h3>{views}
 <h3 class="gh">Maps and masks</h3>{maps}

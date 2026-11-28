@@ -1,57 +1,38 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kindling</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
-<style>
-:root{--ash:#E3E6E3;--card:#EEF0EE;--slag:#22292E;--slag-2:#4A545B;--ember:#D9622B;--night:#24223F;--mustard:#E6B54A}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--ash);color:var(--slag);font:400 17px/1.5 "Archivo",system-ui,sans-serif;display:flex;flex-direction:column}
-.wrap{max-width:1320px;width:100%;margin:0 auto;padding:44px 28px}
-h1{font-variation-settings:"wdth" 125;font-weight:800;font-size:clamp(44px,6vw,72px);line-height:1;margin:0 0 36px}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
-@media (max-width:1200px){.tiles{grid-template-columns:repeat(2,1fr)}}
-.spec{display:grid;grid-template-columns:repeat(4,1fr);height:100%}.spec i{display:block}
-@media (max-width:900px){.tiles{grid-template-columns:1fr}}
-a.tile{display:flex;flex-direction:column;text-decoration:none;color:inherit;background:var(--card);border:2px solid var(--slag);overflow:hidden}
-a.tile:hover h2,a.tile:focus-visible h2{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
-a.tile:focus-visible{outline:4px solid var(--ember);outline-offset:4px}
-.pic{aspect-ratio:4/3;overflow:hidden;border-bottom:2px solid var(--slag);background:var(--slag)}
-.pic img{width:100%;height:100%;object-fit:cover;display:block}
-.txt{padding:20px 22px 26px}
-h2{font-variation-settings:"wdth" 120;font-weight:800;font-size:30px;line-height:1.05;margin:0 0 8px}
-.txt p{margin:0;color:var(--slag-2);font-size:16px}
-a.game{background:var(--night);color:#F1E4D6}
-a.game h2{color:var(--mustard)}
-a.game .txt p{color:#C9BCCF}
-</style>
+<link rel="stylesheet" href="shared/site.css">
 <script src="shared/sitenav.js" defer></script>
 </head>
 <body>
-<main class="wrap">
-  <h1>Kindling</h1>
-  <div class="tiles">
-    <a class="tile" href="engine.html">
-      <div class="pic"><img src="img/strip-landscape.webp" alt="Character resolution strips from concept art to 4K close-up" style="object-position:0 0"></div>
-      <div class="txt"><h2>Kindling engine</h2><p>How the workflow engine works, what worked, the dead ends, and the team.</p></div>
-    </a>
-    <a class="tile" href="dev-dashboard.html">
-      <div class="pic"><img src="img/dev-thumb.webp" alt="The engine development dashboard: task counts and experiments" style="object-position:0 0"></div>
-      <div class="txt"><h2>Engine development</h2><p>Tasks, experiments, standards, and what needs Steven.</p></div>
-    </a>
-    <a class="tile game" href="discovery/index.html">
-      <div class="pic"><img src="img/concept-tomas.webp" alt="Tomas holding a green-glowing lantern above the village at dawn" style="object-position:40% 30%"></div>
-      <div class="txt"><h2>Kindling Discovery</h2><p>The game bible: world, Episode 01, characters, places and assets.</p></div>
-    </a>
-    <a class="tile" href="thought.html">
-      <div class="pic"><div class="spec" role="img" aria-label="Four colour bands, from code-first games to generated films"><i style="background:#3B6E8F"></i><i style="background:#22292E"></i><i style="background:#7A5C99"></i><i style="background:#D9622B"></i></div></div>
-      <div class="txt"><h2>Thought leadership</h2><p>Interactive entertainment: from vibe-coded games to generated films, and where we stand.</p></div>
-    </a>
-  </div>
-</main>
-</body>
-</html>
+<a class="skip" href="#main-content">Skip to content</a>
+<header class="band"><div class="band-in"><h1>Kindling</h1><p class="lede">An AI-assisted workflow engine for making a game with the output of a 10 to 20 person studio. One creative director, a team of named AI agents, and a nightly build he plays every morning.</p></div><div class="seam" aria-hidden="true"></div></header>
+<div class="shell"><main id="main-content">
+<section id="today"><h2>This morning</h2><p class="small">From the task queue at commit fb89e87 2026-11-28 15:45.</p><div class="today"><div class="needs-steven"><h3>Needs Steven</h3><ul><li><a data-space="dev" data-hash="#N24"><span class="n">T24</span>Rendering look spikes (after the greybox)</a></li><li><a data-space="dev" data-hash="#N28"><span class="n">T28</span>AI 3D asset research and bake-off (cap 5 US dollars)</a></li><li><a data-space="dev" data-hash="#N32"><span class="n">T32</span>Step 10b: Design agent, parkour controller and the beach gym</a></li><li><a data-space="dev" data-hash="#N41"><span class="n">T41</span>Facts file: episode scope and secrets (before any dialogue or hero art)</a></li><li><a data-space="dev" data-hash="#N42"><span class="n">T42</span>Greybox judges: grade the greybox against the canon concept art, and a loop that raises their scores</a></li><li><a data-space="dev" data-hash="#N43"><span class="n">T43</span>Animator: the hero&#x27;s clips, transitions and craft pass (Characters layer)</a></li><li><a data-space="dev" data-hash="#needs">All 7 on Development</a></li></ul></div><div><h3>To judge</h3><ul><li><a data-space="engine" data-path="areas/faces.html" data-hash="#test">Tomas: full facial pipeline test</a></li><li><a data-space="engine" data-path="areas/terrain.html">Terrain v5.5: review images and status</a></li></ul></div><div><h3>Recent changes</h3><ul><li><a data-space="engine" data-path="areas/terrain.html" data-hash="#review">2026-11-28: Terrain work in progress page with review images (v5.5 frozen, Unity import done, fly-through queued).</a></li><li><a data-space="engine" data-path="areas/faces.html" data-hash="#harness">2026-11-28: Face sheets now run through a harness that measures drift and normalises backdrop, scale and skin tone.</a></li><li><a data-space="engine" data-path="areas/faces.html" data-hash="#test">2026-11-28: Tomas chosen for the full facial pipeline test; Ines and the King archived; blend shapes parked.</a></li><li><a data-space="engine" data-path="areas/faces.html" data-hash="#pipeline">2026-11-28: Rig base per character: hair tied back, flat studio light, plain grey backdrop.</a></li></ul></div></div></section>
+<section id="spaces"><h2>The site</h2>
+<div class="hub">
+  <a data-space="engine">
+    <img src="img/strip-landscape.webp" alt="" style="object-position:0 0">
+    <div><h3>Engine</h3><p>How the workflow engine works, the game dev areas, the image pages, what worked, the dead ends, and the team.</p></div>
+  </a>
+  <a data-space="dev">
+    <img src="img/dev-thumb.webp" alt="" style="object-position:0 0">
+    <div><h3>Development</h3><p>Tasks, experiments, standards, and what needs Steven.</p></div>
+  </a>
+  <a class="game" data-space="discovery">
+    <img src="img/concept-tomas.webp" alt="" style="object-position:40% 30%">
+    <div><h3>Discovery</h3><p>The game bible for Kindling Discovery: world, Episode 01, characters, places and assets.</p></div>
+  </a>
+  <a data-space="thought">
+    <span class="spec" aria-hidden="true"><i style="background:#3B6E8F"></i><i style="background:#22292E"></i><i style="background:#7A5C99"></i><i style="background:#D9622B"></i></span>
+    <div><h3>Thought leadership</h3><p>Interactive entertainment: from vibe-coded games to generated films, and where we stand.</p></div>
+  </a>
+</div>
+</section>
+
+</main></div>
+<footer class="foot"><div class="foot-in"><b>Kindling</b></div></footer>
+<script>if(matchMedia("(max-width:760px)").matches){var t=document.querySelector(".tree details");if(t)t.removeAttribute("open")}</script>
+</body></html>

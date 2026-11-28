@@ -1,6 +1,6 @@
 # Kindling dashboard
 
-The local website for Kindling. Open `index.html` in a browser: three tiles lead to the engine overview (`engine.html`), engine development (`dev-dashboard.html`) and the Kindling Discovery game bible (`discovery/`). Every link stays inside this folder.
+The local website for Kindling. Open `index.html` in a browser: Home shows what needs Steven this morning and leads to Engine (`engine.html`), Development (`dev-dashboard.html`), Discovery (`discovery/`) and Thought leadership (`thought.html`). Every link stays inside this folder.
 
 Local path: `D:\AIGameDev\KindlingDashboard`, next to `D:\AIGameDev\Kindling` (KindlingEngine) and `D:\UnityProjects\KindlingDiscovery`.
 
@@ -10,10 +10,12 @@ Local path: `D:\AIGameDev\KindlingDashboard`, next to `D:\AIGameDev\Kindling` (K
 
 ## Navigation and publishing
 
-- One bar across every space (Kindling home, Engine, Development, Discovery) comes from `shared/sitenav.js`. Each page keeps its own in-page navigation below it: the engine's sidebar, the development page's section bar, the game bible's section bar.
+- One bar across every space (Kindling, Engine, Development, Discovery, Thought leadership) comes from `shared/sitenav.js`. Below it every page has the same shell: breadcrumb and title band, the space's page tree (folds into "In <space>" on phones), and "On this page" for long pages.
 - Links from one space to another inside page content are written as `<a data-space="engine">` and only become links while the bar is on.
 - **Before publishing:** set `ENABLED = false` at the top of `shared/sitenav.js` (or delete the file). The bar, its offsets and every cross-space link go away; each space then stands alone.
 
-## Information architecture
+## Information architecture and builds (redesign, 2026-11-28)
 
-Game dev areas live inside the Engine space: `engine.html` has a "Game dev areas" group in its sidebar, and `areas/` holds one page per craft with a shared left tree (`shared/areas.json`, built by `tools/build_areas.py`). There is no separate top-level tab; the nav keeps Engine highlighted on `areas/` pages.
+- Sitemap, labels and moved anchors: `shared/site.json`. One stylesheet: `shared/site.css`. One state vocabulary: `shared/status.json`. Proposal and progress: `docs/ia-proposal.md`, `docs/redesign-progress.md`.
+- Engine is an overview (`engine.html`) plus `engine/*.html`; Game dev areas (`areas/`) are a group inside Engine, never a top-level tab. Old `engine.html#...` links forward through `shared/legacy.js`.
+- Rebuild everything: `python tools/build_all.py <game repo> <engine repo>`. Hand-written pages live in `content/` and are built by `tools/build_site.py`; every page uses the shell in `tools/site_lib.py`. Check: `python tools/check_site.py --tree`.

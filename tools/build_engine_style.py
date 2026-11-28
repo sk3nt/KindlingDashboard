@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-r"""Builds the "Look development: style guide" section of engine.html between
+r"""Now writes the Engine page(s) for style (engine/*.html) through tools/site_lib.py; the CSS string below is
+unused, styles live in shared/site.css (Ilse redesign, 2026-11-28). History:
+Builds the "Look development: style guide" section of engine.html between
 <!--style:start--> and <!--style:end--> (placed before the characters section).
 Palette values were measured from the village square film frame (median of a 10 px patch per swatch).
 Draft: Steven approves; the repo style guide (docs/style-guide.md, gated) is not changed by this."""
@@ -138,18 +140,8 @@ ul.srules{margin:8px 0 0;padding-left:20px;max-width:900px}ul.srules li{margin:0
 ol.lookdirs{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}ol.lookdirs .im{height:160px}
 /*style:end*/'''
 
-p = ROOT / "engine.html"
-s = p.read_text(encoding="utf-8")
-if "<!--style:start-->" in s:
-    s = re.sub(r"<!--style:start-->.*?<!--style:end-->", lambda m: SECTION, s, flags=re.S)
-else:
-    s = s.replace("<!--characters:start-->", SECTION + "\n<!--characters:start-->", 1)
-if "/*style:start*/" in s:
-    s = re.sub(r"/\*style:start\*/.*?/\*style:end\*/", lambda m: CSS, s, flags=re.S)
-else:
-    s = s.replace("/*characters:start*/", CSS + "\n/*characters:start*/", 1)
-if 'href="#style"' not in s:
-    s = s.replace('<li><a href="#characters">Characters</a></li>', '<li><a href="#style">Style guide</a></li><li><a href="#characters">Characters</a></li>', 1)
-    s = s.replace('<dt>See</dt><dd><a href="#characters">', '<dt>See</dt><dd><a href="#style">Style guide</a>; <a href="#characters">', 1)
-p.write_text(s, encoding="utf-8")
-print("style section written")
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_lib  # shared page shell; styles live in shared/site.css
+site_lib.write("engine/style.html", SECTION, do_lift=True)
+print("style section written: engine/style.html")

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-r"""Builds the "Look development: environment" section of engine.html between
+r"""Now writes the Engine page(s) for environment (engine/*.html) through tools/site_lib.py; the CSS string below is
+unused, styles live in shared/site.css (Ilse redesign, 2026-11-28). History:
+Builds the "Look development: environment" section of engine.html between
 <!--environment:start--> and <!--environment:end--> (placed after the characters section).
 Prompts come from the game repo: Production/Design/prompts/environment-prompts.md.
   python tools/build_engine_environment.py [path-to-game-repo]
@@ -123,18 +125,8 @@ ol.envref .im{height:120px}
 ul.envrefs{margin:10px 0 0;padding-left:20px;max-width:900px}ul.envrefs li{margin:0 0 8px;font-size:15px}
 /*environment:end*/'''
 
-p = ROOT / "engine.html"
-s = p.read_text(encoding="utf-8")
-if "<!--environment:start-->" in s:
-    s = re.sub(r"<!--environment:start-->.*?<!--environment:end-->", lambda m: SECTION, s, flags=re.S)
-else:
-    s = s.replace("<!--characters:end-->", "<!--characters:end-->\n" + SECTION, 1)
-if "/*environment:start*/" in s:
-    s = re.sub(r"/\*environment:start\*/.*?/\*environment:end\*/", lambda m: CSS, s, flags=re.S)
-else:
-    s = s.replace("/*characters:end*/", "/*characters:end*/\n" + CSS, 1)
-if 'href="#environment"' not in s:
-    s = s.replace('<li><a href="#characters">Characters</a></li>', '<li><a href="#characters">Characters</a></li><li><a href="#environment">Environment</a></li>', 1)
-    s = s.replace('<dt>See</dt><dd><a href="#characters">Characters, step by step</a></dd>', '<dt>See</dt><dd><a href="#characters">Characters, step by step</a>; <a href="#environment">environment</a></dd>', 1)
-p.write_text(s, encoding="utf-8")
-print("environment section:", len(items), "prompts")
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_lib  # shared page shell; styles live in shared/site.css
+site_lib.write("engine/environment.html", SECTION, do_lift=True)
+print("wrote engine/environment.html:", len(items), "prompts")

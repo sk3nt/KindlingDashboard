@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-r"""Builds the "Characters" section of engine.html (look development) and writes it between
+r"""Now writes the Engine page(s) for characters (engine/*.html) through tools/site_lib.py; the CSS string below is
+unused, styles live in shared/site.css (Ilse redesign, 2026-11-28). History:
+Builds the "Characters" section of engine.html (look development) and writes it between
 <!--characters:start--> and <!--characters:end--> markers.
 
 Prompts are read from the game repo's prompt files (never copied by hand):
@@ -162,10 +164,10 @@ SECTION = f'''<!--characters:start-->
 <section id="characters"><div class="wrap">
   <h2>Look development: characters</h2>
   <p class="lede">Every character goes through seven steps: concept, plate, photoreal intro, a PBR turntable and its clay render (the input for 3D mesh generation, new and experimental), poster and 4K close-up. Click an image to open it full size in a new window. Click "Full prompt" under it to read the prompt.</p>
-  <h3 class="ch3">Common prompts</h3>
+  {"".join(rows)}
+  <h3 class="ch3" id="common">Common prompts</h3>
   <p class="o">Each step starts from one shared prompt. A character adds only its own description.</p>
   <ol class="cprompts">{common_html}</ol>
-  {"".join(rows)}
   <div class="todo"><h3 class="ch3">Next to do: sharpen the images</h3>
   <p class="o">The posters and close-ups were generated at about 843 by 1264 to 1024 by 1536 pixels. The 4K files are a local upscale: they are 4K by size but soft at 100% zoom, and cannot invent detail.</p>
   <ol class="nexts">
@@ -221,18 +223,8 @@ else if(!row.querySelector('.cc details.pr[open]')){panel.hidden=true;}});});});
 
 SECTION = SECTION.replace("<!--characters:end-->", JS + "\n<!--characters:end-->")
 
-p = ROOT / "engine.html"
-s = p.read_text(encoding="utf-8")
-if "<!--characters:start-->" in s:
-    s = re.sub(r"<!--characters:start-->.*?<!--characters:end-->", lambda m: SECTION, s, flags=re.S)
-else:
-    s = s.replace('<section id="pbr">', SECTION + '\n<section id="pbr">', 1)
-if "/*characters:start*/" in s:
-    s = re.sub(r"/\*characters:start\*/.*?/\*characters:end\*/", lambda m: CSS, s, flags=re.S)
-else:
-    s = s.replace("</style>\n<script src=\"shared/sitenav.js\"", CSS + "\n</style>\n<script src=\"shared/sitenav.js\"", 1)
-# sidebar and page nav
-if 'href="#characters"' not in s:
-    s = s.replace('<li><a href="#pbr">PBR workflow</a></li>', '<li><a href="#characters">Characters</a></li><li><a href="#pbr">PBR workflow</a></li>', 1)
-p.write_text(s, encoding="utf-8")
-print("wrote characters section:", sum(1 for c in CHARS for st, _ in STEPS if (c[0], st) in P), "prompts;", len(list((ROOT / 'img' / 'characters').glob('*-full.webp'))), "images")
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_lib  # shared page shell; styles live in shared/site.css
+site_lib.write("engine/characters.html", SECTION, do_lift=True)
+print("wrote engine/characters.html:", sum(1 for c in CHARS for st, _ in STEPS if (c[0], st) in P), "prompts;", len(list((ROOT / 'img' / 'characters').glob('*-full.webp'))), "images")

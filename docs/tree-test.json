@@ -1,0 +1,12 @@
+[
+ {"q": "What needs Steven today?", "answer": "dev-dashboard.html#needs"},
+ {"q": "Is E3 (rig standard v2) ready to start?", "answer": "dev-dashboard.html#e3"},
+ {"q": "Where do I judge Tomas's face expression sheets?", "answer": "areas/faces.html#gallery"},
+ {"q": "Where does the terrain stand?", "answer": "areas/terrain.html#status"},
+ {"q": "Which approaches were dead ends?", "answer": "engine/ledger.html#dead-ends"},
+ {"q": "What is the prompt for Tally's poster?", "answer": "engine/characters.html#c-tally"},
+ {"q": "Who judges animation?", "answer": "engine/team.html#judges"},
+ {"q": "What happens in Episode 01?", "answer": "discovery/index.html#episode"},
+ {"q": "What is Kindling's position on AI-made games?", "answer": "thought.html#position"},
+ {"q": "Which standard covers rig bones and who owns it?", "answer": "dev-dashboard.html#standards"}
+]

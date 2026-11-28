@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-r"""Builds two look-development sections of engine.html, laid out like the characters section
+r"""Now writes the Engine page(s) for structures and props (engine/*.html) through tools/site_lib.py; the CSS string below is
+unused, styles live in shared/site.css (Ilse redesign, 2026-11-28). History:
+Builds two look-development sections of engine.html, laid out like the characters section
 (one row per item, left to right: reference crop, production sheet, live-action film still):
   <!--structures:start--> ... <!--structures:end-->  from prompts/structure-prompts.md
   <!--props:start--> ... <!--props:end-->            from prompts/prop-prompts.md
@@ -90,18 +92,9 @@ ol.astrip{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:700px){ol.astrip{grid-template-columns:1fr}}
 /*assets:end*/'''
 
-p = ROOT / "engine.html"
-s = p.read_text(encoding="utf-8")
-for anchor, sec, after in (("structures", STRUCT, "<!--environment:end-->"), ("props", PROPS, "<!--structures:end-->")):
-    if f"<!--{anchor}:start-->" in s:
-        s = re.sub(rf"<!--{anchor}:start-->.*?<!--{anchor}:end-->", lambda m: sec, s, flags=re.S)
-    else:
-        s = s.replace(after, after + "\n" + sec, 1)
-if "/*assets:start*/" in s:
-    s = re.sub(r"/\*assets:start\*/.*?/\*assets:end\*/", lambda m: CSS, s, flags=re.S)
-else:
-    s = s.replace("/*environment:end*/", "/*environment:end*/\n" + CSS, 1)
-if 'href="#structures"' not in s:
-    s = s.replace('<li><a href="#environment">Environment</a></li>', '<li><a href="#environment">Environment</a></li><li><a href="#structures">Key structures</a></li><li><a href="#props">Props</a></li>', 1)
-p.write_text(s, encoding="utf-8")
-print("structures and props sections written")
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_lib  # shared page shell; styles live in shared/site.css
+site_lib.write("engine/structures.html", STRUCT, do_lift=True)
+site_lib.write("engine/props.html", PROPS, do_lift=True)
+print("wrote engine/structures.html and engine/props.html")

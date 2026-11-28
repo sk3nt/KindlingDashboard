@@ -1,0 +1,119 @@
+{
+ "_about": "One state vocabulary. word is what every page prints; shape and ink draw the chip (site.css .st). Queue labels map to work states in tools/build_dev_dashboard.py.",
+ "result": {
+  "proven": {
+   "word": "Proven",
+   "shape": "solid",
+   "ink": "moss"
+  },
+  "promising": {
+   "word": "Promising",
+   "shape": "half",
+   "ink": "amber"
+  },
+  "progress": {
+   "word": "In progress",
+   "shape": "half",
+   "ink": "ember"
+  },
+  "proposed": {
+   "word": "Proposed",
+   "shape": "ring",
+   "ink": "steel"
+  },
+  "parked": {
+   "word": "Parked",
+   "shape": "dashed",
+   "ink": "slate"
+  },
+  "dead": {
+   "word": "Dead end",
+   "shape": "cross",
+   "ink": "rust"
+  },
+  "archived": {
+   "word": "Archive",
+   "shape": "dashed",
+   "ink": "slate"
+  }
+ },
+ "work": {
+  "active": {
+   "word": "In progress",
+   "shape": "half",
+   "ink": "ember"
+  },
+  "ready": {
+   "word": "Ready",
+   "shape": "ring",
+   "ink": "steel"
+  },
+  "blocked": {
+   "word": "Waiting",
+   "shape": "dashed",
+   "ink": "slate"
+  },
+  "steven": {
+   "word": "Needs Steven",
+   "shape": "solid",
+   "ink": "amber"
+  },
+  "review": {
+   "word": "To accept",
+   "shape": "half",
+   "ink": "moss"
+  },
+  "done": {
+   "word": "Done",
+   "shape": "solid",
+   "ink": "moss"
+  },
+  "parked": {
+   "word": "Parked",
+   "shape": "dashed",
+   "ink": "slate"
+  },
+  "next": {
+   "word": "Next",
+   "shape": "ring",
+   "ink": "steel"
+  },
+  "frozen": {
+   "word": "Frozen",
+   "shape": "solid",
+   "ink": "steel"
+  },
+  "queued": {
+   "word": "Queued",
+   "shape": "ring",
+   "ink": "steel"
+  },
+  "open": {
+   "word": "Open",
+   "shape": "ring",
+   "ink": "slate"
+  }
+ },
+ "verdict": {
+  "keep": {
+   "word": "Keep",
+   "shape": "solid",
+   "ink": "moss"
+  },
+  "usable": {
+   "word": "Usable",
+   "shape": "half",
+   "ink": "amber"
+  },
+  "redo": {
+   "word": "Redo",
+   "shape": "cross",
+   "ink": "rust"
+  },
+  "check": {
+   "word": "Check",
+   "shape": "ring",
+   "ink": "steel"
+  }
+ }
+}

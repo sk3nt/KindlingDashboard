@@ -1,0 +1,50 @@
+{
+ "commit": "fb89e87 2026-11-28 15:45",
+ "needs": [
+  {
+   "n": 24,
+   "title": "Rendering look spikes (after the greybox)",
+   "k": "steven"
+  },
+  {
+   "n": 28,
+   "title": "AI 3D asset research and bake-off (cap 5 US dollars)",
+   "k": "steven"
+  },
+  {
+   "n": 32,
+   "title": "Step 10b: Design agent, parkour controller and the beach gym",
+   "k": "steven"
+  },
+  {
+   "n": 41,
+   "title": "Facts file: episode scope and secrets (before any dialogue or hero art)",
+   "k": "review"
+  },
+  {
+   "n": 42,
+   "title": "Greybox judges: grade the greybox against the canon concept art, and a loop that raises their scores",
+   "k": "review"
+  },
+  {
+   "n": 43,
+   "title": "Animator: the hero's clips, transitions and craft pass (Characters layer)",
+   "k": "review"
+  },
+  {
+   "n": 74,
+   "title": "World terrain into Unity: import, erosion pass, splatmaps",
+   "k": "review"
+  }
+ ],
+ "counts": {
+  "active": 6,
+  "ready": 27,
+  "blocked": 4,
+  "steven": 3,
+  "review": 4,
+  "done": 23,
+  "parked": 3
+ },
+ "total": 70
+}
