@@ -1,0 +1,58 @@
+{
+ "title": "A new step: a PBR turntable and its clay render for mesh generation",
+ "date": "2026-11-27",
+ "seq": 1,
+ "date_source": "Game repo git log and turntable-prompts.md, 2026-11-27.",
+ "stage": "look-development",
+ "areas": [
+  "characters"
+ ],
+ "author": "Kindling",
+ "cover": "img/characters/king-turntable.webp",
+ "cover_alt": "The King, PBR turntable",
+ "lede": "Every character now gets a high-resolution PBR turntable in an A-pose, and a clay render of it, as the input for 3D mesh generation. The King's v4 turntable was approved on 27 November and its prompt is the standard.",
+ "did": [
+  "Steven, 27 November: \"a high res, pbr character sheet turntable, in a-pose, mouth slightly open, symmetrical, to run the 3d mesh generation on. also produce a clay rendering of this character turntable.\" The clay is an edit of the chosen turntable: every material replaced with matte grey clay, lit like a sculpture review.",
+  "The King went through four versions in one day: v1 with eight views, v2 with four views, arms spread wider, fingers apart and the mouth more open, a v3 fix (mouth too open, hands twisted, arms too far out), and v4 with the poster and the 4K close-up as inputs."
+ ],
+ "worked": [
+  "Attaching the realism poster (full body) and the 4K close-up (face): Steven approved the King v4 result (\"good\").",
+  "Four views are enough (Steven, after v1)."
+ ],
+ "didnt": [
+  "The earlier attach list (plate, intro, close-up) gave a stumpy figure on the King v3.",
+  "Only the King has a turntable and clay so far; Tomas, Ines and Tally are still to run."
+ ],
+ "learnings": [
+  "Inputs decide proportions: the poster sets the body, the close-up the face, the plate is only a fallback for the back of the costume."
+ ],
+ "figures": [
+  {
+   "after": "did",
+   "layout": "pair",
+   "items": [
+    [
+     "img/characters/king-turntable.webp",
+     "The King, PBR turntable",
+     "<b>PBR turntable v4.</b> Approved 27 November."
+    ],
+    [
+     "img/characters/king-clay.webp",
+     "The King, clay turntable",
+     "<b>Clay render.</b> An edit of the turntable, every material replaced with clay."
+    ]
+   ]
+  }
+ ],
+ "sources": [
+  "game repo: Production/Design/prompts/turntable-prompts.md",
+  "game repo: Production/Canon/Turntable/",
+  "game repo: git log 2026-11-27"
+ ],
+ "see": [
+  [
+   "Character images",
+   "engine/characters.html#s-turntable"
+  ]
+ ]
+}

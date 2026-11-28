@@ -1,0 +1,40 @@
+{
+ "title": "Heightmaps from image generators: a dead end",
+ "date": "2026-11-26",
+ "seq": 1,
+ "date_source": "Steven in chat, 2026-11-26 (\"this is a dead end\"); game repo git log the same day.",
+ "stage": "research",
+ "areas": [
+  "world"
+ ],
+ "author": "Kindling",
+ "cover": "img/terrain/aerial-v1.webp",
+ "cover_alt": "Aerial concept v1 of the whole island",
+ "lede": "Image models draw a picture of a heightmap, not elevation. Height, scale and the direction water flows must come from real data and Blender; generators add the look on top.",
+ "did": [
+  "The world map's heightmap was generated from the aerial image, cleaned to metres, then sculpted in Blender around the waterfall and fed back as a guide for a new generation. Versions v2 and v3 moved the river, the plateau escarpment and the waterfall (option B: the centre lake drains both ways, south-west over a waterfall of about 30 m into the plunge pool)."
+ ],
+ "worked": [
+  "The aerial and blueprint images worked as layout: coast, rivers, lake, forest edges, the castle on the north-east cliff edge.",
+  "Blender, headless, could build the waterfall kilometre from the heightmap and render guides."
+ ],
+ "didnt": [
+  "8-bit greys: about 3.5 m steps over 900 m.",
+  "Roads and houses embossed into the ground; water drawn at sea level; each model with its own height scale.",
+  "Rivers that run uphill. Asked to fix the waterfall, the generators reversed it three times (an img2img waterfall v1 was rejected: reversed again)."
+ ],
+ "learnings": [
+  "Generators make pictures, not data. Steven, 26 November: \"this is a dead end\", and: \"source a similar terrain from real heightmap data\"."
+ ],
+ "sources": [
+  "game repo: Production/Design/world-map/terrain/README.md",
+  "game repo: Production/Design/prompts/world-aerial-and-height-prompts.md",
+  "engine repo: handover/queue/kindling-task-queue.md (task 67, Why)"
+ ],
+ "see": [
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-genheight"
+  ]
+ ]
+}

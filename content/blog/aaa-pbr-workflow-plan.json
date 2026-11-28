@@ -1,0 +1,48 @@
+{
+ "title": "The AAA PBR workflow: every craft, a standard and a judge",
+ "date": "2026-11-25",
+ "seq": 2,
+ "date_source": "docs/aaa-workflow-plan.md status line (plan by the chat integrator, 2026-11-25).",
+ "stage": "pre-production",
+ "areas": [
+  "techart",
+  "engine",
+  "characters",
+  "env"
+ ],
+ "author": "Kindling",
+ "cover": "img/closeup-tomas.webp",
+ "cover_alt": "Photoreal 4K close-up of Tomas's face",
+ "lede": "The target moved from a stylised flat look to fully photoreal, physically based characters and environments at AAA quality, scaled by Unity to medium and mobile tiers from the same source assets. Every craft gets a written standard and a judge, and nine experiments test the route in order.",
+ "did": [
+  "Steven, 25 November: \"targeting AAA quality PBR characters and environments, Unity will make them scale to mobile.\" The plan lays out the pipeline end to end, each stage's output the next stage's input and nothing moving on without its gate: concept and key art, production sheets, high mesh, game mesh (retopology, UVs, bake), PBR textures, rig, skin and face, motion, Unity ingest with LODs and tiers, world, placement, and the look layer.",
+  "Standards S1 to S9 come first because they block everything downstream. Experiments E1 to E9 test the route: E1 production turnaround, head and hand sheets for the hero, through meshes, the rig standard, props, PBR materials at three tiers, face shapes, one streamed 1 km tile and a mobile proof, to E9 motion keyframe sheets."
+ ],
+ "worked": [
+  "One pipeline with a named builder and judge at every stage, so each result has someone to check it.",
+  "Game-specific numbers (world size, heights, budgets per tier) live with the game in production-targets.md; the plan stays game-agnostic."
+ ],
+ "didnt": [
+  "The Paper-Ink style guide is superseded for 3D work; task 47 re-baselines it.",
+  "Most experiments wait on the one before: E2 on E1's sheets, E5 and E6 on E3's rig standard, E8 on E5 and E7 and a test phone."
+ ],
+ "learnings": [
+  "A stylised post-process sits on top of the photoreal render and gives the game its own look (decided 25 November).",
+  "Generators are rented and change every few months. Kindling owns the sheets, standards, gates and ingest, never a particular model."
+ ],
+ "sources": [
+  "engine repo: docs/aaa-workflow-plan.md",
+  "engine repo: handover/queue/kindling-task-queue.md (tasks 50 to 57, 61)",
+  "game repo: Production/Design/production-targets.md"
+ ],
+ "see": [
+  [
+   "Pipeline",
+   "engine/pipeline.html"
+  ],
+  [
+   "Development: experiments",
+   "dev-dashboard.html#experiments"
+  ]
+ ]
+}

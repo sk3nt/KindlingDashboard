@@ -15,6 +15,38 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = json.loads((ROOT / "shared" / "site.json").read_text(encoding="utf-8"))
 STATUS = json.loads((ROOT / "shared" / "status.json").read_text(encoding="utf-8"))
+STAGES = json.loads((ROOT / "shared" / "stages.json").read_text(encoding="utf-8"))["stages"]
+AREAS = json.loads((ROOT / "shared" / "areas.json").read_text(encoding="utf-8"))["areas"]
+
+
+def articles():
+    """Blog articles from content/blog/*.json, newest first (date, then seq within a day, then slug: a stable order)."""
+    out = []
+    for f in sorted((ROOT / "content" / "blog").glob("*.json")):
+        a = json.loads(f.read_text(encoding="utf-8"))
+        a["slug"] = f.stem
+        a["path"] = f"blog/{f.stem}.html"
+        out.append(a)
+    return sorted(out, key=lambda a: (a["date"], a.get("seq", 0), a["slug"]), reverse=True)  # seq orders one day
+
+
+def tags():
+    """Both tag families, in their defined order, each with its page path and the articles that carry it."""
+    arts = articles()
+    fam = [("area", a["id"], a["name"], a.get("scope", ""), [x for x in arts if a["id"] in x["areas"]]) for a in AREAS]
+    fam += [("stage", s["id"], s["name"], s["text"], [x for x in arts if x["stage"] == s["id"]]) for s in STAGES]
+    return [dict(kind=k, id=i, name=n, text=t, articles=xs, path=f"blog/{k}-{i}.html") for k, i, n, t, xs in fam]
+
+
+# Blog articles and tag pages are pages of the Blog space, hidden from the tree: the tree marks Articles for them.
+for _a in articles():
+    SITE["pages"].append({"path": _a["path"], "space": "engine", "group": "Articles", "title": _a["title"], "nav": _a["title"],
+                          "hidden": True, "parent": "blog/index.html", "theme": "dark", "notree": True})
+for _t in tags():
+    if _t["articles"]:
+        SITE["pages"].append({"path": _t["path"], "space": "engine", "group": "Articles", "title": _t["name"], "nav": _t["name"],
+                              "hidden": True, "parent": "blog/index.html", "theme": "dark", "treetop": True,
+                              "scope": ("Game dev area" if _t["kind"] == "area" else "Stage") + ": " + _t["text"]})
 PAGES = {p["path"]: p for p in SITE["pages"]}
 SPACES = {s["id"]: s for s in SITE["spaces"]}
 MOVED = [(re.compile(rx), target) for rx, target in SITE["moved"]]
@@ -26,6 +58,43 @@ def chip(key, kind="result", word=None):
     """The one state chip: a shape and a word. kind is result, work or verdict (shared/status.json)."""
     s = STATUS[kind][key]
     return f'<span class="st sh-{s["shape"]} ink-{s["ink"]}">{E(word or s["word"])}</span>'
+
+
+IMG = r"\.(webp|png|jpe?g|avif|gif)$"
+
+
+def full_of(src):
+    """The full-size twin of a site-root-relative image: -full.webp beside it when it exists, else the file itself."""
+    full = re.sub(r"\.(webp|png|jpg)$", r"-full.\1", src)
+    return full if (ROOT / full).exists() else src
+
+
+def lightbox(body):
+    """Every content image opens in the shared lightbox (shared/lightbox.js). An image link gets class "im" and
+    data-lb and loses any new-window target, so without scripts it opens the full file in place. A bare image with
+    alt text is wrapped in a link to its full-size file. Decorative images (alt="") inside page links stay as they are."""
+    def fix_a(m):
+        attrs, inner = m.group(1), m.group(2)
+        href = re.search(r'href="([^"]*)"', attrs)
+        if not href or not re.search(IMG, href.group(1)):
+            return m.group(0)
+        attrs = re.sub(r'\s(target|rel|title|data-lb)="[^"]*"', "", attrs)
+        if re.search(r'class="', attrs):
+            attrs = re.sub(r'class="([^"]*)"', lambda c: 'class="' + (c.group(1) if re.search(r"\bim\b", c.group(1)) else c.group(1) + " im").strip() + '"', attrs)
+        else:
+            attrs = ' class="im"' + attrs
+        return f"<a{attrs} data-lb>{inner}"
+    body = re.sub(r"<a\b([^>]*)>(\s*<img\b)", fix_a, body)
+    parts = re.split(r"(<a\b[^>]*>.*?</a>)", body, flags=re.S)
+
+    def wrap(m):
+        tag = m.group(0)
+        alt = re.search(r'alt="([^"]*)"', tag)
+        src = re.search(r'src="([^"]+)"', tag).group(1)
+        if not alt or not alt.group(1) or re.match(r"^(https?:|data:)", src):
+            return tag
+        return f'<a class="im" href="{full_of(src)}" data-lb>{tag}</a>'
+    return "".join(p if p.startswith("<a") else re.sub(r"<img\b[^>]*>", wrap, p) for p in parts)
 
 
 def moved_target(anchor):
@@ -95,22 +164,24 @@ def lift(body):
 def tree(path):
     page = PAGES[path]
     space = page["space"]
-    items = [p for p in SITE["pages"] if p["space"] == space]
+    items = [p for p in SITE["pages"] if p["space"] == space and not p.get("hidden")]
+    here = page.get("parent", path) if page.get("hidden") else path
     if len(items) < 2:
         return ""
     out, group = [], None
     for p in items:
         if p.get("group") != group:
             if group is not None:
-                out.append("</ul>")
+                out.append("</ul></div>")
             group = p.get("group")
-            out.append(f'<p class="tg">{E(group)}</p><ul>' if group else "<ul>")
-        cur = ' aria-current="page"' if p["path"] == path else ""
+            out.append(f'<div class="tgrp"><p class="tg">{E(group)}</p><ul>' if group else '<div class="tgrp"><ul>')
+        cur = ' aria-current="page"' if p["path"] == here else ""
         out.append(f'<li><a href="{rel(path, p["path"])}"{cur}>{E(p["nav"])}</a></li>')
-    out.append("</ul>")
+    out.append("</ul></div>")
     label = SPACES[space]["label"]
-    return (f'<nav class="tree" aria-label="{E(label)} pages"><details open><summary>In {E(label)}: '
-            f'<b>{E(page["nav"])}</b></summary>{"".join(out)}</details></nav>')
+    op = "" if page.get("treetop") else " open"  # on the blog index and tag pages the tree starts folded above the grid
+    return (f'<nav class="tree" aria-label="{E(label)} pages"><details{op}><summary>In {E(label)}: '
+            f'<b>{E(PAGES[here]["nav"])}</b></summary>{"".join(out)}</details></nav>')
 
 
 def crumbs(path):
@@ -122,7 +193,9 @@ def crumbs(path):
         if path != space["path"]:
             parts.append(f'<a href="{rel(path, space["path"])}">{E(space["label"])}</a>')
         g = page.get("group")
-        if g:
+        if page.get("parent") and page["parent"] != space["path"]:
+            parts.append(f'<a href="{rel(path, page["parent"])}">{E(PAGES[page["parent"]]["nav"])}</a>')
+        elif g:
             first = next(p for p in SITE["pages"] if p.get("group") == g)
             if first["path"] not in (path, space["path"]):
                 parts.append(f'<a href="{rel(path, first["path"])}">{E(g)}</a>')
@@ -146,23 +219,25 @@ def on_this_page(body):
     return f'<aside class="otp" aria-label="On this page"><p>On this page</p><ul>{links}</ul></aside>'
 
 
-def render(path, body, lede="", do_lift=False, scripts="", foot=""):
+def render(path, body, lede="", do_lift=False, scripts="", foot="", crumbs_html=None, band_extra="", otp=True):
     page = PAGES[path]
     if do_lift:
         body, lifted = lift(body)
         lede = lede or lifted
-    body = fix_links(path, body)
+    body = fix_links(path, lightbox(body))
     space = SPACES[page["space"]]
     title = page["title"] if page["space"] == "home" else (
         f'{page["title"]} | Kindling' if path == space["path"] else f'{page["title"]} | {space["label"]} | Kindling')
-    theme = f' class="t-{page["theme"]}"' if page.get("theme") else ""
+    theme = f' class="t-{page["theme"]}' + (' t-article"' if page.get("notree") else '"') if page.get("theme") else ""
     h1id = f' id="{page["h1id"]}"' if page.get("h1id") else ""  # old engine.html section id that now means this page
-    otp = on_this_page(body)
-    tr = tree(path)
-    shell = "shell" + (" has-tree" if tr else "") + (" has-otp" if otp else "")
-    lede_html = f'<p class="lede">{lede}</p>' if lede else ""
+    otp = on_this_page(body) if otp else ""
+    tr = "" if page.get("notree") else tree(path)
+    shell = "shell" + (" has-tree" if tr and not page.get("treetop") else "") + (" tree-top" if tr and page.get("treetop") else "") + (" has-otp" if otp else "")
+    lede_html = f'<p class="lede">{fix_links(path, lede)}</p>' if lede else ""
     css = rel(path, "shared/site.css")
     nav = rel(path, "shared/sitenav.js")
+    lbjs = rel(path, "shared/lightbox.js")
+    cr = crumbs(path) if crumbs_html is None else fix_links(path, crumbs_html)
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title>
@@ -170,10 +245,11 @@ def render(path, body, lede="", do_lift=False, scripts="", foot=""):
 <link href="{FONT}" rel="stylesheet">
 <link rel="stylesheet" href="{css}">
 <script src="{nav}" defer></script>
+<script src="{lbjs}" defer></script>
 </head>
 <body{theme}>
 <a class="skip" href="#main-content">Skip to content</a>
-<header class="band"><div class="band-in">{crumbs(path)}<h1{h1id}>{E(page["title"])}</h1>{lede_html}</div><div class="seam" aria-hidden="true"></div></header>
+<header class="band"><div class="band-in">{cr}<h1{h1id}>{E(page["title"])}</h1>{band_extra}{lede_html}</div><div class="seam" aria-hidden="true"></div></header>
 <div class="{shell}">{tr}<main id="main-content">
 {body}
 </main>{otp}</div>

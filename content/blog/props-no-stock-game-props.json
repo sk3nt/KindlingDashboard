@@ -1,0 +1,71 @@
+{
+ "title": "Props: no barrels, no crates, references from our own film frames",
+ "date": "2026-11-26",
+ "seq": 1,
+ "date_source": "Queue decision 2026-11-25 (no stock game props); game repo git log 2026-11-26 (reference crops and real photo references).",
+ "stage": "pre-production",
+ "areas": [
+  "env"
+ ],
+ "author": "Per",
+ "cover": "img/props/p3.webp",
+ "cover_alt": "Lantern bracket, reference crop",
+ "lede": "Every prop belongs to this village: no stock game props anywhere. Each prop's reference is a crop from our own approved film frames, or a real photo where no frame shows it, attached to the sheet prompt.",
+ "did": [
+  "Steven, 25 November: \"No typical game props. So no barrels no crates etc.\" That rules out barrels, crates, sacks and chests. Experiment E4's five props became the lantern bracket, fishing net rack, stone bollard, upturned rowing boat, and hoist beam and pulley.",
+  "On 26 November each prop got a reference: a crop from the film frames (the empty village square plate, the alley) where the prop appears, or a real photo reference from Wikimedia Commons for shape and materials only. Each prop has a sheet prompt and a live-action film still prompt."
+ ],
+ "worked": [
+  "Crops from our own frames carry the look, light and materials the game already approved.",
+  "Real-world places give ideas without copying: perched villages, for example, suggest the attic pulley of the hoist beam, which is also a parkour line."
+ ],
+ "didnt": [
+  "No prop sheet or film still is generated yet.",
+  "The real photo references are not downloaded yet (task 65: 16 photos, licence-checked, with a credits file)."
+ ],
+ "learnings": [
+  "The rule holds everywhere: no stock game props (barrels, crates, sacks, chests). Every prop on the list is one this village would have.",
+  "A real photo is for shape and materials only; the look comes from our own frames."
+ ],
+ "figures": [
+  {
+   "after": "did",
+   "layout": "gal",
+   "title": "Reference crops from the film frames",
+   "items": [
+    [
+     "img/props/p3.webp",
+     "Lantern bracket, reference crop",
+     "<b>P3 Lantern bracket</b> (E4), from the village square."
+    ],
+    [
+     "img/props/p6.webp",
+     "Paper lantern string, reference crop",
+     "<b>P6 Paper lantern string</b>, village square."
+    ],
+    [
+     "img/props/p17.webp",
+     "Wall planter, reference crop",
+     "<b>P17 Wall planter</b>, alley."
+    ],
+    [
+     "img/props/p21.webp",
+     "Timber door, reference crop",
+     "<b>P21 Timber door</b>, village square."
+    ]
+   ]
+  }
+ ],
+ "sources": [
+  "engine repo: handover/queue/kindling-task-queue.md (decision 2026-11-25; tasks 53, 65)",
+  "game repo: Production/Design/prompts/prop-prompts.md",
+  "game repo: Production/Design/props-list.md",
+  "game repo: Production/Design/prop-refs/"
+ ],
+ "see": [
+  [
+   "Prop images",
+   "engine/props.html"
+  ]
+ ]
+}

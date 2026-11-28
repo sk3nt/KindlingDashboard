@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 r"""Checks the built site (started from docs/attempt1/check_site.py, rewritten for the new shell).
-  python tools/check_site.py            links, anchors, images, full-size links, navigation, old anchors
+  python tools/check_site.py            links, anchors, images, lightbox and full-size files, navigation, old anchors
   python tools/check_site.py --tree     also the ten tree-test questions with click counts
 Exit code 1 when anything is broken.
 
@@ -13,7 +13,10 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = json.loads((ROOT / "shared/site.json").read_text(encoding="utf-8"))
+sys.path.insert(0, str(ROOT / "tools"))
+import site_lib  # noqa: E402  the sitemap including the blog articles and tag pages it registers
+SITE = site_lib.SITE
+IMGX = re.compile(r"\.(webp|png|jpe?g|avif|gif)(#.*)?$", re.I)
 SPACE = {s["id"]: s["path"] for s in SITE["spaces"]}
 SKIP = ("content/", "docs/", ".git/")
 
@@ -42,10 +45,12 @@ class P(html.parser.HTMLParser):
             if href is None and a.get("data-space"):
                 href = "/" + (a.get("data-path") or SPACE[a["data-space"]]) + (a.get("data-hash") or "")
             self.anchor.append(href)
+            self.astack = getattr(self, "astack", []) + [a]
             if href is not None:
                 self.links.append(href)
         if tag == "img":
             self.imgs.append((a.get("src", ""), [x for x in self.anchor if x], a.get("alt")))
+            self.imgas = getattr(self, "imgas", []) + [(a.get("src", ""), a.get("alt"), dict(self.astack[-1]) if getattr(self, "astack", []) else None)]
         if tag == "script" and a.get("src"):
             self.scripts.append(a["src"])
         if tag == "link" and a.get("rel") == "stylesheet" and not a["href"].startswith("http"):
@@ -54,6 +59,7 @@ class P(html.parser.HTMLParser):
     def handle_endtag(self, tag):
         if tag == "a" and self.anchor:
             self.anchor.pop()
+            self.astack.pop()
 
 
 def resolve(page, href):
@@ -100,6 +106,29 @@ for pg, p in parsed.items():
             errors.append(f"{pg}: image without alt {src}")
         if not anchors:
             errors.append(f"{pg}: image not linked to full size {src}")
+    # Lightbox: every content image (alt text set) sits in a link with data-lb and class "im" whose target is an
+    # image file that exists; decorative images (alt="") sit in a link to a page. The page loads shared/lightbox.js.
+    lb = 0
+    for src, alt, a in getattr(p, "imgas", []):
+        if a is None:
+            continue
+        href = a.get("href") or ""
+        if alt:
+            if "data-lb" not in a or "im" not in (a.get("class") or "").split():
+                errors.append(f"{pg}: content image not lightbox-enabled {src}")
+            elif not IMGX.search(href):
+                errors.append(f"{pg}: lightbox link is not an image file {href}")
+            elif not (ROOT / resolve(pg, href)[0]).exists():
+                errors.append(f"{pg}: full-size file missing {href}")
+            else:
+                lb += 1
+            if a.get("target"):
+                errors.append(f"{pg}: image link still opens a new window {href}")
+        elif IMGX.search(href):
+            errors.append(f"{pg}: image without alt text opens in the lightbox {src}")
+    p.lb = lb
+    if lb and not any("lightbox.js" in x for x in p.scripts):
+        errors.append(f"{pg}: lightbox images but no shared/lightbox.js")
     if pg not in ("index.html",):
         for k in ("band", "crumbs"):
             if not p.has[k]:
@@ -109,6 +138,9 @@ for pg, p in parsed.items():
     spc = next((x["space"] for x in SITE["pages"] if x["path"] == pg), None)
     if spc is None:
         errors.append(f"{pg}: not in shared/site.json")
+    elif next(x for x in SITE["pages"] if x["path"] == pg).get("notree"):
+        if not p.has["crumbs"]:
+            errors.append(f"{pg}: article without breadcrumb")
     elif sum(1 for x in SITE["pages"] if x["space"] == spc) > 1 and not (p.has["tree"] and p.has["current"]):
         errors.append(f"{pg}: no local tree with the current page marked")
 
@@ -151,7 +183,7 @@ for pg in pages:
         errors.append(f"{pg}: {dist[pg]} clicks from Home")
 
 print(f"{len(pages)} pages, {sum(len(p.links) for p in parsed.values())} links ({ext} external, not checked), "
-      f"{sum(len(p.imgs) for p in parsed.values())} images, {old_ok}/{len(ids)} old engine.html anchors resolve, "
+      f"{sum(len(p.imgs) for p in parsed.values())} images ({sum(getattr(p, 'lb', 0) for p in parsed.values())} in the lightbox), {old_ok}/{len(ids)} old engine.html anchors resolve, "
       f"max depth {max(dist.values())}")
 
 if "--tree" in sys.argv:

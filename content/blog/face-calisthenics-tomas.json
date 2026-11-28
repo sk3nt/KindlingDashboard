@@ -1,0 +1,61 @@
+{
+ "title": "Face calisthenics: Tomas's full facial pipeline test",
+ "date": "2026-11-28",
+ "seq": 4,
+ "date_source": "face-topology-prompts.md and game repo git log, all 2026-11-28 (scope decision the same day).",
+ "stage": "prototype",
+ "areas": [
+  "faces",
+  "characters"
+ ],
+ "author": "Clara",
+ "cover": "img/faces/tomas/sheet1-eyes-brows.webp",
+ "cover_alt": "Tomas, sheet 1: eyes and brows, normalised",
+ "lede": "One image generator gave 30 expression frames of Tomas in five sheets, consistent enough to model from once a harness normalises them: 21 keep, 2 usable, 6 redo, 1 to check. The expressions still need the judge pass, and blend shapes are parked.",
+ "did": [
+  "Face calisthenics are photoreal close-ups of a character's face pulling each extreme expression, one movement at a time, so the character artist can sculpt and check the ARKit blend shapes. The first sheets (12 expressions each, for Tomas, Ines and the King) were judged by the Art Director (Iris in the prompt file): redo frames on every sheet, the King drifting most in likeness, and the two wink frames closing the same eye.",
+  "The method that worked: one rig base per character, then five sheets of six square frames each (three columns, two rows), symmetric poses on sheets 1 to 4 and left-side poses on sheet 5, with the right side made by mirroring. Single-frame edits cover what a sheet cannot isolate: winks, single brows, the squint without a smile.",
+  "Scope (Steven, 28 November): Tomas is the full facial pipeline test. Ines and the King are archived as learnings. Blend shapes are parked."
+ ],
+ "blocks_after_did": [
+  "faces_sources"
+ ],
+ "extra": [
+  {
+   "after": "did",
+   "h": "The five sheets, as generated and normalised",
+   "html": "FACES_SHEETS"
+  },
+  {
+   "after": "did",
+   "h": "Winks",
+   "html": "FACES_WINKS"
+  }
+ ],
+ "worked": [
+  "Edit mode keeps the face: edits preserve the source almost pixel for pixel.",
+  "Sheet 1 v6 fixed the cropped head top with \"a clear margin of grey above the hair\".",
+  "Since the harness, the set is consistent in backdrop, scale and skin tone."
+ ],
+ "didnt": [
+  "The generator ties a squint to a smile: frame 3 of sheet 1 smiled in v5 and v6, so the squint is a separate edit.",
+  "Sheets only imitate the face and drift in backdrop, light, skin and face length.",
+  "On sheet 5, both brows frowned instead of one raised, and both eyes squinted instead of one. The half smile's side is not confirmed by eye.",
+  "The landmark check is blocked: the MediaPipe model returned 403 on the cloud and on the PC."
+ ],
+ "learnings": [
+  "Name sides by the side of the picture. The generator tends to close the left eye of the picture; say the iris stays clearly visible on the open eye, or mirror the result.",
+  "Next: the six redo edits and the half-smile check, the judge pass on all 30 frames, a best-of-N test of how many tries a keep takes, and the harness as an engine step."
+ ],
+ "sources": [
+  "game repo: Production/Design/prompts/face-topology-prompts.md",
+  "game repo: Production/Ideas/FaceTopology/ (sheets, winks, normalized_hi/)",
+  "engine repo: docs/skills/clay-face-topology.md"
+ ],
+ "see": [
+  [
+   "Faces and rigging",
+   "areas/faces.html"
+  ]
+ ]
+}

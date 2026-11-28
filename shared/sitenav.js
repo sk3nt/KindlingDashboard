@@ -1,4 +1,4 @@
-/* Kindling site navigation: one bar across every space (Home, Engine, Development, Discovery, Thought leadership).
+/* Kindling site navigation: one bar across every space (Home, Blog, Development, Discovery, Thought leadership).
  *
  * BEFORE PUBLISHING: set ENABLED to false, or delete this file. Pages work without it:
  * the bar disappears, the space offsets drop to zero, and cross-space links (elements with
@@ -13,7 +13,7 @@
   var root = me.src.replace(/shared\/sitenav\.js(\?.*)?$/, "");
   var SPACES = [
     { id: "home", path: "index.html", label: "Kindling" },
-    { id: "engine", path: "engine.html", label: "Engine" },
+    { id: "engine", path: "blog/index.html", label: "Blog" },
     { id: "dev", path: "dev-dashboard.html", label: "Development" },
     { id: "discovery", path: "discovery/index.html", label: "Discovery" },
     { id: "thought", path: "thought.html", label: "Thought leadership" }
@@ -21,8 +21,8 @@
   var here = location.href.split("#")[0].split("?")[0];
   function isCurrent(s) {
     var url = root + s.path;
-    // Game dev areas and the look-development pages are inside Engine.
-    if (s.id === "engine") return here === url || here.indexOf(root + "engine/") === 0 || here.indexOf(root + "areas/") === 0;
+    // The Kindling Blog holds the articles, Look development, Game dev areas and How Kindling works (engine.html).
+    if (s.id === "engine") return here === root + "engine.html" || ["blog/", "engine/", "areas/"].some(function (d) { return here.indexOf(root + d) === 0; });
     if (s.id === "discovery") return here.indexOf(root + "discovery/") === 0;
     return here === url || (s.id === "home" && here === root);
   }

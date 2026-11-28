@@ -8,8 +8,9 @@
   },
   {
    "id": "engine",
-   "label": "Engine",
-   "path": "engine.html"
+   "label": "Kindling Blog",
+   "path": "blog/index.html",
+   "nav": "Blog"
   },
   {
    "id": "dev",
@@ -35,63 +36,14 @@
    "nav": "Kindling"
   },
   {
-   "path": "engine.html",
+   "path": "blog/index.html",
    "space": "engine",
-   "group": "How Kindling works",
-   "title": "Engine",
-   "nav": "Overview"
-  },
-  {
-   "path": "engine/pipeline.html",
-   "space": "engine",
-   "group": "How Kindling works",
-   "title": "Pipeline",
-   "nav": "Pipeline",
-   "scope": "From brief to nightly build: stages, makers, judges, experiment order.",
-   "h1id": "pbr"
-  },
-  {
-   "path": "engine/team.html",
-   "space": "engine",
-   "group": "How Kindling works",
-   "title": "Team",
-   "nav": "Team",
-   "scope": "Thirteen builders and seven judges, one name per craft.",
-   "h1id": "team"
-  },
-  {
-   "path": "engine/ledger.html",
-   "space": "engine",
-   "group": "How Kindling works",
-   "title": "What we tried and learned",
-   "nav": "What we tried and learned",
-   "scope": "What is proven, promising, parked, and the dead ends.",
-   "h1id": "ledger"
-  },
-  {
-   "path": "areas/index.html",
-   "space": "engine",
-   "group": "Game dev areas",
-   "title": "Game dev areas",
-   "nav": "All areas",
-   "scope": "Every craft: who builds it, who judges it, now and next.",
-   "h1id": "areas"
-  },
-  {
-   "path": "areas/faces.html",
-   "space": "engine",
-   "group": "Game dev areas",
-   "title": "Faces and rigging",
-   "nav": "Faces and rigging",
-   "scope": "Tomas facial pipeline test: 30 expression frames to judge."
-  },
-  {
-   "path": "areas/terrain.html",
-   "space": "engine",
-   "group": "Game dev areas",
-   "title": "Level and world: terrain",
-   "nav": "Level and world: terrain",
-   "scope": "Terrain from real elevation data, views to judge."
+   "group": "Articles",
+   "title": "Kindling Blog",
+   "nav": "Articles",
+   "scope": "Every piece of research, result and finding, newest first.",
+   "theme": "dark",
+   "treetop": true
   },
   {
    "path": "engine/look.html",
@@ -115,7 +67,8 @@
    "group": "Look development",
    "title": "Character images",
    "nav": "Character images",
-   "scope": "Seven steps per character, every prompt."
+   "scope": "Seven steps per character, every prompt.",
+   "treetop": true
   },
   {
    "path": "engine/environment.html",
@@ -157,6 +110,66 @@
    "nav": "Previs pipeline",
    "scope": "Trailer shot 4: clay and depth guides to keyframes.",
    "h1id": "previs"
+  },
+  {
+   "path": "areas/index.html",
+   "space": "engine",
+   "group": "Game dev areas",
+   "title": "Game dev areas",
+   "nav": "All areas",
+   "scope": "Every craft: who builds it, who judges it, now and next.",
+   "h1id": "areas"
+  },
+  {
+   "path": "areas/faces.html",
+   "space": "engine",
+   "group": "Game dev areas",
+   "title": "Faces and rigging",
+   "nav": "Faces and rigging",
+   "scope": "Tomas facial pipeline test: 30 expression frames to judge."
+  },
+  {
+   "path": "areas/terrain.html",
+   "space": "engine",
+   "group": "Game dev areas",
+   "title": "Level and world: terrain",
+   "nav": "Level and world: terrain",
+   "scope": "Terrain from real elevation data, views to judge."
+  },
+  {
+   "path": "engine.html",
+   "space": "engine",
+   "group": "How Kindling works",
+   "title": "How Kindling works",
+   "nav": "Overview",
+   "scope": "The workflow engine: how a night of work flows, the rules, the build order."
+  },
+  {
+   "path": "engine/pipeline.html",
+   "space": "engine",
+   "group": "How Kindling works",
+   "title": "Pipeline",
+   "nav": "Pipeline",
+   "scope": "From brief to nightly build: stages, makers, judges, experiment order.",
+   "h1id": "pbr"
+  },
+  {
+   "path": "engine/team.html",
+   "space": "engine",
+   "group": "How Kindling works",
+   "title": "Team of AI persona agents",
+   "nav": "Team of AI persona agents",
+   "scope": "Thirteen builders and seven judges, one name per craft.",
+   "h1id": "team"
+  },
+  {
+   "path": "engine/ledger.html",
+   "space": "engine",
+   "group": "How Kindling works",
+   "title": "What we tried and learned",
+   "nav": "What we tried and learned",
+   "scope": "What is proven, promising, parked, and the dead ends.",
+   "h1id": "ledger"
   },
   {
    "path": "dev-dashboard.html",

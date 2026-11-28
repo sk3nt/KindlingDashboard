@@ -1,0 +1,44 @@
+{
+ "title": "33 rounds of hand-keyed animation with a judge: a dead end",
+ "date": "2026-11-21",
+ "seq": 2,
+ "date_source": "Task 44 parked by Steven in chat on 2026-11-21; rounds dated 2026-11-06 to 2026-11-09 in the queue.",
+ "stage": "prototype",
+ "areas": [
+  "anim",
+  "characters"
+ ],
+ "author": "Alva",
+ "cover": null,
+ "lede": "An Animator agent hand-keyed the hero's clips in Blender and an Animation Director judged them on measured contact sheets. After 33 rounds the score sat at 3 to 4 out of 10. Changing the route beat polishing the clips.",
+ "did": [
+  "After the first gameplay build (6 November) Steven saw stiff, robotic motion, sliding feet, popping transitions, missing moves and \"walking backwards\". The Animator rebuilt the clips to a checklist (sprint, land, a hand-plant vault, run start and stop) and an Animator controller built in batch: a locomotion blend of Idle, Run and Sprint at measured ground speeds of 4.84 and 7.41 m/s, an air blend, land, mantle and vault one-shots.",
+  "The Animation Director judged every round on contact sheets with measures: foot slip, blend pops, time to full speed. The routes tried in turn: hand-keyed clips, CMU motion capture retargeted, free CC0 clips on a mannequin, a mannequin built in code with a key-pose solver, filmed reference tracked with MediaPipe, Muybridge's 1887 sprinter and high jumper, and a closed-loop planar rotoscope."
+ ],
+ "worked": [
+  "Foot slip dropped from 26.6 to about 5 cm; locomotion pops from 29 to 7 degrees; landing snaps from 80 to 16 degrees.",
+  "The movement bot ran 20 of 20 laps, three times, once a hang was fixed.",
+  "The judge grew sharper: after an upskill it listed 74 named faults on the re-judged round 33 (skate in all 17 takes, pop in 15), and caught 4 of 4 seeded flaws in calibration."
+ ],
+ "didnt": [
+  "The score held at 3 to 4 out of 10 (one round reached 5). Missing moves and new regressions kept it there.",
+  "Filmed reference retargeted with MediaPipe scored 3/10 against the hand-keyed 4/10.",
+  "Round 33 brought a new regression: head and neck flop in every take."
+ ],
+ "learnings": [
+  "A judge loop cannot rescue the wrong method. 33 measured rounds circled at 3 to 4 out of 10.",
+  "Steven, 21 November: iterating on hand-built animation is a dead end; prompt simple animations instead (task 45). No hand-keying loops; motion comes from prompted video and capture, retargeted onto the standard rig."
+ ],
+ "sources": [
+  "engine repo: handover/queue/kindling-task-queue.md (tasks 43, 44, 45)",
+  "engine repo: reports/task44-2026-11-07.md and the other task44 reports",
+  "engine repo: proposals/animator-agent.md, proposals/animation-director.md",
+  "engine repo: docs/skills/gait.md, docs/skills/motion-craft.md"
+ ],
+ "see": [
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-hand-anim"
+  ]
+ ]
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-r"""Now writes the Engine page(s) for characters (engine/*.html) through tools/site_lib.py; the CSS string below is
-unused, styles live in shared/site.css (Ilse redesign, 2026-11-28). History:
+r"""Writes engine/characters.html through tools/site_lib.py as one table: rows are the stages of the character
+pipeline, columns the characters (run 2, Steven 2026-11-28). Each stage row carries "what worked" and "learnings"
+(ROWS below, from the old page, the prompt files and the queue). Styles: shared/site.css (.ctab). History:
 Builds the "Characters" section of engine.html (look development) and writes it between
 <!--characters:start--> and <!--characters:end--> markers.
 
@@ -16,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GAME = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KINDLING_GAME", ROOT.parent / "KindlingDiscovery"))
 PR = GAME / "Production" / "Design" / "prompts"
 
-STEPS = [("concept", "Concept"), ("plate", "Plate"), ("intro", "Photoreal intro"), ("turntable", "Turntable (PBR)"), ("clay", "Turntable (clay)"), ("poster", "Poster"), ("closeup", "4K close-up")]
+STEPS = [("concept", "Concept art"), ("plate", "Character plate"), ("intro", "Photoreal intro"), ("poster", "Poster"), ("closeup", "4K close-up"), ("turntable", "Turntable (PBR)"), ("clay", "Turntable (clay)"), ("rigbase", "Rig base")]
 CHARS = [("tomas", "Tomas", "The hero"), ("ines", "Ines", "His twin sister"), ("king", "The King", "Episode 1 boss"), ("tally", "Tally", "The Charge-walker companion")]
 NOTE = {
     ("ines", "concept"): "Prompt not recorded in the repo.",
@@ -128,45 +129,100 @@ def snip(t, n=150):
 
 
 E = html.escape
+from PIL import Image  # noqa: E402  image sizes set each row's frame shape
+
+face = (GAME / "Production" / "Design" / "prompts" / "face-topology-prompts.md").read_text(encoding="utf-8")
+RIG = face.split("### RIG BASE EDIT", 1)[1].split("\n", 2)[1].strip()
+RIGX = {ln[2:].split(":", 1)[0].strip(): ln for ln in face.split("### RIG BASE EDIT", 1)[1].split("\n## ", 1)[0].splitlines() if ln.startswith("- ")}
+for ch, k in (("tomas", "Tomas"), ("ines", "Ines"), ("king", "King (Steven 2026-11-28")):
+    extra = next((v for kk, v in RIGX.items() if kk.startswith(k.split(" ")[0])), "")
+    P[(ch, "rigbase")] = ("RIG BASE EDIT (attach the 4K close-up alone):\n" + RIG + ("\n\n" + extra[2:] if extra else ""), RIG)
+COMMON["rigbase"] = "Edit of the 4K close-up, attached alone. " + RIG
+
+IMG = {("tomas", "rigbase"): "img/faces/tomas/rig-base.webp"}
+for ch in ("ines", "king"):
+    IMG[(ch, "rigbase")] = f"img/characters/{ch}-rigbase.webp"
+
+# What worked and learnings per stage, from the old page, the prompt files and the queue (sources in the row).
+ROWS = {
+    "concept": ("Painterly key art is the style master for every character since 21 November: the hero with the green lantern.",
+                "Ora light is green (lantern, Tally, the King's gadget); ordinary fire and village windows stay amber. The King kept his own master image: restyling him toward the hero's key art lost what made him work. His concept took eleven rounds.",
+                "Queue decisions 2026-11-21; hero-plate-prompt-pack.md"),
+    "plate": ("A model sheet in a strict A-pose, soft even studio light, plain mid-grey background: the reference for mesh and rig. Tally's new head (egg-shaped shell, blank black visor, one green status LED) is canon since 23 November.",
+              "Attach the approved sheet and the canon concept; one costume, identical in every view. Tomas, Ines and the King are barefoot.",
+              "character-plates-prompt-pack.md"),
+    "intro": ("One common frame: 16:9, the face and upper body fill the left half, the world behind in focus, the character caught mid-action.",
+              "Image tools garble lettering: generate without text and set the calligraphy in a design tool. The King's intro was refreshed from his 4K headshot on 27 November.",
+              "character-intro-prompts.md; game repo git log 2026-11-27"),
+    "poster": ("One generation with the photoreal wording built in, then at most one small single-purpose edit.",
+               "Stacking passes exaggerates every change (a second pass gave neon green spill and flat haze). Realism comes from light, lens, grain, pose and natural skin, not from grime words. Tally's poster stayed an upscale because the edit route stayed blocked.",
+               "live-action-poster-prompts.md; ledger"),
+    "closeup": ("Ines and the King also attach the Tomas close-up as a second reference: same look, framing, lens, lighting and grade.",
+                "The 4K file is a local upscale, no prompt: 4K by size but soft at 100% zoom, because sources are about 843 by 1264 to 1024 by 1536. Lock identity before resolution. The Tally close-up is written but not generated (task 62).",
+                "closeup-prompts.md; queue task 62"),
+    "turntable": ("Attach the poster (body) and the 4K close-up (face): the King's v4 was approved on 27 November and its prompt is the standard.",
+                  "Four views are enough. The earlier attach list (plate, intro, close-up) gave a stumpy figure on the King v3.",
+                  "turntable-prompts.md"),
+    "clay": ("An edit of the chosen turntable: every material replaced with matte grey clay, lit like a sculpture review.",
+             "The clay render is the input for 3D mesh generation, new and experimental. Only the King has one so far.",
+             "turntable-prompts.md"),
+    "rigbase": ("Hair tied back, flat shadow-free studio light, plain mid-grey backdrop, as professional face-capture rigs light a face. Tomas's v1 is accepted.",
+                "Ines and the King need one backdrop edit (panels at the top corners); the King's has no hat. Every face sheet attaches the rig base alone: two face images make the King drift.",
+                "face-topology-prompts.md (RIG BASE)"),
+}
 
 
-def card(ch, st, label, gen_hint=False):
-    f = ROOT / "img" / "characters" / f"{ch}-{st}.webp"
-    full = f"img/characters/{ch}-{st}-full.webp"
-    name = dict((c[0], c[1]) for c in CHARS).get(ch, ch)
+def src_of(ch, st):
+    return IMG.get((ch, st), f"img/characters/{ch}-{st}.webp")
+
+
+def ratio(st):
+    """The row's frame shape: the widest image in the row, clamped, so a row of posters stays tall and plates stay wide."""
+    rs = [Image.open(ROOT / src_of(ch, st)).size for ch, _, _ in CHARS if (ROOT / src_of(ch, st)).exists()]
+    r = max((w / h for w, h in rs), default=0.75)
+    r = min(max(r, 0.66), 2.4)
+    return f"{r:.3f}"
+
+
+def cell(ch, st, label, name):
+    f = ROOT / src_of(ch, st)
+    if f.exists():
+        im = f'<a class="im" href="{src_of(ch, st)[:-5]}-full.webp"><img src="{src_of(ch, st)}" alt="{E(name)}, {E(label.lower())}" loading="lazy"></a>'
+    else:
+        im = '<div class="gen" role="img" aria-label="Not generated yet">Not generated yet</div>'
     if (ch, st) in P:
         full_p, short = P[(ch, st)]
-        pr = (f'<details class="pr"><summary><span class="snip">{E(snip(short))}</span><span class="more">Full prompt</span></summary>'
+        pr = (f'<details class="pr"><summary><span class="snip">{E(snip(short, 110))}</span><span class="more">Full prompt</span></summary>'
               f'<pre>{E(full_p)}</pre></details>')
+    elif st == "rigbase" and ch == "tally":
+        pr = '<p class="np">No rig base made for Tally.</p>'
     else:
         pr = f'<p class="np">{E(NOTE.get((ch, st), "Prompt not recorded in the repo."))}</p>'
-    if f.exists():
-        im = (f'<a class="im" href="{full}" target="_blank" rel="noopener" title="Open full size in a new window">'
-              f'<img src="img/characters/{ch}-{st}.webp" alt="{E(name)}, {E(label.lower())}" loading="lazy"></a>')
-    else:
-        im = '<div class="im gen" role="img" aria-label="Not generated yet"><span>Generate</span></div>'
     k4 = '<p class="np">4K file: local upscale, no prompt.</p>' if st in ("poster", "closeup") and f.exists() else ""
-    return f'<li class="cc"><div class="cl">{E(label)}</div>{im}{pr}{k4}</li>'
+    return f'<td class="cell"><p class="who">{E(name)}</p>{im}{pr}{k4}</td>'
 
 
-rows = []
-for ch, name, role in CHARS:
-    cards = "".join(card(ch, st, lab) for st, lab in STEPS)
-    rows.append(f'<div class="crow" id="c-{ch}"><h3>{E(name)} <small>{E(role)}</small></h3><ol class="cstrip">{cards}</ol><div class="rp" aria-live="polite" hidden></div></div>')
-blank = "".join(f'<li class="cc"><div class="cl">{E(lab)}</div><div class="im gen" role="img" aria-label="Placeholder, not generated yet"><span>Generate</span></div><p class="np">Common prompt for this step, plus the new character\'s brief.</p></li>' for _, lab in STEPS)
-rows.append(f'<div class="crow next" id="c-next"><h3>Next character <small>Placeholder</small></h3><ol class="cstrip">{blank}</ol></div>')
+head_row = '<tr><th class="stg" scope="col">Stage</th>' + "".join(
+    f'<th scope="col" id="c-{ch}">{E(name)}<small>{E(role)}</small></th>' for ch, name, role in CHARS) + "</tr>"
+body_rows = []
+for st, label in STEPS:
+    worked, learn, src = ROWS[st]
+    body_rows.append(f'<tr class="note-row" id="s-{st}"><td colspan="5"><div class="sn"><h3>{E(label)}</h3>'
+                     f'<p><b>What worked</b>{E(worked)}</p><p><b>Learnings</b>{E(learn)}</p></div></td></tr>')
+    cells = "".join(cell(ch, st, label, name) for ch, name, _ in CHARS)
+    body_rows.append(f'<tr class="img-row" style="--ar:{ratio(st)}"><th class="stg" scope="row">{E(label)}</th>{cells}</tr>')
 
 common_html = "".join(
     f'<li><details class="pr cp"><summary><b>{E(lab)}</b><span class="snip">{E(snip(COMMON[st], 210))}</span><span class="more">Full prompt</span></summary><pre>{E(COMMON[st])}</pre></details></li>'
     for st, lab in STEPS)
 
-SECTION = f'''<!--characters:start-->
-<section id="characters"><div class="wrap">
+SECTION = f"""<section id="characters">
   <h2>Look development: characters</h2>
-  <p class="lede">Every character goes through seven steps: concept, plate, photoreal intro, a PBR turntable and its clay render (the input for 3D mesh generation, new and experimental), poster and 4K close-up. Click an image to open it full size in a new window. Click "Full prompt" under it to read the prompt.</p>
-  {"".join(rows)}
+  <p class="lede">Every character goes through the same stages, from concept art to a 4K close-up, then a PBR turntable and its clay render (the input for 3D mesh generation, new and experimental) and a rig base for the face. One row per stage, one column per character. Click an image to open it large; arrow keys step through them. Each prompt opens under its image.</p>
+  <p class="small">On a phone the table scrolls sideways; the stage stays on the left. Sources for each row: the prompt files in <code>Production/Design/prompts/</code> in the game repo, the ledger and the queue.</p>
+  <div class="ctwrap"><table class="ctab"><thead>{head_row}</thead><tbody>{"".join(body_rows)}</tbody></table></div>
   <h3 class="ch3" id="common">Common prompts</h3>
-  <p class="o">Each step starts from one shared prompt. A character adds only its own description.</p>
+  <p class="o" id="c-next">Each stage starts from one shared prompt; a character adds only its own description. A new character follows the same rows.</p>
   <ol class="cprompts">{common_html}</ol>
   <div class="todo"><h3 class="ch3">Next to do: sharpen the images</h3>
   <p class="o">The posters and close-ups were generated at about 843 by 1264 to 1024 by 1536 pixels. The 4K files are a local upscale: they are 4K by size but soft at 100% zoom, and cannot invent detail.</p>
@@ -176,55 +232,14 @@ SECTION = f'''<!--characters:start-->
     <li><b>Test a generative upscaler on one face.</b> Magnific and Topaz can add real detail where the local pass cannot. Compare both against the local pass at 100% on Tomas's close-up. Both are paid, so the spend cap is Steven's to set.</li>
     <li><b>Test a free local upscaler.</b> Real-ESRGAN is the free option. It is not installed in the workspace yet. Same one-face comparison.</li>
     <li><b>Generate larger originals where the tool allows it.</b> More native pixels beat any upscaler. Check the maximum output size in each generator.</li>
-    <li><b>Pick one method and write it down as a standard.</b> The winner becomes the 4K step for every character, so the Next character row follows the same path.</li>
+    <li><b>Pick one method and write it down as a standard.</b> The winner becomes the 4K step for every character.</li>
   </ol></div>
-</div></section>
-<!--characters:end-->'''
-
-CSS = '''/*characters:start*/
-.ch3{font-size:18px;margin:26px 0 4px}
-ol.cprompts{list-style:none;margin:10px 0 0;padding:0;border:0;display:grid;gap:8px;max-width:980px}
-.pr{font-size:13.5px}.pr summary{cursor:pointer;list-style:none;display:block}.pr summary::-webkit-details-marker{display:none}
-.pr .snip{color:var(--slag-2);display:block;line-height:1.4}
-.pr .more{display:inline-block;margin-top:3px;font-weight:600;color:var(--slag);text-decoration:underline;text-underline-offset:2px}
-.pr[open] .more::after{content:" (open)"}
-.pr pre{white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--ash-2);padding:10px;margin:8px 0 0;max-height:340px;overflow:auto}
-.cp{background:#EEF0EE;padding:10px 14px;border-left:6px solid var(--ember)}.cp summary b{display:block;font-size:15px;margin-bottom:2px}
-.crow{margin-top:34px}.crow h3{font-size:22px;margin:0 0 10px}.crow h3 small{font-weight:400;font-size:14px;color:var(--slag-2);margin-left:8px}
-ol.cstrip{list-style:none;margin:0;padding:0;border:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;align-items:start}
-.cc{background:#EEF0EE;padding:8px 8px 10px}.cl{font-size:13px;font-weight:700;margin-bottom:6px}
-.im{display:flex;align-items:center;justify-content:center;height:170px;background:var(--ash-2);overflow:hidden}
-a.im{cursor:zoom-in}a.im:focus-visible{outline:3px solid var(--ember)}
-.im img{max-width:100%;max-height:100%;object-fit:contain;display:block}
-.im.gen{background:repeating-linear-gradient(45deg,#E3E6E3 0 10px,#D5D9D5 10px 20px);border:2px dashed #9AA5AD}
-.im.gen span{font-weight:700;color:var(--slag-2);background:#EEF0EE;padding:6px 14px;border:2px solid var(--slag-2)}
-.np{font-size:13px;color:var(--slag-2);margin:8px 0 0}.cc .pr{margin-top:8px}
-.crow.next .cl{color:var(--slag-2)}
-.todo{margin-top:40px;max-width:900px}.todo ol.nexts{margin:12px 0 0;padding-left:22px;border:0;list-style:decimal}.todo li{margin:0 0 8px;font-size:15px}.todo code{font-size:13px;background:#EEF0EE;padding:1px 5px}
-.rp{margin-top:10px;background:#fff;border:1px solid var(--ash-2);border-left:6px solid var(--ember);padding:12px 16px;max-width:980px}
-.rp b{display:block;font-size:14px;margin-bottom:6px}
-.rp pre{white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,Consolas,monospace;margin:0;max-height:420px;overflow:auto}
-.js .cc .pr pre{display:none}
-.cc .pr[open]{outline:2px solid var(--ember);outline-offset:3px}
-@media (max-width:1300px){ol.cstrip{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:900px){ol.cstrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
-/*characters:end*/'''
-
-JS = """<script>
-(function(){document.documentElement.classList.add('js');
-document.querySelectorAll('.crow').forEach(function(row){var panel=row.querySelector('.rp');if(!panel)return;
-row.querySelectorAll('.cc details.pr').forEach(function(d){d.addEventListener('toggle',function(){
-if(d.open){row.querySelectorAll('.cc details.pr').forEach(function(o){if(o!==d)o.open=false;});
-var lab=d.closest('.cc').querySelector('.cl').textContent;var who=row.querySelector('h3').firstChild.textContent.trim();
-panel.innerHTML='';var b=document.createElement('b');b.textContent=who+': '+lab+' prompt';var pre=document.createElement('pre');pre.textContent=d.querySelector('pre').textContent;
-panel.appendChild(b);panel.appendChild(pre);panel.hidden=false;}
-else if(!row.querySelector('.cc details.pr[open]')){panel.hidden=true;}});});});})();
-</script>"""
-
-SECTION = SECTION.replace("<!--characters:end-->", JS + "\n<!--characters:end-->")
+  <p class="small">The story behind these images: <a href="blog/character-pipeline-concept-to-4k.html">the character pipeline</a>, <a href="blog/turntable-and-clay-step.html">the turntable and clay step</a>, <a href="blog/rig-base-face-capture-lighting.html">the rig base</a>.</p>
+</section>"""
 
 import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_lib  # shared page shell; styles live in shared/site.css
-site_lib.write("engine/characters.html", SECTION, do_lift=True)
-print("wrote engine/characters.html:", sum(1 for c in CHARS for st, _ in STEPS if (c[0], st) in P), "prompts;", len(list((ROOT / 'img' / 'characters').glob('*-full.webp'))), "images")
+site_lib.write("engine/characters.html", SECTION, do_lift=True, otp=False)
+print("wrote engine/characters.html:", sum(1 for c in CHARS for st, _ in STEPS if (c[0], st) in P), "prompts;",
+      sum(1 for c in CHARS for st, _ in STEPS if (ROOT / src_of(c[0], st)).exists()), "images")

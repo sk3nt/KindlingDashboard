@@ -1,0 +1,79 @@
+{
+ "title": "The terrain pass: six versions, independent validation, then Unity",
+ "date": "2026-11-27",
+ "seq": 2,
+ "date_source": "terrain-pass/README.md (v5.5, 2026-11-27) and queue task 74 result (2026-11-27). The Discovery page says the import is of 28 November; the queue note is dated 27 November.",
+ "stage": "validation",
+ "areas": [
+  "world",
+  "techart"
+ ],
+ "author": "Theo",
+ "cover": "img/terrain/blueprint-v5.webp",
+ "cover_alt": "Design blueprint v5 of the island",
+ "lede": "One scripted pass computes erosion, rivers, paths and ground materials from the height data. An agent that did not build it validated every version and failed v1 to v5.4; v5.5 fixed the last three issues, was frozen and imported into Unity as 64 tiles with identical edges.",
+ "blocks_top": [
+  "terrain_design"
+ ],
+ "did": [
+  "The pass (task 68), headless Python with fixed seeds, in about 3 minutes on two CPU cores, no image generation and no paid tools: lock the designed spots; water erosion at three scales (valleys, gullies, rills), then thermal erosion into scree; streams wherever more than 0.25 km² drains, forced downhill; least-cost walking routes between the village, the castle and every faction lair; eight ground materials from slope, wetness, scree and height.",
+  "An independent agent acting as Pia (task 66) re-measured each version from the exported EXR and tiles. Then task 74 imported v5.5 into Unity and ran Terrain Tools erosion on the south-west face."
+ ],
+ "extra": [
+  {
+   "after": "did",
+   "h": "Validation history",
+   "html": "TERRAIN_HISTORY"
+  },
+  {
+   "after": "did",
+   "h": "v5.5 checks",
+   "html": "TERRAIN_V55"
+  }
+ ],
+ "worked": [
+  "v5.5: one plunge pool level at 9.294 m; the castle crag no longer a cylinder (its edge wanders 72 to 112 m from the castle centre); the north-east river rebuilt from the ground; a 36 m bridge with ramps.",
+  "Unity import: 64 tiles, every east-west edge identical, splat weights summing to 1.0000 per texel after one importer bug was fixed (alphamaps set before the asset was created were lost).",
+  "Erosion over whole areas was scripted in Terrain Tools; water, routes, the bridge and the locked spots changed 0.000 m."
+ ],
+ "didnt": [
+  "v1 failed: a crest at 45.7 m blocked the waterfall so the river left through a side chute, the south-west river ran in a slot with walls up to 216 m, and the mesa, crater and castle cliff did not match the design. Two of the builder's own checks were too weak to see this.",
+  "Unity erosion did not fix the south-west face: the gully ratio went from 1.37 to 1.27 and nine calibration variants either barely changed it or smeared it. The v5.5 heights stand.",
+  "Regenerating the splatmaps from the eroded ground is blocked: the chain files are on Steven's PC, not in either repo."
+ ],
+ "learnings": [
+  "The builder cannot judge its own work. An independent validator with its own measurements found what the builder's checks missed.",
+  "Next: a fly-through, a free-fly player build and Git LFS (task 75); the south-west face waits for 2 m lidar or Gaea."
+ ],
+ "figures": [
+  {
+   "after": "worked",
+   "layout": "gal",
+   "title": "Views to judge (Blender, from the v5.5 export)",
+   "block": "VIEWS"
+  },
+  {
+   "after": "worked",
+   "layout": "gal",
+   "title": "Castle crag, v5.4 against v5.5",
+   "block": "CRAG"
+  }
+ ],
+ "sources": [
+  "game repo: Production/Design/world-map/terrain-pass/README.md",
+  "game repo: Production/Design/world-map/terrain-pass/validation-66/report.md to report-v5.4.md",
+  "engine repo: handover/queue/kindling-task-queue.md (tasks 66, 68, 72, 74, 75)",
+  "engine repo: reports/74-2026-11-27.md"
+ ],
+ "see": [
+  [
+   "Level and world: terrain",
+   "areas/terrain.html"
+  ],
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-terrainpass"
+  ]
+ ],
+ "hero": false
+}

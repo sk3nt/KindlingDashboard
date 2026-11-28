@@ -45,3 +45,40 @@ Run: Ilse v2, 2026-11-28. Base commit 00af25e. Read this first when resuming.
 - `img/dev-thumb.webp` (Home) shows the old dashboard look.
 - Not built: search; splitting Development, Discovery and Thought leadership into sub-pages (see ia-proposal amendments 1 and 2).
 - Builders keep an unused CSS string each (harmless; styles are in site.css).
+
+# Run 2: Kindling Blog (Ilse v2, 2026-11-28, base 5f4f802)
+
+Brief (Steven): Engine space becomes "Kindling Blog"; one article per major finding, data-driven from `content/blog/*.json`;
+tags in two families (areas from `shared/areas.json`, stages from `shared/stages.json`); a site-wide lightbox; faces
+article with every Tomas image; terrain sketches and design first; "Team of AI persona agents"; Look development above
+Game dev areas; the character page as a stage-by-character table. Coordinator added: ArtStation-style dark card grid for
+the blog index, and a dark centred reading layout for articles (author card, wide hero, no side tree).
+
+Plan, in stages (each leaves the site working):
+1. System: site.json (space label, blog pages registered from content/blog), site_lib (hidden pages, no-tree layout,
+   lightbox normalisation of every image link), shared/lightbox.js, sitenav label "Blog", dark theme in site.css.
+2. Articles: content/blog/*.json, tools/build_blog.py (index, articles, tag pages), shared blocks for faces and terrain.
+3. Faces and terrain area pages, character table builder, team rename, Home row.
+4. Checks: check_site.py (lightbox and full files), build_all twice, screenshots.
+
+## Run 2 result (done)
+- Engine space is the Kindling Blog: bar tab "Blog", space home `blog/index.html`; `engine.html` (now "How Kindling works") and
+  every `engine/*` and `areas/*` path stay where they were; 123/123 old engine.html anchors still resolve.
+- 22 articles in `content/blog/*.json`, built by `tools/build_blog.py` (index card grid, articles, 18 tag pages). Stages in
+  `shared/stages.json`; areas from `shared/areas.json`. Faces and terrain blocks shared with the area pages (`tools/blocks.py`).
+- Lightbox `shared/lightbox.js` on every page; `site_lib.lightbox()` normalises every image link; checker verifies it.
+- Character page is a stage-by-character table; team renamed "Team of AI persona agents"; Home "Latest articles".
+- Checks: check_site 0 problems (60 pages, 228 lightbox images), tree test 10/10 within 2 clicks, build_all twice
+  byte-identical (71 files), lightbox keyboard test (open, arrows, Tab trap, Esc, focus return, no-JS href) passed,
+  screenshots read at 1400 and 390 px.
+
+Notes on dates and facts (for Steven or the chat integrator):
+- Dates from git log or the queue, not a single source: character pipeline 2026-11-24 (game repo git log, close-up
+  prompts "recovered from the 2026-11-24 chat"); greybox judges 2026-11-05 (last task 42 update); vehicles 2026-11-28
+  (work ran 25 to 28 Nov); terrain Unity import 2026-11-27 (queue task 74; the Discovery page says 28 November).
+- Bylines: "Kindling" where no persona owns the work in the queue (input gate, previs, PBR plan, vehicles, turntable,
+  generated heightmaps). Face articles name Clara: the prompt file says "Clay" (old name; Clara since 2026-11-25); its
+  "Iris" verdicts are the Art Director judge (Astrid since the rename).
+- Harness table: the faces page says skin drift "up to 25"; the prompt file says 23 (sheet 3). Kept the page's table.
+- Team page: Nora's line read "Nils, dialogue" (a rename slip); restored to "Lore, dialogue" per docs/crafts.md.
+- Terrain "Area map" sketch is a drawn area map built from Steven's sketches, not his hand sketch; captions fixed.

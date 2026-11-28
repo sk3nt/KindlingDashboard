@@ -1,0 +1,43 @@
+{
+ "title": "A level agent and two judges grade the greybox against canon",
+ "date": "2026-11-05",
+ "seq": 1,
+ "date_source": "Last dated update of task 42 in the queue (2026-11-05); report reports/greybox-judges-2026-11-02.md.",
+ "stage": "prototype",
+ "areas": [
+  "world",
+  "design"
+ ],
+ "author": "Leo",
+ "cover": "discovery/img/sketch-beach.webp",
+ "cover_alt": "Steven's hand sketch of the Episode 01 beach, mirrored",
+ "lede": "The Episode 01 beach was laid out and blocked out from Steven's hand sketch, and an Art Director and a Game Design Director judge graded the greybox against the canon village concept art, in a loop that revised the layout.",
+ "did": [
+  "Steven, 2 November: the design and art directors should grade the greybox on how well it matches the canon concept art of the village, with an iterative loop to raise their scores. Both judges score 1 to 10 against fixed rubrics, from a camera view matching the canon image, an overview, six key places (real player renders) and the layout file; they return change requests in layout terms. The Level agent then revises the layout.",
+  "The loop ran headless through Steven's Claude subscription (no API spend). Then, at Steven's request, the blockout moved from cube primitives to simple organic shapes modelled in Blender headless and instanced from a shared kit."
+ ],
+ "worked": [
+  "The first live loop on the real work repo with real Unity went from a baseline of 2 and 3 (Art Director and Game Design Director) to 4 and 4.",
+  "Cutting usage took a round from about $1.73 to about $0.72 at list price: block edits instead of a whole layout file, a one-line-per-node digest for the judges, images inline in one turn.",
+  "Steven's direction (\"no clear town square ... path to castle should be more sloping\") became hard checks: a 24 by 24 m town square on the route and a minimum street width."
+ ],
+ "didnt": [
+  "Scores did not rise steadily: 2/3, then 4/4, 4/4, then 3/5. The loop now reverts to the best round.",
+  "An early fly-through camera sat inside geometry; it was fixed to follow the real route and never glide through walls."
+ ],
+ "learnings": [
+  "Canon wins over sketches and briefs; every conflict is logged for Steven.",
+  "Steven's words become hard checks the loop cannot argue with, such as the town square size on the route."
+ ],
+ "sources": [
+  "engine repo: handover/queue/kindling-task-queue.md (tasks 31, 42)",
+  "engine repo: reports/greybox-judges-2026-11-02.md",
+  "engine repo: reports/step10a-2026-11-02.md"
+ ],
+ "see": [
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-level"
+  ]
+ ]
+}

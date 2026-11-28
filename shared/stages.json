@@ -1,0 +1,12 @@
+{
+ "_about": "Stages of development: the second tag family on blog articles (the first is the game dev areas in shared/areas.json). Each article has exactly one stage. tools/build_blog.py reads this file; the blog index explains it.",
+ "stages": [
+  {"id": "research", "name": "Research", "text": "Reading, measuring and trying tools or routes before committing to one."},
+  {"id": "look-development", "name": "Look development", "text": "Finding what the game looks like, as images: style, characters, places and things."},
+  {"id": "pre-production", "name": "Pre-production", "text": "Plans, standards, references and prompts that production will follow."},
+  {"id": "prototype", "name": "Prototype", "text": "A first version of a pipeline or a piece of the game, run end to end."},
+  {"id": "production", "name": "Production", "text": "Assets or features made to standard for the shipped game."},
+  {"id": "validation", "name": "Validation", "text": "An independent check of a result against its spec, with measurements."},
+  {"id": "tooling", "name": "Tooling", "text": "Engine code and tools that make the work repeatable and safe."}
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "title": "Gaea A/B: the industry terrain tool against our scripted pass",
+ "date": "2026-11-26",
+ "seq": 3,
+ "date_source": "gaea-ab/README.md and queue task 69 (started 2026-11-26, widened 22:04).",
+ "stage": "research",
+ "areas": [
+  "world",
+  "techart"
+ ],
+ "author": "Theo",
+ "cover": "img/terrain/hillshade-after.webp",
+ "cover_alt": "Hillshade of the island after the v5.5 pass",
+ "lede": "After three scripted erosion rounds still read as artificial on the south-west valley side, Steven asked to try Gaea first, then to run the whole map through it. The inputs are ready; the comparison has not been run, and full detail needs the $99 Indie licence, which is Steven's call.",
+ "did": [
+  "Inputs in the game repo: a 2 km crop of the south-west valley (1025 by 1025 at 1.953 m per cell) with a keep mask for the water, and a whole-map input (v5.2, 1025 at 7.8 m per cell) with a keep mask for water, routes and the locked spots, 23% of the map. A Gaea graph is written: erosion, thermal, a light rivers node for gullies, combined with the original through the keep mask.",
+  "Judging is set before the run: hillshade, two oblique renders, the west-face profile, gully spacing, no new closed basins, water cells unchanged, time spent. Pia and Astrid judge; Steven decides."
+ ],
+ "worked": [
+  "Writing the criteria and the keep mask first, so the A/B compares like for like and the water checks stay valid."
+ ],
+ "didnt": [
+  "Gaea Community is free but non-commercial and exports at most 1024 by 1024: the whole map at 7.8 m per cell is too coarse for the final ground, and nothing made with it ships.",
+  "No Gaea output or report exists yet (reports/69 not written)."
+ ],
+ "learnings": [
+  "Gaea Indie ($99, perpetual) builds the whole 8 km map in one build at about 1 m per cell, with commercial use (quadspinner.com, checked 2026-11-26). That purchase is Steven's decision (rule 10)."
+ ],
+ "sources": [
+  "game repo: Production/Design/world-map/gaea-ab/README.md",
+  "game repo: Production/Design/world-map/gaea-ab/input/, input-full-map/",
+  "engine repo: handover/queue/kindling-task-queue.md (task 69)"
+ ],
+ "see": [
+  [
+   "Level and world: terrain",
+   "areas/terrain.html#status"
+  ]
+ ]
+}

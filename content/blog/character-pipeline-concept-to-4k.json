@@ -1,0 +1,84 @@
+{
+ "title": "The character pipeline: from concept art to a true-to-life 4K close-up",
+ "date": "2026-11-24",
+ "seq": 1,
+ "date_source": "Game repo git log: 'high res photos and resolution strips', 2026-11-24, and close-up prompts recovered from the 2026-11-24 chat.",
+ "stage": "look-development",
+ "areas": [
+  "characters",
+  "look"
+ ],
+ "author": "Lena",
+ "cover": "img/strip-landscape.webp",
+ "cover_alt": "Four rows, one per character: concept art, character plate, photoreal intro, film poster and 4K close-up",
+ "lede": "One chain of image-generator edits takes a character from painted concept art to a clean plate, a photoreal intro, a realistic poster and a 4K close-up. It is done for Tomas, Ines, the King and Tally, and the face stays the same person.",
+ "did": [
+  "Each step starts from one shared prompt; a character adds only its own description. The edits use identity locks (\"the same person\", reference attached). The plate is a model sheet in an A-pose with soft even studio light on mid-grey. The intro is a 16:9 cinematic frame, face and upper body in the left half, the world in focus behind. The poster is one realism-first generation. The close-up is a tight head-and-shoulders still shot like a feature film.",
+  "The 4K file is a local pass, not a generation: 4x in two Lanczos steps with light sharpening, a luminance clarity lift, fine film grain, then an HDR10 AVIF (PQ, BT.2020, highlights to about 1,700 nits)."
+ ],
+ "worked": [
+  "The chain holds the face across steps when every edit attaches the approved reference and says \"the same person\".",
+  "Ines and the King also attach the Tomas close-up as a second reference, so all three share look, framing, lens, light and grade.",
+  "Posters: one generation with the photoreal wording built in, then at most one small single-purpose edit."
+ ],
+ "didnt": [
+  "Stacking passes exaggerates every change: a second-pass test lost realism (neon green spill, flat haze).",
+  "Generator wording such as \"same photograph\", \"same face\", \"no retouching\", IMAX or robot names led to fraud or third-party content blocks. Tally's poster stayed an upscale because the edit route stayed blocked.",
+  "Sources are only about 840 by 1260 pixels. The 4K files are 4K by size but soft at 100% zoom; the local pass cannot invent detail."
+ ],
+ "learnings": [
+  "Lock identity before resolution. Upscaling a face that drifted only makes the drift sharper; approve the face at low resolution first.",
+  "Next (task 62): the Tally close-up, a quality-pass re-render, and a one-face comparison of the local pass against Magnific, Topaz and Real-ESRGAN, then one written 4K standard for every character."
+ ],
+ "figures": [
+  {
+   "after": "did",
+   "layout": "gal",
+   "title": "Tomas, step by step",
+   "items": [
+    [
+     "img/characters/tomas-concept.webp",
+     "Tomas, concept art",
+     "<b>Concept art.</b> Painterly key art, the style master."
+    ],
+    [
+     "img/characters/tomas-plate.webp",
+     "Tomas, character plate",
+     "<b>Character plate.</b> Model sheet, A-pose, studio light."
+    ],
+    [
+     "img/characters/tomas-intro.webp",
+     "Tomas, photoreal intro",
+     "<b>Photoreal intro.</b> 16:9, face left, world behind."
+    ],
+    [
+     "img/characters/tomas-poster.webp",
+     "Tomas, poster",
+     "<b>Poster.</b> One realism-first generation."
+    ],
+    [
+     "img/characters/tomas-closeup.webp",
+     "Tomas, 4K close-up",
+     "<b>4K close-up.</b> Then the local 4K and HDR10 pass."
+    ]
+   ]
+  }
+ ],
+ "sources": [
+  "game repo: Production/Design/prompts/character-plates-prompt-pack.md",
+  "game repo: Production/Design/prompts/character-intro-prompts.md",
+  "game repo: Production/Design/prompts/live-action-poster-prompts.md",
+  "game repo: Production/Design/prompts/closeup-prompts.md",
+  "engine repo: handover/queue/kindling-task-queue.md (task 62)"
+ ],
+ "see": [
+  [
+   "Character images",
+   "engine/characters.html"
+  ],
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-characters"
+  ]
+ ]
+}

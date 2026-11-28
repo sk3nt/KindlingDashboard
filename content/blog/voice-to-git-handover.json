@@ -1,0 +1,41 @@
+{
+ "title": "From a voice note on the phone to a task in git",
+ "date": "2026-11-25",
+ "seq": 1,
+ "date_source": "Queue and engine git log: handover moved from Google Drive to git on 2026-11-25.",
+ "stage": "tooling",
+ "areas": [
+  "engine"
+ ],
+ "author": "Ingrid",
+ "cover": null,
+ "lede": "Steven talks to the chat integrator from his phone; tasks, specs and lore are committed and pushed to git; Claude Code pulls at the start of every session. It replaced the Google Drive folder on 25 November.",
+ "did": [
+  "The handover lives in the engine repo: <code>handover/queue/kindling-task-queue.md</code> (the task queue, read first) and <code>handover/inbox/</code> (specs and prompts prepared by the chat integrator). Lore, design notes, prompts and sketches go straight to the game repo under <code>Production/</code>.",
+  "Pushes are narrow: the chat integrator pushes only <code>handover/</code> and <code>docs/</code> in the engine repo, <code>Production/</code> in the game repo, and this website's repo. Claude Code pushes only its own <code>handover/</code> notes and status fields, one commit per task update."
+ ],
+ "worked": [
+  "One place to read, one fast-forward pull at session start, and every change revertible.",
+  "Steven's decisions reach Claude Code with their date and his words, in the queue's Decisions section."
+ ],
+ "didnt": [
+  "The gate still read its queue from Google Drive after the move, so a fix was queued (task 58)."
+ ],
+ "learnings": [
+  "If a pull is not a fast-forward, stop and ask; never stash, reset or force."
+ ],
+ "sources": [
+  "engine repo: CLAUDE.md (Handover from Steven and the chat integrator)",
+  "engine repo: handover/queue/kindling-task-queue.md (decisions 2026-11-25; tasks 58, 60)"
+ ],
+ "see": [
+  [
+   "How Kindling works",
+   "engine.html#how"
+  ],
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-handover"
+  ]
+ ]
+}
