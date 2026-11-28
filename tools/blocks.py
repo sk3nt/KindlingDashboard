@@ -74,17 +74,12 @@ def harness_figs():
 
 # ---------------------------------------------------------------- terrain
 def terrain_design():
-    """Steven's hand sketches and the design the terrain follows: first on the terrain page and article (Steven, 2026-11-28)."""
-    sk = "".join(fig(s, a, c) for s, a, c in [
-        ("discovery/img/sketch-village.webp", "Steven's hand sketch of the village layout", "<b>Village layout</b>, Steven's hand sketch: the layout of record (2026-10-28)."),
-        ("discovery/img/sketch-beach.webp", "Steven's hand sketch of the Episode 01 beach, mirrored", "<b>Episode 01 beach</b>, Steven's sketch, mirrored, facing south (2026-11-02)."),
-        ("discovery/img/sketch-area.webp", "Episode 01 area map, sketch v1", "<b>Episode 01 area map</b>, sketch v1, drawn from Steven's village and beach sketches and the canon art.")])
+    """The design the terrain follows (Steven's sketches removed, 2026-11-28): first on the terrain page and article (Steven, 2026-11-28)."""
     ds = "".join(fig(s, a, c) for s, a, c in [
         (T + "blueprint-v5.webp", "Design blueprint v5 of the island", "<b>Design blueprint v5</b>: the layout the terrain follows, castle on the north-east cliff edge (2026-11-26)."),
         (T + "aerial-v1.webp", "Aerial concept v1 of the whole island", "<b>Aerial concept v1</b> of the whole world (GPT Image 2, 2026-11-26).")])
-    return (f'<h3 class="gh">Steven\'s sketches and the area map</h3><div class="gal">{sk}</div>'
-            f'<h3 class="gh">Design: blueprint and aerial concept</h3><div class="gal">{ds}</div>'
-            '<p class="small">The sketches set the coast, castle and river; the blueprint is the design source; generated map concepts are reference, never height data.</p>')
+    return (f'<h3 class="gh">Design: blueprint and aerial concept</h3><div class="gal">{ds}</div>'
+            '<p class="small">The blueprint is the design source; generated map concepts are reference, never height data.</p>')
 
 
 TERRAIN_HISTORY = '''<div class="tablewrap"><table class="t"><tr><th>Version</th><th>Date</th><th>Independent validation (task 66)</th><th>Main change</th></tr>

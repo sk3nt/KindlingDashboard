@@ -8,7 +8,7 @@
   "narrative",
   "audio"
  ],
- "author": "Steven",
+ "author": "Kindling",
  "cover": null,
  "lede": "Runtime dialogue from a small local language model with a Kokoro voice is parked. All dialogue is scripted ahead by the Narrative agent and shipped as pre-generated audio.",
  "did": [
@@ -33,5 +33,6 @@
    "What we tried and learned",
    "engine/ledger.html#x-dialogue"
   ]
- ]
+ ],
+ "card": "img/blog/live-ai-dialogue-parked.webp"
 }

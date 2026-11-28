@@ -75,5 +75,6 @@
    "engine/ledger.html#x-terrainpass"
   ]
  ],
- "hero": false
+ "hero": false,
+ "card": "img/blog/terrain-pass-validations-unity.webp"
 }

@@ -9,8 +9,8 @@
   "design"
  ],
  "author": "Leo",
- "cover": "discovery/img/sketch-beach.webp",
- "cover_alt": "Steven's hand sketch of the Episode 01 beach, mirrored",
+ "cover": "img/terrain/view-village-from-south.webp",
+ "cover_alt": "The village from the south, terrain preview",
  "lede": "The Episode 01 beach was laid out and blocked out from Steven's hand sketch, and an Art Director and a Game Design Director judge graded the greybox against the canon village concept art, in a loop that revised the layout.",
  "did": [
   "Steven, 2 November: the design and art directors should grade the greybox on how well it matches the canon concept art of the village, with an iterative loop to raise their scores. Both judges score 1 to 10 against fixed rubrics, from a camera view matching the canon image, an overview, six key places (real player renders) and the layout file; they return change requests in layout terms. The Level agent then revises the layout.",
@@ -39,5 +39,6 @@
    "What we tried and learned",
    "engine/ledger.html#x-level"
   ]
- ]
+ ],
+ "card": "img/blog/greybox-judges-level-agent.webp"
 }

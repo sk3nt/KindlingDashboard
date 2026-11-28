@@ -51,9 +51,14 @@ def avatar(name, big=False):
     return f'<span class="av" style="--av:{col}" aria-hidden="true">{E(name[0])}</span>'
 
 
+def signed(name):
+    """Every article is signed "<name> AI" (Steven, 2026-11-28)."""
+    return f"{name} AI"
+
+
 def byline(a):
     craft = P[a["author"]][0]
-    return f'<p class="by">{avatar(a["author"])}<span>by <b>{E(a["author"])}</b></span><span class="role">{E(craft)}</span></p>'
+    return f'<p class="by">{avatar(a["author"])}<span>by <b>{E(signed(a["author"]))}</b></span><span class="role">{E(craft)}</span></p>'
 
 
 # ---------------------------------------------------------------- dates
@@ -117,7 +122,7 @@ def article_body(a, i):
     who = "Steven, the creative director, made this call." if a["author"] == "Steven" else (
         "Written for the whole team." if a["author"] == "Kindling" else f"{craft}, one of the team of AI persona agents.")
     link = f'<a class="team" href="{team}">Team of AI persona agents</a>'
-    out = [f'<div class="author">{avatar(a["author"])}<div><b>{E(a["author"])}</b><span>{E(who)}</span></div>{link}</div>',
+    out = [f'<div class="author">{avatar(a["author"])}<div><b>{E(signed(a["author"]))}</b><span>{E(who)}</span></div>{link}</div>',
            cover_fig(a), f'<p class="finding">{a["lede"]}</p>', after(a, "top")]
     for key, label in SECTIONS:
         items = a.get(key, [])
@@ -149,8 +154,8 @@ ICON_TAG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8.6V2.2h6.
 
 def card(a, nimg):
     st = STAGE[a["stage"]]
-    if a.get("cover"):
-        cov = f'<img src="{a["cover"]}" alt="" loading="lazy">'
+    if a.get("card") or a.get("cover"):
+        cov = f'<img src="{a.get("card") or a["cover"]}" alt="" loading="lazy">'
     else:
         cov = f'<span class="typo"><b>{E(AREA[a["areas"][0]]["name"])}</b><span>{E(st["name"])}, no image</span></span>'
     areas = ", ".join(f'<a href="blog/area-{x}.html">{E(AREA[x]["name"])}</a>' for x in a["areas"])
