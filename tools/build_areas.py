@@ -44,7 +44,7 @@ STATUS = {"page": ("Page", "page"), "overview": ("Overview", "overview"), "parke
 
 
 def tree(cur):
-    out = ['<nav class="tree" aria-label="Game dev areas"><a class="home" href="index.html">Game dev areas</a>']
+    out = ['<nav class="tree" aria-label="Game dev areas"><a class="home" href="../engine.html">&larr; Engine</a><a class="home" href="index.html">Game dev areas</a>']
     for g in D["groups"]:
         out.append(f'<p class="tg">{E(g["name"])}</p><ul>')
         for a in D["areas"]:
@@ -67,7 +67,7 @@ def page(title, cur, crumbs, body, otp, desc):
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/areas.css"></head>
 <body><script src="../shared/sitenav.js"></script>
-<div class="shell">{tree(cur)}<main id="main-content"><p class="crumbs"><a href="../index.html">Kindling</a> / <a href="index.html">Game dev areas</a>{crumbs}</p>
+<div class="shell">{tree(cur)}<main id="main-content"><p class="crumbs"><a href="../index.html">Kindling</a> / <a href="../engine.html">Engine</a> / <a href="index.html">Game dev areas</a>{crumbs}</p>
 {body}</main><aside class="otp" aria-label="On this page"><b>On this page</b>{on}</aside></div></body></html>'''
 
 

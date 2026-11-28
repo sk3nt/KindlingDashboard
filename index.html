@@ -13,7 +13,7 @@
 body{margin:0;min-height:100vh;background:var(--ash);color:var(--slag);font:400 17px/1.5 "Archivo",system-ui,sans-serif;display:flex;flex-direction:column}
 .wrap{max-width:1320px;width:100%;margin:0 auto;padding:44px 28px}
 h1{font-variation-settings:"wdth" 125;font-weight:800;font-size:clamp(44px,6vw,72px);line-height:1;margin:0 0 36px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
 @media (max-width:1200px){.tiles{grid-template-columns:repeat(2,1fr)}}
 .spec{display:grid;grid-template-columns:repeat(4,1fr);height:100%}.spec i{display:block}
 @media (max-width:900px){.tiles{grid-template-columns:1fr}}
@@ -38,10 +38,6 @@ a.game .txt p{color:#C9BCCF}
     <a class="tile" href="engine.html">
       <div class="pic"><img src="img/strip-landscape.webp" alt="Character resolution strips from concept art to 4K close-up" style="object-position:0 0"></div>
       <div class="txt"><h2>Kindling engine</h2><p>How the workflow engine works, what worked, the dead ends, and the team.</p></div>
-    </a>
-    <a class="tile" href="areas/index.html">
-      <div class="pic"><img src="img/terrain/view-world-from-south.webp" alt="The whole island terrain seen from the south" style="object-position:50% 40%"></div>
-      <div class="txt"><h2>Game dev areas</h2><p>One page per craft: faces, terrain and more, with images to review.</p></div>
     </a>
     <a class="tile" href="dev-dashboard.html">
       <div class="pic"><img src="img/dev-thumb.webp" alt="The engine development dashboard: task counts and experiments" style="object-position:0 0"></div>
