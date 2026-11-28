@@ -1,0 +1,179 @@
+{
+ "groups": [
+  {
+   "id": "look",
+   "name": "Look and visuals",
+   "blurb": "What the game looks like, and how it stays that way."
+  },
+  {
+   "id": "chars",
+   "name": "Characters and animation",
+   "blurb": "People and creatures: design, faces, rigs, motion."
+  },
+  {
+   "id": "worlds",
+   "name": "Worlds",
+   "blurb": "Terrain, places, structures and props."
+  },
+  {
+   "id": "play",
+   "name": "Play, story and sound",
+   "blurb": "Rules, progression, dialogue and audio."
+  },
+  {
+   "id": "prod",
+   "name": "Production",
+   "blurb": "How work is queued, checked, built and shipped."
+  }
+ ],
+ "areas": [
+  {
+   "id": "look",
+   "group": "look",
+   "name": "Concept and look development",
+   "scope": "Style guide, grade, palette, look keys and the image quality bar.",
+   "status": "overview",
+   "href": "../engine.html#a-look"
+  },
+  {
+   "id": "light",
+   "group": "look",
+   "name": "Lighting and look layer",
+   "scope": "Volume, lights, fog and grading per scene.",
+   "status": "overview",
+   "href": "../engine.html#a-light"
+  },
+  {
+   "id": "vfx",
+   "group": "look",
+   "name": "VFX",
+   "scope": "Ora glow, particles and effects.",
+   "status": "overview",
+   "href": "../engine.html#a-vfx"
+  },
+  {
+   "id": "characters",
+   "group": "chars",
+   "name": "Characters",
+   "scope": "Concept, clay, sheets and kits for Tomas, Ines, the King and Tally.",
+   "status": "overview",
+   "href": "../engine.html#a-characters"
+  },
+  {
+   "id": "faces",
+   "group": "chars",
+   "name": "Faces and rigging",
+   "scope": "Face sculpt, expression sheets and (parked) blend shapes. Full pipeline test on Tomas.",
+   "status": "page",
+   "href": "faces.html"
+  },
+  {
+   "id": "anim",
+   "group": "chars",
+   "name": "Animation",
+   "scope": "Rig, skin, clips and transitions, judged on the game's motion style.",
+   "status": "overview",
+   "href": "../engine.html#a-anim"
+  },
+  {
+   "id": "env",
+   "group": "worlds",
+   "name": "Environment art",
+   "scope": "Prefab factory and placement: structures, landmarks, props, vehicles.",
+   "status": "overview",
+   "href": "../engine.html#a-env"
+  },
+  {
+   "id": "world",
+   "group": "worlds",
+   "name": "Level and world",
+   "scope": "Layout, terrain (frozen v5.5, in Unity) and fly-through captures.",
+   "status": "page",
+   "href": "terrain.html"
+  },
+  {
+   "id": "design",
+   "group": "play",
+   "name": "Game design",
+   "scope": "Mechanics, systems, progression, playthrough bot.",
+   "status": "overview",
+   "href": "../engine.html#a-design"
+  },
+  {
+   "id": "narrative",
+   "group": "play",
+   "name": "Narrative",
+   "scope": "Lore, dialogue and how story reaches the player.",
+   "status": "overview",
+   "href": "../engine.html#a-narrative"
+  },
+  {
+   "id": "audio",
+   "group": "play",
+   "name": "Audio",
+   "scope": "Named slot, not started.",
+   "status": "parked",
+   "href": "../engine.html#a-audio"
+  },
+  {
+   "id": "previs",
+   "group": "prod",
+   "name": "Previs and trailer",
+   "scope": "Shot plans, stills to motion, the film frames.",
+   "status": "overview",
+   "href": "../engine.html#a-previs"
+  },
+  {
+   "id": "techart",
+   "group": "prod",
+   "name": "Technical art and performance",
+   "scope": "Budgets, mobile proof, nightly reproducibility.",
+   "status": "overview",
+   "href": "../engine.html#a-techart"
+  },
+  {
+   "id": "engine",
+   "group": "prod",
+   "name": "Engine and pipeline",
+   "scope": "Job runner, budgets, reconciler, handover, harnesses.",
+   "status": "overview",
+   "href": "../engine.html#a-engine"
+  }
+ ],
+ "studies": [
+  {
+   "id": "tomas-face",
+   "name": "Tomas: full facial pipeline test",
+   "scope": "Rig base, five expression sheets, harness, judge, redo. Blend shapes parked.",
+   "href": "faces.html#test"
+  },
+  {
+   "id": "terrain",
+   "name": "Terrain v5.5: review images and status",
+   "scope": "Frozen, imported into Unity. Views, maps, validation history.",
+   "href": "terrain.html"
+  }
+ ],
+ "news": [
+  {
+   "date": "2026-11-28",
+   "text": "Terrain work in progress page with review images (v5.5 frozen, Unity import done, fly-through queued).",
+   "href": "terrain.html#review"
+  },
+  {
+   "date": "2026-11-28",
+   "text": "Face sheets now run through a harness that measures drift and normalises backdrop, scale and skin tone.",
+   "href": "faces.html#harness"
+  },
+  {
+   "date": "2026-11-28",
+   "text": "Tomas chosen for the full facial pipeline test; Ines and the King archived; blend shapes parked.",
+   "href": "faces.html#test"
+  },
+  {
+   "date": "2026-11-28",
+   "text": "Rig base per character: hair tied back, flat studio light, plain grey backdrop.",
+   "href": "faces.html#pipeline"
+  }
+ ]
+}

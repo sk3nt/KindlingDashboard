@@ -13,6 +13,7 @@
   var SPACES = [
     { id: "home", path: "index.html", label: "Kindling" },
     { id: "engine", path: "engine.html", label: "Engine" },
+    { id: "areas", path: "areas/index.html", label: "Game dev areas" },
     { id: "dev", path: "dev-dashboard.html", label: "Development" },
     { id: "discovery", path: "discovery/index.html", label: "Discovery" },
     { id: "thought", path: "thought.html", label: "Thought leadership" }
@@ -20,6 +21,7 @@
   var here = location.href.split("#")[0].split("?")[0];
   function isCurrent(s) {
     var url = root + s.path;
+    if (s.id === "areas") return here.indexOf(root + "areas/") === 0;
     if (s.id === "discovery") return here.indexOf(root + "discovery/") === 0;
     return here === url || (s.id === "home" && here === root);
   }
