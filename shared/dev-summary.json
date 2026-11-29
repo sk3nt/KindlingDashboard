@@ -1,5 +1,5 @@
 {
- "commit": "0421b83 2026-11-29 13:27",
+ "commit": "518a64d 2026-11-29 16:47",
  "needs": [
   {
    "n": 24,
@@ -44,12 +44,12 @@
  ],
  "counts": {
   "active": 6,
-  "ready": 27,
+  "ready": 28,
   "blocked": 4,
   "steven": 3,
   "review": 5,
   "done": 23,
   "parked": 3
  },
- "total": 71
+ "total": 72
 }

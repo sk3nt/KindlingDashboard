@@ -910,3 +910,7 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 .personas .pgrp .pglab{color:#fff;font-weight:600}
 .personas ul.pj{padding-bottom:8px;border-bottom:1px dashed #4A545B;margin-bottom:2px}
 @media (max-width:980px){.personas .pchain{justify-content:flex-start}.personas .pdown{text-align:left}.personas .pchain .pcard{right:auto;left:0}}
+
+/* persona portraits replace the letter when img/personas/<name>.webp exists */
+.av.av-img{padding:0;overflow:hidden;background:var(--av)}
+.av.av-img img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}

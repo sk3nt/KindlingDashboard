@@ -262,7 +262,7 @@
  "sources": [
   "engine repo: proposals/terrain-gaea-plan.md, proposals/terrain-procedural-plan.md, docs/skills/forge-procedural-terrain.md",
   "engine repo: reports/terrain-gaea-v15-review-2026-11-27.md, reports/terrain-gaea-v33-review-2026-11-27.md, reports/terrain-gaea-v43-review-2026-11-28.md, reports/terrain-gaea-v48-review-2026-11-28.md, reports/terrain-gaea-v52-review-2026-11-28.md",
-  "engine repo: reports/75-2026-11-28.md, reports/75-2026-11-28/stills/, reports/75-2026-11-28/smoke.png",
+  "engine repo: reports/75-2026-11-28.md (its stills, smoke image and mp4 stay on Steven's PC, not in git)",
   "engine repo: reports/74-2026-11-27.md; handover/queue/kindling-task-queue.md (the terrain tasks); CLAUDE.md (terrain from off-the-shelf tools)",
   "game repo: Production/World/Terrain/terrain-real/README.md, Production/World/Terrain/terrain-pass/README.md",
   "game repo: git log, merge of the Gaea terrain slice (29 November)"

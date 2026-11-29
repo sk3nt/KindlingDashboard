@@ -161,7 +161,12 @@ def persona_strip():
 
 
 def avatar(name):
+    """A portrait from img/personas/<name>.webp when it exists (prompts: engine docs/persona-avatar-prompts.md),
+    else the coloured letter."""
     col = AVC[sum(map(ord, name)) % len(AVC)]
+    if (ROOT / "img" / "personas" / f"{name.lower()}.webp").exists():
+        return (f'<span class="av av-img" style="--av:{col}" aria-hidden="true"><img src="../img/personas/{name.lower()}.webp" '
+                f'alt="" loading="lazy"></span>')  # every page with avatars is in blog/
     return f'<span class="av" style="--av:{col}" aria-hidden="true">{E(name[0])}</span>'
 
 
