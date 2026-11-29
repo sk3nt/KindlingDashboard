@@ -1,50 +1,15 @@
 {
- "commit": "a26f3b4 2026-11-29 22:23",
- "todo": [
-  {
-   "kind": "accept",
-   "what": "Accept or send back old finished tasks 41 (facts file v4: episode scope and the hero's secret), 43 (animator clips and Animator controller), 32 (parkour spec, built 2026-11-06). Task 42 was sent back 2026-11-29 (new greybox pass, task 84)."
-  },
-  {
-   "kind": "decide",
-   "what": "Old approvals from October: 24 (rendering look spikes: paper shader, sky, fog, ocean), 28 (AI 3D asset bake-off, 5 US dollar cap): approve, park or drop (chat integrator suggests dropping both). Cost of waiting: none known; they clutter the list."
-  }
- ],
- "needs": [
-  {
-   "n": 24,
-   "title": "Rendering look spikes (after the greybox)",
-   "k": "steven"
-  },
-  {
-   "n": 28,
-   "title": "AI 3D asset research and bake-off (cap 5 US dollars)",
-   "k": "steven"
-  },
-  {
-   "n": 32,
-   "title": "Step 10b: Design agent, parkour controller and the beach gym",
-   "k": "steven"
-  },
-  {
-   "n": 41,
-   "title": "Facts file: episode scope and secrets (before any dialogue or hero art)",
-   "k": "review"
-  },
-  {
-   "n": 43,
-   "title": "Animator: the hero's clips, transitions and craft pass (Characters layer)",
-   "k": "review"
-  }
- ],
+ "commit": "e1dd512 2026-11-29 22:35",
+ "todo": [],
+ "needs": [],
  "counts": {
   "active": 2,
-  "ready": 28,
+  "ready": 31,
   "blocked": 4,
-  "steven": 3,
-  "review": 2,
-  "done": 37,
+  "steven": 0,
+  "review": 0,
+  "done": 40,
   "parked": 3
  },
- "total": 79
+ "total": 80
 }
