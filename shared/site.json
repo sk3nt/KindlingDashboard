@@ -38,9 +38,9 @@
   {
    "path": "blog/index.html",
    "space": "engine",
-   "group": "Articles",
+   "group": "Posts",
    "title": "Kindling Blog",
-   "nav": "Articles",
+   "nav": "Posts",
    "scope": "Every piece of research, result and finding, newest first.",
    "theme": "dark",
    "treetop": true
@@ -100,7 +100,7 @@
    "group": "Look development",
    "title": "Vehicle images",
    "nav": "Vehicle images",
-   "scope": "Hover vehicles in Tally's design language."
+   "scope": "Every vehicle image: five faction craft and the early concepts."
   },
   {
    "path": "engine/previs.html",

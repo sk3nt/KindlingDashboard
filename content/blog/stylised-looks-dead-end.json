@@ -1,61 +1,84 @@
 {
- "title": "Three stylised looks, each accepted and then replaced",
+ "title": "Dead end: three stylised looks, each accepted and then replaced",
  "date": "2026-11-21",
  "seq": 1,
- "date_source": "Queue decisions of 2026-10-28 (comic ink, Paper-Riso, Paper-Ink) and 2026-11-21 (painterly key art as style master).",
+ "date_source": "Queue decisions of 2026-10-28 (comic ink, Paper-Riso, Paper-Ink), task 13 (accepted 2026-10-31) and 2026-11-21 (painterly key art as style master); 2026-11-25 (photoreal target).",
+ "kind": "dead-end",
  "stage": "look-development",
  "areas": [
   "look"
  ],
  "author": "Lena",
+ "card": "img/blog/stylised-looks-dead-end.webp",
  "cover": "img/hero-paperriso.webp",
  "cover_alt": "Paper-Riso cut-paper illustration of the hero standing in surf",
- "lede": "A comic-ink style, then Paper-Riso cut paper, then a Paper-Ink blend were each accepted and later replaced. The painterly key art became the style master on 21 November, and the photoreal track grew from it.",
- "did": [
-  "The style guide seed of 28 October was comic-book ink and halftone: bold outlines, visible dot shading, slight colour misregistration, warm dusk glow. The same day Steven replaced it with Paper-Riso, a layered cut-paper collage in fluorescent risograph overprint with no black outlines. Later that day the Paper-Ink candidates were accepted (\"this is good enough\") from the free Gemini app.",
-  "A design brief worked out how Paper-Ink could transfer to 3D in Unity URP, split into components with techniques for each (task 13).",
-  "On 21 November the hero key art became the canon style image for every future character. On 25 November the target moved to fully photoreal AAA PBR, with a stylised post-process on top."
- ],
- "worked": [
-  "The painterly key art held up as style master, and the photoreal posters and close-ups grew from it."
- ],
- "didnt": [
-  "Comic ink was replaced the day it was set.",
-  "Paper-Riso and Paper-Ink were replaced on 21 November. The Paper-Ink documents still need re-baselining (task 47).",
-  "Early Tally rounds came out chunky, then mannequin-like, and were rejected.",
-  "Restyling the King toward the hero's key art lost what made him work; his original key art stayed the master."
+ "cover_caption": "<b>Paper-Riso.</b> Layered cut paper in fluorescent risograph overprint, no black outlines. Accepted on 28 October, replaced on 21 November.",
+ "lede": "A comic-ink style, then Paper-Riso cut paper, then a Paper-Ink blend were each accepted and later replaced. A plan for taking Paper-Ink into 3D was written and accepted, then superseded. The painterly key art became the style master on 21 November, and the photoreal track grew from it.",
+ "body": [
+  {
+   "h": "The setting",
+   "id": "setting"
+  },
+  "A game's look has to survive the trip from a concept image to a real-time 3D scene. The first month of Kindling Discovery tried three stylised answers.",
+  {
+   "h": "Three looks in one day",
+   "id": "looks"
+  },
+  "The style guide seed of 28 October was comic-book ink and halftone: bold outlines, visible dot shading, slight colour misregistration, warm dusk glow. The same day Steven replaced it with Paper-Riso, a layered cut-paper collage in fluorescent risograph overprint with no black outlines.",
+  "Later that day the Paper-Ink candidates, made in the free Gemini app, were accepted: \"this is good enough\". Paper-Ink meant layered cut paper, torn edges, drop shadows between layers, risograph overprint, speckle and halftone shading, slight off-register ink, and thin dark ink lines on the village and the King but none on the hero.",
+  {
+   "fig": [
+    "img/tally-r1.webp",
+    "Early Tally concept: a teal biped in a glowing tide pool",
+    "<b>Early Tally rounds.</b> Chunky, then mannequin-like. Rejected."
+   ]
+  },
+  {
+   "h": "A plan to take it into 3D",
+   "id": "transfer"
+  },
+  "Task 13 asked how realistic it was to carry Paper-Ink onto real 3D models before any art production. The answer: one shared screen-space look stack in Unity URP plus banded-toon paper materials; characters as 3D meshes with a toon shader and on-screen paper traits; terraces and houses as 3D slabs, with flat paper cards only for backdrop and framing.",
+  "The highest risks, to be tested first by a proof scene, were torn edges on 3D silhouettes and the paper grain. Steven accepted it on 31 October as a plan. The proof scene was not built.",
+  {
+   "h": "The turn",
+   "id": "turn"
+  },
+  "On 21 November the hero's painterly key art became the canon style image for every future character.",
+  {
+   "fig": [
+    "img/concept-tomas.webp",
+    "Painterly key art of Tomas holding a green-glowing lantern at dawn",
+    "<b>The painterly key art.</b> Style master since 21 November. Look at the light: warm dawn, lantern glow, soft edges, no outlines."
+   ]
+  },
+  "Pushing the King's master image toward the hero's key art lost what made him work. His original key art stayed the master.",
+  {
+   "fig": [
+    "img/characters/king-concept.webp",
+    "The King's original concept art",
+    "<b>The King's original key art.</b> Kept as his master after the restyle toward the hero failed."
+   ]
+  },
+  "On 25 November the target moved again, to fully photoreal AAA PBR with a stylised post-process on top. The Paper-Ink documents are superseded for 3D work and still need re-baselining (task 47).",
+  {
+   "h": "Why it ended",
+   "id": "why"
+  },
+  "Each stylised look was accepted from concept images and replaced when a better image came. None was tested in 3D: the transfer plan named its riskiest parts, and the proof scene that would have tested them was not built.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "Choosing a look from single images is cheap, and so is changing it; three changes in one day cost little. The cost comes when production starts on a look nobody has seen in the engine. Keep the dead looks listed, with why, so nobody brings them back by accident."
  ],
  "learnings": [
+  "Test a look's riskiest part in 3D before production starts on it.",
   "Photoreal alone is not a look. The draft style guide v4 names five signatures that carry the identity whatever the grade: first light, Ora's own optics, filmed not rendered, colour as progress, a hand-made world.",
   "Keep dead ends listed so nobody repeats them: the look families stay on the ledger."
  ],
- "figures": [
-  {
-   "after": "didnt",
-   "layout": "gal",
-   "items": [
-    [
-     "img/hero-paperriso.webp",
-     "Paper-Riso cut-paper illustration of the hero standing in surf",
-     "<b>Paper-Riso and Paper-Ink.</b> Replaced on 21 November."
-    ],
-    [
-     "img/tally-r1.webp",
-     "Early Tally concept: a teal biped in a glowing tide pool",
-     "<b>Early Tally rounds.</b> Chunky, then mannequin-like. Rejected."
-    ],
-    [
-     "img/concept-tomas.webp",
-     "Painterly key art of Tomas holding a green-glowing lantern at dawn",
-     "<b>Painterly key art.</b> Style master for every character since 21 November."
-    ]
-   ]
-  }
- ],
  "sources": [
   "engine repo: handover/queue/kindling-task-queue.md (decisions 2026-10-28, 2026-11-21, 2026-11-25; tasks 13, 47)",
-  "engine repo: reports/task13-2026-10-28.md",
-  "game repo: Production/Design/paper-ink-3d-transfer.md",
+  "engine repo: reports/task13-2026-10-28.md, docs/paper-ink-3d-transfer.md",
   "game repo: Production/Design/style-guide-v4-draft.md"
  ],
  "see": [
@@ -66,7 +89,10 @@
   [
    "Style guide",
    "engine/style.html"
+  ],
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-looks"
   ]
- ],
- "card": "img/blog/stylised-looks-dead-end.webp"
+ ]
 }

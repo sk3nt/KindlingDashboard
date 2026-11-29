@@ -1,0 +1,22 @@
+{
+ "_about": "Old blog article URLs (the 22 articles of 2026-11-28) that were merged into longer posts on 2026-11-29 (Steven: fewer posts, more context). tools/build_blog.py writes blog/<old>.html as a tiny page that forwards (meta refresh and a link) to the post and section that now hold that story; tools/check_site.py checks every one. Old slugs that are still posts are not listed.",
+ "forwards": {
+  "engine-core-steps-1-to-9": "engine-and-team#core",
+  "input-gate-and-facts-file": "engine-and-team#gate",
+  "voice-to-git-handover": "engine-and-team#handover",
+  "greybox-judges-level-agent": "engine-and-team#judges",
+  "character-pipeline-concept-to-4k": "character-pipeline#chain",
+  "turntable-and-clay-step": "character-pipeline#turntable",
+  "aaa-pbr-workflow-plan": "character-pipeline#aaa-plan",
+  "rig-base-face-capture-lighting": "faces-rig-base-to-harness#rig-base",
+  "face-calisthenics-tomas": "faces-rig-base-to-harness#sheets",
+  "face-sheet-consistency-harness": "faces-rig-base-to-harness#harness",
+  "terrain-from-real-elevation-data": "island-terrain#real-data",
+  "terrain-pass-validations-unity": "island-terrain#validation",
+  "gaea-ab-test": "island-terrain#gaea",
+  "heightmaps-from-image-generators-dead-end": "terrain-dead-ends#heightmaps",
+  "key-structures-references": "world-building-blocks#structures",
+  "props-no-stock-game-props": "world-building-blocks#props",
+  "prompted-animation-route": "hand-keyed-animation-dead-end#next"
+ }
+}

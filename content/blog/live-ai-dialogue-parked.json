@@ -1,29 +1,35 @@
 {
- "title": "Live AI dialogue in the game: parked, scripted lines instead",
+ "title": "Parked: live AI dialogue in the game, scripted lines instead",
  "date": "2026-10-30",
  "seq": 1,
  "date_source": "Queue decisions: spike parked 2026-10-29 13:52, scripted dialogue decided 2026-10-30.",
+ "kind": "dead-end",
  "stage": "research",
  "areas": [
   "narrative",
   "audio"
  ],
- "author": "Kindling",
- "cover": null,
- "lede": "Runtime dialogue from a small local language model with a Kokoro voice is parked. All dialogue is scripted ahead by the Narrative agent and shipped as pre-generated audio.",
- "did": [
-  "Steven, 29 October: \"we should include AI dialogue after all\". He asked whether Chatterbox or Kokoro could give speech, with a small local LLM (Llama 3.2 1B) through LLMUnity. The integrator's check: Kokoro (CPU-capable, about 320 MB, Apache-2.0 model) is the feasible voice; Chatterbox Turbo needs about 2.3 GB of VRAM and is too heavy for the 4 GB development GPU alongside the game.",
-  "A measurements-first spike was written (task 17): latency, throughput and memory of two 1B models, Kokoro time to first audio, a 20-prompt quality set for the Charge-walker, licence terms and a Unity plan."
- ],
- "worked": [
-  "Writing the spike as measurements first made the cost of the idea visible before any build: model downloads, VRAM next to rendering, licences."
- ],
- "didnt": [
-  "The spike was never run. Steven parked it on 29 October (\"let's do this task later\").",
-  "The 4 GB development GPU leaves little room for a model and a voice beside the game."
+ "author": "Ingrid",
+ "card": "img/blog/live-ai-dialogue-parked.webp",
+ "lede": "Runtime dialogue from a small local language model with a Kokoro voice was parked before it was built. All dialogue is scripted ahead by the Narrative agent and shipped as pre-generated audio.",
+ "body": [
+  {
+   "h": "The idea",
+   "id": "setting"
+  },
+  "Steven, 29 October: \"we should include AI dialogue after all\". He asked whether Chatterbox or Kokoro could give speech, with a small local model (Llama 3.2 1B) through LLMUnity.",
+  "The integrator's check: Kokoro (CPU-capable, about 320 MB, an Apache-2.0 model) is the feasible voice. Chatterbox Turbo needs about 2.3 GB of VRAM, too heavy for the 4 GB development GPU alongside the game.",
+  "A measurements-first spike was written (task 17): latency, throughput and memory of two 1B models, Kokoro's time to first audio, a 20-prompt quality set for the Charge-walker, licence terms and a Unity plan.",
+  {
+   "h": "Why it stopped",
+   "id": "why"
+  },
+  "The spike was never run. Steven parked it the same day (\"let's do this task later\"). The 4 GB GPU leaves little room for a model and a voice beside the game.",
+  "On 30 October dialogue was decided: scripted ahead by the Narrative agent, shipped as fixed data, voiced lines pre-generated as audio by a hosted voice tool. Roughly 7 to 10 voices are proposed; the hero speaks."
  ],
  "learnings": [
-  "Dialogue is now scripted ahead of time by the Narrative agent and shipped as fixed data; voiced lines are pre-generated as audio by a hosted voice tool (Steven, 30 October). Roughly 7 to 10 voices are proposed; the hero speaks."
+  "Writing the spike as measurements first made the cost visible before any build: downloads, VRAM next to rendering, licences.",
+  "Parked, not deleted: it stays on the ledger with its measurement plan."
  ],
  "sources": [
   "engine repo: handover/queue/kindling-task-queue.md (decisions 2026-10-29 and 2026-10-30; task 17)"
@@ -33,6 +39,5 @@
    "What we tried and learned",
    "engine/ledger.html#x-dialogue"
   ]
- ],
- "card": "img/blog/live-ai-dialogue-parked.webp"
+ ]
 }

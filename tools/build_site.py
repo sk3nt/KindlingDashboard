@@ -40,11 +40,11 @@ def today():
     more = f'<li><a href="dev-dashboard.html#needs">All {len(d["needs"])} on Development</a></li>' if len(d["needs"]) > 6 else ""
     judge = "".join(f'<li><a href="{s["href"]}">{E(s["name"])}</a></li>' for s in A.get("studies", []))
     news = "".join(f'<li><a href="{a["path"]}">{E(a["date"])}: {E(a["title"])}</a></li>' for a in S.articles()[:4])
-    news += '<li><a href="blog/index.html">All articles on the Kindling Blog</a></li>'
+    news += '<li><a href="blog/index.html">All posts on the Kindling Blog</a></li>'
     return (f'<section id="today"><h2>This morning</h2><p class="small">From the task queue at commit {E(d["commit"])}.</p><div class="today">'
             f'<div class="needs-steven"><h3>Needs Steven</h3><ul>{needs}{more}</ul></div>'
             f'<div><h3>To judge</h3><ul>{judge}</ul></div>'
-            f'<div><h3>Latest articles</h3><ul>{news}</ul></div></div></section>')
+            f'<div><h3>Latest posts</h3><ul>{news}</ul></div></div></section>')
 
 
 def expand(path, body):

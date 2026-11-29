@@ -1,0 +1,112 @@
+{
+ "title": "World building blocks: key structures and props from our own film frames",
+ "date": "2026-11-26",
+ "seq": 2,
+ "date_source": "Queue decision 2026-11-25 (no stock game props); game repo git log 2026-11-26 (structures and props: reference crops and real photo references).",
+ "kind": "story",
+ "stage": "pre-production",
+ "areas": [
+  "env",
+  "world"
+ ],
+ "author": "Per",
+ "card": "img/blog/world-building-blocks.webp",
+ "cover": "img/structures/s-c1.webp",
+ "cover_alt": "Gatehouse, reference crop from the King poster",
+ "cover_caption": "<b>S-C1 Gatehouse</b>, cropped from the King poster. The reference carries the look and light the game already approved.",
+ "lede": "Every building and prop in the village starts from a reference before any sheet is generated: a crop from our own approved film frames, a real photo for shape and materials, or a note that a frame must be generated first. And no stock game props, anywhere.",
+ "body": [
+  {
+   "h": "The setting",
+   "id": "setting"
+  },
+  "The game's look was set by approved film frames: the village square, the alley, the castle stairs, the character posters. The next question was how to build the world's pieces so they belong to those frames, not to a stock asset pack.",
+  "Steven, 25 November: \"No typical game props. So no barrels no crates etc.\" That rules out barrels, crates, sacks and chests.",
+  {
+   "h": "Key structures",
+   "id": "structures"
+  },
+  "Structures are listed with ids: village S-V1 to S-V10, castle S-C1 onward. House types, the market stall and the stair flight are cropped from the village square and castle stairs frames; the gatehouse and round tower from the King poster; the curtain wall from the castle stairs.",
+  {
+   "fig": [
+    "img/structures/s-v1.webp",
+    "House type A, reference crop from the village square",
+    "<b>S-V1 House type A</b>, from the village square frame."
+   ]
+  },
+  {
+   "fig": [
+    "img/structures/s-v4.webp",
+    "Market stall, reference crop",
+    "<b>S-V4 Market stall</b>, from the village square: the shape and the cloth come straight from the approved frame."
+   ]
+  },
+  {
+   "fig": [
+    "img/structures/s-c2.webp",
+    "Round tower, reference crop from the King poster",
+    "<b>S-C2 Round tower</b>, from the King poster."
+   ]
+  },
+  "Where no frame shows a structure, the list says so: the corner house with arch and the stone passage bridge need a generated frame first. The timber footbridge, the arcaded loggia and the hanging house have real photo references from Wikimedia Commons.",
+  "Real places that look like ours give ideas without copying: Albarracín is the closest match to our river ring, then the angled bridge at Besalú and the tiers of Gordes. Prompts describe the feature and never name the place. A fortified bridge (S-V10) is proposed to replace the timber footbridge if Steven approves.",
+  {
+   "h": "Props that belong to this village",
+   "id": "props"
+  },
+  "Experiment E4's five props became a lantern bracket, a fishing net rack, a stone bollard, an upturned rowing boat, and a hoist beam and pulley.",
+  "On 26 November each prop got a reference: a crop from the film frames where it appears, or a real photo for shape and materials only. Each has a sheet prompt and a live-action film still prompt.",
+  {
+   "fig": [
+    "img/props/p3.webp",
+    "Lantern bracket, reference crop",
+    "<b>P3 Lantern bracket</b> (E4), from the village square."
+   ]
+  },
+  {
+   "fig": [
+    "img/props/p17.webp",
+    "Wall planter, reference crop from the alley",
+    "<b>P17 Wall planter</b>, from the alley: a prop this village would have, not a crate."
+   ]
+  },
+  {
+   "fig": [
+    "img/props/p21.webp",
+    "Timber door, reference crop",
+    "<b>P21 Timber door</b>, village square. Look at the materials: worn timber and stone, the light of the approved frame."
+   ]
+  },
+  "Real-world places give ideas here too: perched villages suggest the attic pulley of the hoist beam, which is also a parkour line.",
+  {
+   "h": "Where it stands",
+   "id": "status"
+  },
+  "No structure sheet, prop sheet or film still is generated yet. The real photos are linked, not downloaded: task 65 fetches 16 photos, licence-checked, with a credits file.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "Crops from your own approved frames carry the look, light and materials the game already signed off. Listing missing references as missing stops anyone from inventing one."
+ ],
+ "learnings": [
+  "No stock game props: every prop on the list is one this village would have.",
+  "A real photo is for shape and materials only; the look comes from our own frames.",
+  "Missing references are listed as missing, so nobody invents one."
+ ],
+ "sources": [
+  "game repo: Production/Design/prompts/structure-prompts.md, Production/Design/structure-refs/",
+  "game repo: Production/Design/prompts/prop-prompts.md, props-list.md, prop-refs/",
+  "engine repo: handover/queue/kindling-task-queue.md (decision 2026-11-25; tasks 53, 65)"
+ ],
+ "see": [
+  [
+   "Key structure images",
+   "engine/structures.html"
+  ],
+  [
+   "Prop images",
+   "engine/props.html"
+  ]
+ ]
+}

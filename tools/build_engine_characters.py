@@ -234,7 +234,7 @@ SECTION = f"""<section id="characters">
     <li><b>Generate larger originals where the tool allows it.</b> More native pixels beat any upscaler. Check the maximum output size in each generator.</li>
     <li><b>Pick one method and write it down as a standard.</b> The winner becomes the 4K step for every character.</li>
   </ol></div>
-  <p class="small">The story behind these images: <a href="blog/character-pipeline-concept-to-4k.html">the character pipeline</a>, <a href="blog/turntable-and-clay-step.html">the turntable and clay step</a>, <a href="blog/rig-base-face-capture-lighting.html">the rig base</a>.</p>
+  <p class="small">The story behind these images: <a href="blog/character-pipeline.html#chain">the character pipeline</a>, <a href="blog/character-pipeline.html#turntable">the turntable and clay step</a>, <a href="blog/faces-rig-base-to-harness.html#rig-base">the rig base</a>.</p>
 </section>"""
 
 import sys as _sys

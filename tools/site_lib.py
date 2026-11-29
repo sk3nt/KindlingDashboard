@@ -30,23 +30,29 @@ def articles():
     return sorted(out, key=lambda a: (a["date"], a.get("seq", 0), a["slug"]), reverse=True)  # seq orders one day
 
 
+KINDS = [("story", "Stories", "what worked or is in progress, told from the start"),
+         ("dead-end", "Dead ends", "routes we tried and stopped, with the evidence of why")]
+FORWARDS = json.loads((ROOT / "shared" / "blog-forwards.json").read_text(encoding="utf-8"))["forwards"]
+
+
 def tags():
     """Both tag families, in their defined order, each with its page path and the articles that carry it."""
     arts = articles()
     fam = [("area", a["id"], a["name"], a.get("scope", ""), [x for x in arts if a["id"] in x["areas"]]) for a in AREAS]
     fam += [("stage", s["id"], s["name"], s["text"], [x for x in arts if x["stage"] == s["id"]]) for s in STAGES]
+    fam += [("kind", k, n, d, [x for x in arts if x.get("kind", "story") == k]) for k, n, d in KINDS]
     return [dict(kind=k, id=i, name=n, text=t, articles=xs, path=f"blog/{k}-{i}.html") for k, i, n, t, xs in fam]
 
 
-# Blog articles and tag pages are pages of the Blog space, hidden from the tree: the tree marks Articles for them.
+# Blog articles and tag pages are pages of the Blog space, hidden from the tree: the tree marks Posts for them.
 for _a in articles():
-    SITE["pages"].append({"path": _a["path"], "space": "engine", "group": "Articles", "title": _a["title"], "nav": _a["title"],
+    SITE["pages"].append({"path": _a["path"], "space": "engine", "group": "Posts", "title": _a["title"], "nav": _a["title"],
                           "hidden": True, "parent": "blog/index.html", "theme": "dark", "notree": True})
 for _t in tags():
     if _t["articles"]:
-        SITE["pages"].append({"path": _t["path"], "space": "engine", "group": "Articles", "title": _t["name"], "nav": _t["name"],
+        SITE["pages"].append({"path": _t["path"], "space": "engine", "group": "Posts", "title": _t["name"], "nav": _t["name"],
                               "hidden": True, "parent": "blog/index.html", "theme": "dark", "treetop": True,
-                              "scope": ("Game dev area" if _t["kind"] == "area" else "Stage") + ": " + _t["text"]})
+                              "scope": {"area": "Game dev area", "stage": "Stage", "kind": "Kind"}[_t["kind"]] + ": " + _t["text"]})
 PAGES = {p["path"]: p for p in SITE["pages"]}
 SPACES = {s["id"]: s for s in SITE["spaces"]}
 MOVED = [(re.compile(rx), target) for rx, target in SITE["moved"]]

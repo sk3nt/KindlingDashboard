@@ -1,0 +1,214 @@
+{
+ "title": "Building the engine and its team of AI persona agents",
+ "date": "2026-11-25",
+ "seq": 1,
+ "date_source": "Step reports 2026-10-25 to 2026-11-02; input gate accepted 2026-10-31; greybox judges task 42 (last update 2026-11-05); handover moved to git on 2026-11-25.",
+ "kind": "story",
+ "stage": "tooling",
+ "areas": [
+  "engine",
+  "design",
+  "world"
+ ],
+ "author": "Ingrid",
+ "card": "img/blog/engine-and-team.webp",
+ "lede": "Kindling's core was built in nine steps between 25 October and 2 November, each closed on a real end-to-end run. Around it grew the rules a team of AI persona agents works by: a gate before any paid generation, a handover through git, and judges that grade the work so the builder never grades itself.",
+ "body": [
+  {
+   "h": "The setting",
+   "id": "setting"
+  },
+  "Kindling is a game-agnostic workflow engine for AI game development, with Unity 6 as the runtime. It holds the rules, the roster of agents, the pipeline, the budgets and the judges. It holds no game lore: that lives with the first game built on it, Kindling Discovery.",
+  "The measure of success is simple. Every morning Steven, the creative director, plays last night's build and scores Fun and Look from 1 to 10. Everything is meant to raise those two numbers per dollar and per hour of his attention.",
+  {
+   "h": "The core, one step at a time",
+   "id": "core"
+  },
+  "The engine was built in a fixed order, and a step started only when the previous one's evidence passed: a real end-to-end run, re-checked by the integrator. Unit tests were necessary, never enough.",
+  "The order: project roots and headless copy sync; the pipeline package that wraps Unity and turns every CLI call into a typed result; the budget client; the job runner; permission profiles with a two-way canary; build and player smoke test; the stub morning report; the reconciler with five layer scenes; and the work repo with Steven's one-click merge into main.",
+  {
+   "fig": [
+    "img/dev-thumb.webp",
+    "The Development page on 25 November: task counts, the AAA PBR experiments and the engine build order",
+    "<b>The Development page, 25 November.</b> Look at the engine build order on the right: every step links to its completion report."
+   ]
+  },
+  "Every step has a completion report in the engine repo, from step 1 on 25 October to step 9 on 2 November, each with its starting commits, job id and raw evidence.",
+  "Three rules shaped everything after. Main is read-only to every agent: Kindling builds in its own work repo on <code>kindling/work</code>, and Steven merges with one click. Budgets are enforced before dispatch: hard ceiling, warn-and-hold, per-run caps, and unreadable spend means hold. Missing or partial input stops with one clear reason, and a blocked step is a first-class result in the morning report.",
+  "One part did not last. The first local dashboard, with its board, review pane and merge button, was retired on 25 November (Steven: \"forget the old dashboard, we'll start fresh\"). Its job runner and merge functions now run from their CLIs until dashboard v2 (task 59) exists.",
+  {
+   "h": "A gate before any money is spent",
+   "id": "gate"
+  },
+  "Steven, 28 October: each generation must yield the most valuable outcome, so the input must be the best possible before any paid work.",
+  "The answer was an input gate. It runs a nine-item readiness checklist on a request file and writes a gate result. The cost estimate refuses to run (hold, <code>input_not_ready</code>) unless that result passed and the request, the style guide version and the checker version still match.",
+  "A follow-up made an Art Director judge item 9: one Claude Sonnet review per request, run only after items 1 to 8 pass and Steven approves the estimate. The judge can only add defects; a mechanical fail always fails.",
+  {
+   "flow": {
+    "label": "The input gate, in order",
+    "steps": [
+     [
+      "Request file",
+      "One image request, with the style guide version it was written against."
+     ],
+     [
+      "Items 1 to 8",
+      "The mechanical readiness checks; the gate writes a result."
+     ],
+     [
+      "Cost estimate",
+      "Holds (input_not_ready) unless the result passed and request, style guide and checker versions still match."
+     ],
+     [
+      "Steven approves",
+      "Spend is his lever; nothing paid runs without it."
+     ],
+     [
+      "Item 9: Art Director",
+      "One Sonnet review. It can only add defects."
+     ]
+    ],
+    "caption": "<b>The input gate, in order.</b> Read it in order: money is the last thing to move, and every step can stop the request."
+   }
+  },
+  "A facts file scopes the story to milestones. Secrets fail closed until they are revealed, and a test request that leaked a story secret was refused.",
+  "On the day it was built, the real village request failed item 1: its brief was still awaiting approval in the queue. The passing run was shown in a sandbox with a fixture copy of the queue, labelled as a fixture. Steven accepted the gate on 31 October.",
+  {
+   "h": "From a voice note to a task in git",
+   "id": "handover"
+  },
+  "Steven often directs the work by voice from his phone, talking to the chat integrator. Until 25 November the handover went through a Google Drive folder. Since then it goes through git.",
+  "The task queue (<code>handover/queue/kindling-task-queue.md</code>) is read first at the start of every session, after a fast-forward pull. Specs and prompts arrive in <code>handover/inbox/</code>. Lore, design notes, prompts and sketches go straight to the game repo under <code>Production/</code>. Steven's decisions reach the builders with their date and his words.",
+  {
+   "flow": {
+    "label": "The handover, in order",
+    "steps": [
+     [
+      "Steven",
+      "Talks to the chat integrator, often by voice from his phone."
+     ],
+     [
+      "Chat integrator",
+      "Writes the task, spec or lore and pushes it to git."
+     ],
+     [
+      "Git",
+      "handover/ in the engine repo; Production/ in the game repo."
+     ],
+     [
+      "Claude Code",
+      "Pulls fast-forward only at the start of every session, reads the queue first."
+     ]
+    ],
+    "caption": "<b>From a voice note to a task in git.</b> One written place, read first every session. Since 25 November it replaced the Google Drive folder."
+   }
+  },
+  "Pushes are narrow. The chat integrator pushes only <code>handover/</code> and <code>docs/</code> in the engine repo, <code>Production/</code> in the game repo, and this website's repo. Claude Code pushes only its own queue notes and status fields, one commit per task update.",
+  "The move had one loose end: the input gate still read its queue from Google Drive, so a fix was queued (task 58).",
+  {
+   "h": "Judges, not self-assessment",
+   "id": "judges"
+  },
+  "Steven, 2 November: the design and art directors should grade the greybox on how well it matches the canon concept art of the village, with an iterative loop to raise their scores.",
+  {
+   "fig": [
+    "img/environment/v0.webp",
+    "Canon concept art of the Episode 01 village: terraces in a river bend, a timber footbridge, the castle on the cliff",
+    "<b>The canon village</b> (<code>Episode01_village.jpeg</code>), the image both judges graded against. Look for the plateau, the river, the bridge and the cliff path: at the start the greybox had none of them."
+   ]
+  },
+  "Both judges, the Art Director and the Game Design Director, score 1 to 10 against fixed rubrics. They see a camera view matching the canon image, an overview, six key places rendered in the real player, and the layout file, and they return change requests in layout terms. The Level agent then revises the layout.",
+  "The loop ran headless through Steven's Claude subscription, with no API spend. Cutting usage took a round from about $1.73 to about $0.72 at list price: block edits instead of a whole layout file, a one-line-per-node digest for the judges, images inline in one turn.",
+  {
+   "chart": {
+    "label": "Greybox judge scores by round: Art Director 2, 4, 4, 3; Game Design Director 3, 4, 4, 5",
+    "series": [
+     [
+      "Art Director",
+      [
+       [
+        0,
+        2
+       ],
+       [
+        1,
+        4
+       ],
+       [
+        2,
+        4
+       ],
+       [
+        3,
+        3
+       ]
+      ]
+     ],
+     [
+      "Game Design Director",
+      [
+       [
+        0,
+        3
+       ],
+       [
+        1,
+        4
+       ],
+       [
+        2,
+        4
+       ],
+       [
+        3,
+        5
+       ]
+      ]
+     ]
+    ],
+    "xmin": 0,
+    "xmax": 3,
+    "ymin": 0,
+    "ymax": 10,
+    "xlabel": "Round (0 = baseline)",
+    "caption": "<b>Judge scores, first live loop on the real work repo.</b> Look at round 3: the two judges move in opposite directions. Scores did not rise steadily, so the loop now reverts to the best round."
+   }
+  },
+  "Steven's direction (\"no clear town square ... path to castle should be more sloping\") became hard checks the loop cannot argue with: a 24 by 24 m town square on the route and a minimum street width. An early fly-through camera sat inside geometry; it now follows the real route and never glides through walls. At Steven's request the blockout moved from cube primitives to simple organic shapes, modelled in Blender headless and instanced from a shared kit.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "The scarcest resource is the creative director's attention. Routine decisions are delegated; only money, rules and creative calls reach him, and each to-do says the single action, why only he can do it and the cost of waiting.",
+  "The same rules carry over to a small human team with agents beside it: done means seen working, spend comes after a gate, there is one written place where work is handed over, and nobody, human or agent, grades their own work."
+ ],
+ "learnings": [
+  "Done means a real end-to-end run with pasted evidence; unit tests are never enough.",
+  "Spend after the gate, not before. Generators are rented: the engine owns the tickets, gates and ingest, not the models.",
+  "One place to read, one fast-forward pull at session start. If a pull is not a fast-forward, stop and ask; never stash, reset or force.",
+  "Steven's words become hard checks the loop cannot argue with. Canon wins over sketches and briefs; every conflict is logged for him.",
+  "Fail closed: missing input stops with one clear reason, and a blocked step is a result, not a silence."
+ ],
+ "sources": [
+  "engine repo: reports/step1-2026-10-25.md to reports/step9-2026-11-02.md",
+  "engine repo: CLAUDE.md (twelve rules, implementation order, handover)",
+  "engine repo: handover/queue/kindling-task-queue.md (tasks 12, 41, 42, 58, 59; decisions 2026-11-25)",
+  "engine repo: reports/input-gate-2026-10-28.md, reports/art-director-2026-10-28.md",
+  "engine repo: docs/input-quality-gate-spec.md",
+  "engine repo: reports/greybox-judges-2026-11-02.md, reports/step10a-2026-11-02.md"
+ ],
+ "see": [
+  [
+   "How Kindling works",
+   "engine.html"
+  ],
+  [
+   "Team of AI persona agents",
+   "engine/team.html"
+  ],
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-core"
+  ]
+ ]
+}

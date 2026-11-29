@@ -1,0 +1,126 @@
+{
+ "title": "Dead end: rigging a face from generated pictures",
+ "date": "2026-11-28",
+ "seq": 2,
+ "date_source": "Game repo git log of Production/Ideas/FaceTopology and face-topology-prompts.md, 2026-11-28 15:45 to 19:55 (scope decision); engine repo docs/skills/clay-face-topology.md; queue tasks 48, 51, 52.",
+ "kind": "dead-end",
+ "stage": "research",
+ "areas": [
+  "faces",
+  "characters"
+ ],
+ "author": "Clara",
+ "card": "img/blog/rigging-dead-end.webp",
+ "cover": "img/faces/tomas/topology-guide-v3.webp",
+ "cover_alt": "Three clay busts of Tomas with a quad wireframe drawn over the skin",
+ "cover_caption": "<b>Topology guide v3.</b> It looks like a mesh. It is a drawing: loops, poles and vertex counts can only be checked on a real mesh in Blender.",
+ "lede": "On 28 November we tried to get a rig-ready face out of an image generator: topology drawn over clay busts, then expression sheets for three characters. The pictures could guide a modeller, but not replace one. Ines and the King were archived, the landmark check was blocked, and blend shapes are parked.",
+ "body": [
+  {
+   "h": "The setting",
+   "id": "setting"
+  },
+  "A game face that talks and emotes needs a mesh with the right topology and a set of blend shapes. The standard set is ARKit's 52. Each is the same mesh with moved vertices, so the neutral head must already have loops that follow the muscles around the eyes and mouth.",
+  "Steven, 28 November: \"character artist learns about face sculpting topology, requirements for blend shapes, prompt a template for image showing required face topology, apply to clay model face sheet, start with Tomas.\"",
+  {
+   "h": "Topology drawn by a generator",
+   "id": "topology"
+  },
+  "The skill note started with one rule: an image generator cannot make topology. A face sheet with a wire overlay is a guide picture for the modeller; the real topology is the mesh in Blender, judged there.",
+  "The plan: a clay face sheet of Tomas (front, three-quarter, profile) made from his close-up and poster, then the required loops drawn on top. The first clay sheet came back with two front views and no side view.",
+  {
+   "fig": [
+    "img/faces/tomas/clay-sheet-v1.webp",
+    "Clay face sheet v1: two front views and a three-quarter, no side profile",
+    "<b>Clay face sheet v1.</b> Look at the first two busts: both front views. The side profile is missing."
+   ]
+  },
+  "The first topology overlay came back in colour, so the template was changed to a grey wireframe only.",
+  {
+   "fig": [
+    "img/faces/tomas/topology-guide-v1-coloured.webp",
+    "Topology overlay v1, coloured lines over the clay busts",
+    "<b>Topology overlay v1.</b> Coloured lines: the template was changed to thin grey only."
+   ]
+  },
+  "Fresh sheet prompts v2 to v6 followed between 15:51 and 15:56. v4 came back with horizontal guide lines; v5 with a cap of hair and a side that was not orthographic; v6 asked for a true orthographic side and carved hair. Topology v3 was drawn on v6, and a fix for its eyes and mouth was written. No result of that fix is filed; the work moved to expression sheets the same afternoon.",
+  {
+   "h": "Expression sheets for three characters",
+   "id": "sheets"
+  },
+  "From 16:07, two sheets of twelve expressions each, for Tomas, Ines and the King, so the artist could sculpt the blend shapes from them. Tomas's first sheet A had five weak frames that went to a redo.",
+  {
+   "fig": [
+    "img/faces/tomas/calisthenics-a-v1.webp",
+    "Tomas, expression sheet A v1, twelve frames of jaw and mouth movements",
+    "<b>Tomas, sheet A v1.</b> Frames 2, 3, 4, 7 and 10 were weak and went to a redo."
+   ]
+  },
+  "The Art Director judge (Iris in the prompt file) gave redo frames on every v2 sheet. The King drifted most in likeness: darker, mottled skin and a narrower face, and his hat dropped on sheet A. On the B sheets the two wink frames closed the same eye. Framing and grid layout were inconsistent, and some labels differed from the ARKit names.",
+  {
+   "fig": [
+    "img/faces/king-calisthenics-b-v2.webp",
+    "The King, expression sheet B v2, twelve frames",
+    "<b>The King, sheet B v2, rejected.</b> Frames 1 to 6 crop the mouth, frame 5 repeats frame 4 (both close the same eye), and frame 7 is not the inner brows."
+   ]
+  },
+  "Two rules came out of it. Attach one face image only: with the close-up and the poster both attached, the King's likeness drifted. And do not ask for pores or wrinkles: the King's v3 sheet came back noisy.",
+  {
+   "h": "No landmarks, no mesh",
+   "id": "blocked"
+  },
+  "A landmark model would have checked each frame by measurement: which eye is closed, which mouth corner is raised. It is blocked: the MediaPipe model returned 403 on the cloud and on the PC. Finding another source is an open item.",
+  "The other route to a rig, a mesh from images, has not started either. Task 48 (image to 3D in free tiers of Tripo, Meshy and Hunyuan3D, then retopology and a humanoid rig) was set up on 21 November and has no run recorded; the AAA plan's E2 mesh bake-off replaces it with a higher bar, and E3's rig standard can be written now, but fitting it waits for E2.",
+  {
+   "h": "Archived and parked",
+   "id": "archive"
+  },
+  "Scope decision, Steven, 28 November: Tomas is the full facial pipeline test. Blend shapes are parked. Ines and the King are archived as learnings.",
+  {
+   "fig": [
+    "img/characters/ines-rigbase.webp",
+    "Ines rig base v1",
+    "<b>Ines rig base v1, archived.</b> Good face, hair and light; look at the top corners: a dark triangle and softbox panels in the backdrop."
+   ]
+  },
+  {
+   "fig": [
+    "img/characters/king-rigbase.webp",
+    "The King's rig base v1, no hat",
+    "<b>The King's rig base v1, archived.</b> No hat, and the same backdrop fault."
+   ]
+  },
+  {
+   "h": "Why it ended",
+   "id": "why"
+  },
+  "The pictures could not carry what a rig needs. Topology is a property of a mesh, and a drawing of it cannot be checked. Expression sheets imitate a face and drift in backdrop, light, skin and face length; without a working landmark model nothing measured them. What did work, one neutral rig base, single edits and a harness for the drift, became the faces post.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "Generated pictures are good references for a character artist and poor substitutes for one. Spend the generator on references, and the artist's time on the mesh."
+ ],
+ "learnings": [
+  "An image generator cannot make topology. Judge topology on the mesh: loops, poles, vertex count, the blend shape test.",
+  "Attach one face image only; two make the likeness drift.",
+  "Name sides by the side of the picture; the generator often closes the wrong eye.",
+  "A check that depends on one model download needs a second source."
+ ],
+ "sources": [
+  "engine repo: docs/skills/clay-face-topology.md",
+  "game repo: Production/Design/prompts/face-topology-prompts.md (FACE-CLAY, FACE-TOPO, FACE CALISTHENICS, IRIS VERDICTS, SCOPE DECISION)",
+  "game repo: Production/Ideas/FaceTopology/",
+  "engine repo: handover/queue/kindling-task-queue.md (tasks 48, 51, 52)"
+ ],
+ "see": [
+  [
+   "Faces and rigging",
+   "areas/faces.html"
+  ],
+  [
+   "Faces: a rig base, thirty expressions and a harness",
+   "blog/faces-rig-base-to-harness.html"
+  ]
+ ]
+}

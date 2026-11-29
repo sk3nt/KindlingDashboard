@@ -63,7 +63,8 @@ def pages(args):
     if args:
         return args
     return sorted(str(p.relative_to(ROOT)) for p in ROOT.rglob("*.html")
-                  if not str(p.relative_to(ROOT)).startswith(SKIP) and TAG not in p.name)
+                  if not str(p.relative_to(ROOT)).startswith(SKIP) and TAG not in p.name
+                  and 'http-equiv="refresh"' not in p.read_text(encoding="utf-8"))  # forwarding pages (old blog URLs)
 
 
 def chrome(url, width, prof):

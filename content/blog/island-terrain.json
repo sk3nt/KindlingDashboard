@@ -1,0 +1,132 @@
+{
+ "title": "The island terrain: from real elevation data to 64 tiles in Unity",
+ "date": "2026-11-27",
+ "seq": 3,
+ "date_source": "terrain-real/README.md (2026-11-26), terrain-pass/README.md (v5.5, 2026-11-27) and queue task 74 result (2026-11-27). The Discovery page says the import is of 28 November; the queue note is dated 27 November.",
+ "kind": "story",
+ "stage": "validation",
+ "areas": [
+  "world",
+  "techart"
+ ],
+ "author": "Theo",
+ "card": "img/blog/island-terrain.webp",
+ "cover": "img/terrain/view-world-from-south.webp",
+ "cover_alt": "The whole island seen from the south, terrain render (v5.5)",
+ "cover_caption": "<b>The island from the south, v5.5.</b> The scripted pass that went into Unity. Look at the headland on the right and the river valley on the left.",
+ "lede": "Real terrain from the Copernicus DEM was fitted into each landform of the 8 by 8 km design. One scripted pass then computed erosion, rivers, paths and ground materials. An agent that did not build it validated every version and failed v1 to v5.4; v5.5 was frozen and imported into Unity as 64 tiles with identical edges.",
+ "body": [
+  {
+   "h": "The setting",
+   "id": "setting"
+  },
+  "Kindling Discovery's world is an island of 8 by 8 km: mountains, a headland with the castle on its cliff edge, golden hills, a forest, two rivers, a lake, a waterfall, a mesa and a crater. The design blueprint fixes where everything sits.",
+  {
+   "fig": [
+    "img/terrain/blueprint-v5.webp",
+    "Design blueprint v5 of the island",
+    "<b>Design blueprint v5.</b> The layout every terrain version had to follow: coast, rivers, lake, castle on the north-east cliff edge."
+   ]
+  },
+  "The first attempt drew heightmaps with image generators. It failed and has its own post (terrain dead ends). On 26 November Steven asked to \"source a similar terrain from real heightmap data\".",
+  {
+   "h": "Real elevation data, per landform",
+   "id": "real-data"
+  },
+  "Built on 26 November in Blender, headless, and Python (Steven: \"do it now\"). Each landform got a real patch from the Copernicus DEM (30 m): the Maladeta massif for the mountains, Cap de Creus for the headland, the Monegros badlands for the golden hills, the Banyoles hills for the forest.",
+  "Each patch was fitted into its region, its heights remapped to the design range (mountains 160 to 880 m, hills 110 to 330, headland 30 to 190, forest 40 to 160) and feathered into its neighbours. The data came through the browser on Steven's PC from the public AWS copy; the chat workspace has no route to the data portals.",
+  "Kept exactly from the design: the coastline and sea, both rivers and their water levels, the waterfall escarpment, the plunge pool, the centre lake, the village (about 45 m), the castle cliff (about 99 m), the mesa (about 316 m) and the crater.",
+  "The output: an EXR master in metres, 4097 by 4097 over 8 by 8 km (about 1.95 m per pixel), and 64 tiles of 1025 by 1025, 16-bit, all on one fixed range: 0 = -50 m, 65535 = 1000 m. Never normalised per tile.",
+  "Not perfect. Peaks reach about 590 m, lower than the table's 900, because the Pyrenees patch was remapped and smoothed. Faint seams show where patch boxes meet. Spain's 2 m lidar was not reachable this way.",
+  {
+   "h": "One scripted pass, and a validator who did not build it",
+   "id": "validation"
+  },
+  "The pass (task 68) is headless Python with fixed seeds, about 3 minutes on two CPU cores, no image generation and no paid tools. It locks the designed spots; runs water erosion at three scales, then thermal erosion into scree; cuts streams wherever more than 0.25 km² drains, forced downhill; finds least-cost walking routes between the village, the castle and every faction lair; and paints eight ground materials from slope, wetness, scree and height.",
+  "An independent agent acting as Pia (task 66) re-measured every version from the exported EXR and tiles. It failed v1: a crest at 45.7 m blocked the waterfall so the river left through a side chute, the south-west river ran in a slot with walls up to 216 m, and the mesa, crater and castle cliff did not match the design. Two of the builder's own checks had been too weak to see this.",
+  {
+   "fig": [
+    "img/terrain/hillshade-before.webp",
+    "Hillshade of the island before the v5.5 pass",
+    "<b>Before:</b> hillshade before the v5.5 pass."
+   ]
+  },
+  {
+   "fig": [
+    "img/terrain/hillshade-after.webp",
+    "Hillshade of the island after the v5.5 pass",
+    "<b>After:</b> hillshade after v5.5. Look at the castle crag in the north-east and the single plunge pool level."
+   ]
+  },
+  "The validator failed every version through v5.4. v5.4 still had three faults: the pool lowered inside a box, a crag that was a perfect cylinder, and a hole in the north-east river. v5.5 fixed them: one plunge pool level at 9.294 m; a crag whose edge wanders 72 to 112 m from the castle centre; the north-east river rebuilt from the ground; a 36 m bridge with ramps. It was frozen as the final scripted pass; no written validation verdict on v5.5 exists yet.",
+  {
+   "fig": [
+    "img/terrain/v55-castle-change.webp",
+    "Castle crag, v5.4 against v5.5",
+    "<b>Castle crag, v5.4 against v5.5.</b> Judge the outline: a drum before, a varied crag after."
+   ]
+  },
+  {
+   "fig": [
+    "img/terrain/view-castle-cliff-from-sea.webp",
+    "The castle headland seen from the sea",
+    "<b>Castle from the sea.</b> Does the headland read as coast or as a drum?"
+   ]
+  },
+  {
+   "fig": [
+    "img/terrain/paths-overview.webp",
+    "Routes and streams over hillshade",
+    "<b>Routes and streams.</b> Least-cost walking routes between the village, the castle and the lairs, streams forced downhill."
+   ]
+  },
+  {
+   "h": "Into Unity",
+   "id": "unity"
+  },
+  "Task 74 imported v5.5 into Unity: 64 tiles, every east-west edge identical, splat weights summing to 1.0000 per texel after one importer bug was fixed (alphamaps set before the asset was created were lost). Erosion over whole areas was scripted in Terrain Tools; water, routes, the bridge and the locked spots changed 0.000 m.",
+  "The erosion itself did not improve the south-west face, so the v5.5 heights stand (terrain dead ends). Regenerating the splatmaps from new ground is blocked: the chain files are on Steven's PC, not in either repo.",
+  {
+   "fig": [
+    "img/terrain/splat-world.webp",
+    "Ground materials over the whole map",
+    "<b>Ground materials, whole map.</b> Eight materials from slope, wetness, scree and height; in Unity they are flat-colour placeholders for now."
+   ]
+  },
+  {
+   "h": "Gaea, prepared and not yet run",
+   "id": "gaea"
+  },
+  "Steven asked to try Gaea, the industry terrain tool, on the south-west face first, then on the whole map. Inputs are in the game repo: a 2 km crop of the south-west valley with a keep mask for the water, and a whole-map input with a keep mask for water, routes and the locked spots (23 percent of the map). A Gaea graph is written: erosion, thermal, a light rivers node for gullies, combined with the original through the keep mask.",
+  "Judging is set before the run: hillshade, two oblique renders, the west-face profile, gully spacing, no new closed basins, water cells unchanged, time spent. Pia and Astrid judge; Steven decides.",
+  "It has not run. Gaea Community is free but non-commercial and exports at most 1024 by 1024, too coarse for the whole map at 7.8 m per cell, and nothing made with it ships. Gaea Indie ($99, perpetual) builds the whole map at about 1 m per cell with commercial use (quadspinner.com, checked 2026-11-26). That purchase is Steven's call.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "A terrain artist's eye is hard to replace, but much of the work is measurable: does water flow downhill, do tiles meet, do routes stay walkable. Scripting those, and having someone other than the builder measure them, caught what looked fine in a render."
+ ],
+ "learnings": [
+  "The builder cannot judge its own work. An independent validator with its own measurements found what the builder's checks missed.",
+  "Height and water direction come from real data and scripts; generators only add the look.",
+  "Credit every patch: modified Copernicus data needs a notice that begins \"produced using Copernicus WorldDEM-30 © DLR e.V.\" in the game credits.",
+  "Write the judging criteria and the keep mask before an A/B, so it compares like for like.",
+  "Next: a fly-through, a free-fly player build and Git LFS (task 75)."
+ ],
+ "sources": [
+  "game repo: Production/Design/world-map/terrain-real/README.md, scripts/compose_real_terrain.py",
+  "game repo: Production/Design/world-map/terrain-pass/README.md, validation-66/",
+  "game repo: Production/Design/world-map/gaea-ab/README.md",
+  "engine repo: handover/queue/kindling-task-queue.md (tasks 66, 67, 68, 69, 74, 75)"
+ ],
+ "see": [
+  [
+   "Level and world: terrain",
+   "areas/terrain.html"
+  ],
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-terrainpass"
+  ]
+ ]
+}

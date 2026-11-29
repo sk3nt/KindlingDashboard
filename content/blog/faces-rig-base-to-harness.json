@@ -1,0 +1,92 @@
+{
+ "title": "Faces: a rig base, thirty expressions and a harness that holds them",
+ "date": "2026-11-28",
+ "seq": 3,
+ "date_source": "face-topology-prompts.md and game repo git log, all 2026-11-28 (scope decision the same day).",
+ "kind": "story",
+ "stage": "prototype",
+ "areas": [
+  "faces",
+  "characters",
+  "techart"
+ ],
+ "author": "Clara",
+ "card": "img/blog/faces-rig-base-to-harness.webp",
+ "cover": "img/faces/tomas/sheet1-eyes-brows.webp",
+ "cover_alt": "Tomas, sheet 1: eyes and brows, normalised",
+ "cover_caption": "<b>Sheet 1, eyes and brows, after the harness.</b> Six frames, one movement each: the same face, scale and grey in every frame.",
+ "lede": "Can one image generator give us a face set consistent enough to sculpt blend shapes from? For Tomas, nearly: 30 expression frames in five sheets, 21 keep, 2 usable, 6 redo, 1 to check, once a neutral rig base and a consistency harness hold them together. The judge pass is still to run.",
+ "body": [
+  {
+   "h": "The problem",
+   "id": "setting"
+  },
+  "Face calisthenics are photoreal close-ups of a character's face pulling each extreme expression, one movement at a time. The character artist sculpts and checks the ARKit blend shapes from them.",
+  "The first sheets, twelve expressions each for Tomas, Ines and the King, came back with redo frames on every sheet, the King drifting most in likeness, and the two wink frames closing the same eye. That story is its own post (rigging dead end). This one is what worked after it, all on 28 November.",
+  {
+   "h": "A rig base per character",
+   "id": "rig-base"
+  },
+  "Steven: hair tied back, consistent studio light. So each character's approved 4K close-up got one edit, run once and checked for likeness: neutral expression, hair tied back, flat shadow-free light, mid-grey backdrop, neutral white balance.",
+  "This copies what professional face-capture rigs do. ICT FlashMob uses six diffused ring flashes at 1 m for evenly distributed highlights; Digital Emily used flat cross-polarised light. Hair over the brows, forehead and ears hides the shapes, and sunset light changes the shading from frame to frame.",
+  {
+   "block": "FACES_SOURCES"
+  },
+  "Tomas_RigBase_v1 was accepted. With it attached, the first Tomas sheet held likeness, hair, flat light and a uniform backdrop: \"workflow passes\". Every sheet and edit since attaches the rig base alone, never the golden-hour close-up.",
+  {
+   "h": "Five sheets, thirty frames",
+   "id": "sheets"
+  },
+  "The method: five sheets of six square frames each, three columns by two rows. Symmetric poses on sheets 1 to 4; left-side poses on sheet 5, with the right side made by mirroring. Single-frame edits cover what a sheet cannot isolate: winks, single brows, the squint without a smile.",
+  "Edit mode keeps the face almost pixel for pixel. Sheets only imitate it. Sheet 1 v6 fixed a cropped head top with \"a clear margin of grey above the hair\".",
+  "The generator ties a squint to a smile: frame 3 of sheet 1 smiled in v5 and v6, so the squint became a separate edit. On sheet 5, both brows frowned instead of one raised, and both eyes squinted instead of one. Each sheet below shows the original above the normalised version, with the verdict per frame.",
+  {
+   "block": "FACES_SHEETS"
+  },
+  {
+   "block": "FACES_WINKS"
+  },
+  "Scope (Steven, 28 November): Tomas is the full facial pipeline test.",
+  {
+   "h": "A harness for the drift",
+   "id": "harness"
+  },
+  "Sheets drift between runs. Measured: Tomas sheet 2 came back with a pale backdrop, a colour distance of 84 from the rig base, and a smaller face than sheet 1. A prompt alone cannot pin that.",
+  "So <code>Production/Tools/face_sheet_harness.py</code> fixes it after the fact. It splits a sheet into frames, measures backdrop, skin tone and face size against the rig base, flags drift, then re-registers every frame to the same framing and scale, replaces the backdrop with the base grey and matches skin tone. It fails closed when it finds no face.",
+  {
+   "block": "HARNESS"
+  },
+  "All five Tomas sheets were normalised. On the 2528 by 1696 originals Steven downloaded, the keep and redo verdicts match the pasted versions. Limits: frames are about 840 px each, not true 4K per frame; the neck is cut where the generated frame ended; a small blue fringe can remain near an ear. The harness does not judge expression or likeness.",
+  {
+   "h": "Where it stands",
+   "id": "status"
+  },
+  "Next: the six redo edits and the half-smile side check, the judge pass on all 30 frames, a best-of-N test of how many tries a keep takes, and the harness as an engine step.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "Fix measurable drift with a tool and keep people, or judges, on what a tool cannot measure. A neutral, evenly lit base costs one edit and saves every frame after it."
+ ],
+ "learnings": [
+  "Attach one face image only, the rig base. Two face images make the likeness drift, most of all on the King.",
+  "Name sides by the side of the picture, and mirror when the generator closes the wrong eye.",
+  "Ask for \"no added noise, no marks\"; asking for pores or wrinkles made the King's v3 sheet noisy.",
+  "Colour distance is CIE Lab: a backdrop limit of 25 is clearly visible; skin's limit is 14."
+ ],
+ "sources": [
+  "game repo: Production/Design/prompts/face-topology-prompts.md (RIG BASE, CONSISTENCY HARNESS, TOMAS SHEETS 2 TO 5 RESULTS, HIGH-RES SHEETS, SCOPE DECISION)",
+  "game repo: Production/Tools/face_sheet_harness.py",
+  "game repo: Production/Ideas/FaceTopology/ (rig bases, sheets, winks, normalized_hi/)"
+ ],
+ "see": [
+  [
+   "Faces and rigging",
+   "areas/faces.html"
+  ],
+  [
+   "Dead end: rigging a face from generated pictures",
+   "blog/rigging-dead-end.html"
+  ]
+ ]
+}

@@ -3,78 +3,90 @@
  "date": "2026-11-24",
  "seq": 2,
  "date_source": "Keyframes approved 2026-11-24 (engine page and game repo movement-styles-and-trailer-plan.md).",
+ "kind": "story",
  "stage": "pre-production",
  "areas": [
   "previs"
  ],
- "author": "Kindling",
+ "author": "Ingrid",
+ "card": "img/blog/previs-pipeline-shot-4.webp",
  "cover": "img/shot4-swing.webp",
  "cover_alt": "Tomas swinging one-handed from a timber beam, legs forward",
+ "cover_caption": "<b>Swing, 2.6 s.</b> One of four approved keyframes. Judge it against its clay guide: same camera, same layout, same figure size?",
  "lede": "Block the shot in Blender, render clay and depth guides, and generate photoreal keyframes against them. Four keyframes for Tomas's alley swing were approved on 24 November; the video step is still to try.",
- "did": [
-  "Shot 4 of Tomas's 30-second trailer: in a narrow stepped alley he leaps, grabs a timber beam across it, swings both legs out and releases over a barricade, then runs out to the castle view, in one continuous 5-second shot. The camera trails low behind him.",
-  "The shot was blocked in Blender. Clay renders fix the camera, the layout and the figure's size in frame; a depth pass is attached to the image edit so the generator keeps the geometry. Four keyframes were generated against the guides: start at 0.0 s, swing at 2.6 s, flight at 3.0 s, end at 5.0 s."
- ],
- "worked": [
-  "Guides beat words for camera and layout: the clay and depth renders held framing that prompts alone could not.",
-  "All four keyframes were approved on 24 November."
- ],
- "didnt": [
-  "The video step has not run: feed the four keyframes to a keyframe-capable video model and compare two vendors (Kling 4.0 with keyframes, Luma Ray3.2 as the comparison), after checking their terms."
- ],
- "learnings": [
-  "Judge each keyframe against its guide: does it keep the camera, layout and figure size?"
- ],
- "figures": [
+ "body": [
   {
-   "after": "did",
-   "layout": "gal",
-   "title": "Blender guides",
-   "items": [
-    [
-     "img/clay-start.webp",
-     "Blender clay render of the alley with a grey figure at the start position",
-     "Clay guide, start: camera, layout and the figure's size in frame."
-    ],
-    [
-     "img/clay-flight.webp",
-     "Blender clay render of the figure in flight above the barricade",
-     "Clay guide, flight at 3.0 s."
-    ],
-    [
-     "img/depth-flight.webp",
-     "Depth pass of the same flight frame",
-     "Depth guide, attached to the image edit."
-    ]
+   "h": "The shot",
+   "id": "setting"
+  },
+  "Shot 4 of Tomas's 30-second trailer: in a narrow stepped alley he leaps, grabs a timber beam across it, swings both legs out and releases over a barricade, then runs out to the castle view, in one continuous 5-second shot. The camera trails low behind him.",
+  "Words alone do not hold a camera, a layout and a figure's size from frame to frame. So the shot was blocked first.",
+  {
+   "h": "Guides first",
+   "id": "guides"
+  },
+  "The shot was blocked in Blender. Clay renders fix the camera, the layout and the figure's size in frame; a depth pass is attached to the image edit so the generator keeps the geometry.",
+  {
+   "fig": [
+    "img/clay-start.webp",
+    "Clay guide, start of the shot",
+    "<b>Clay guide, start.</b> Camera, layout and the figure's size in frame."
    ]
   },
   {
-   "after": "worked",
-   "layout": "gal",
-   "title": "Approved keyframes",
-   "items": [
-    [
-     "img/shot4-start.webp",
-     "Tomas sprinting up the alley toward a low camera",
-     "<b>Start, 0.0 s.</b> Sprint toward the lens."
-    ],
-    [
-     "img/shot4-swing.webp",
-     "Tomas swinging one-handed from a timber beam, legs forward",
-     "<b>Swing, 2.6 s.</b> One hand on the beam."
-    ],
-    [
-     "img/shot4-flight.webp",
-     "Tomas airborne over the barricade, tucked",
-     "<b>Flight, 3.0 s.</b> Over the barricade."
-    ],
-    [
-     "img/shot4-end.webp",
-     "Tomas sprinting out of the alley onto a sunlit terrace",
-     "<b>End, 5.0 s.</b> Out onto the terrace."
-    ]
+   "fig": [
+    "img/clay-flight.webp",
+    "Clay guide, flight at 3.0 seconds",
+    "<b>Clay guide, flight at 3.0 s.</b>"
    ]
-  }
+  },
+  {
+   "fig": [
+    "img/depth-flight.webp",
+    "Depth guide for the flight frame",
+    "<b>Depth guide</b>, attached to the image edit so the geometry holds."
+   ]
+  },
+  {
+   "h": "Four keyframes",
+   "id": "keyframes"
+  },
+  "Four keyframes were generated against the guides: start at 0.0 s, swing at 2.6 s, flight at 3.0 s, end at 5.0 s. All four were approved on 24 November.",
+  {
+   "fig": [
+    "img/shot4-start.webp",
+    "Tomas sprinting toward the lens in a stepped alley",
+    "<b>Start, 0.0 s.</b> Sprint toward the lens."
+   ]
+  },
+  {
+   "fig": [
+    "img/shot4-flight.webp",
+    "Tomas in flight over a barricade",
+    "<b>Flight, 3.0 s.</b> Over the barricade: compare with the clay guide above."
+   ]
+  },
+  {
+   "fig": [
+    "img/shot4-end.webp",
+    "Tomas running out onto a terrace",
+    "<b>End, 5.0 s.</b> Out onto the terrace."
+   ]
+  },
+  {
+   "h": "Where it stands",
+   "id": "status"
+  },
+  "The video step has not run: feed the four keyframes to a keyframe-capable video model and compare two vendors (Kling 4.0 with keyframes, Luma Ray3.2 as the comparison), after checking their terms.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "A layout artist's quick blockout is worth more to a generator than another paragraph of prompt. Guides beat words for camera and layout."
+ ],
+ "learnings": [
+  "Guides beat words for camera and layout: clay and depth renders held framing that prompts alone could not.",
+  "Judge each keyframe against its guide: does it keep the camera, layout and figure size?"
  ],
  "sources": [
   "game repo: Production/Design/movement-styles-and-trailer-plan.md (shot 4)",
@@ -90,6 +102,5 @@
    "What we tried and learned",
    "engine/ledger.html#x-previs"
   ]
- ],
- "card": "img/blog/previs-pipeline-shot-4.webp"
+ ]
 }

@@ -1,0 +1,132 @@
+{
+ "title": "Characters: from painted concept art to a 4K close-up, a turntable and clay",
+ "date": "2026-11-27",
+ "seq": 2,
+ "date_source": "Game repo git log: 'high res photos and resolution strips' 2026-11-24; turntable 2026-11-27; plan docs/aaa-workflow-plan.md 2026-11-25.",
+ "kind": "story",
+ "stage": "look-development",
+ "areas": [
+  "characters",
+  "look",
+  "techart"
+ ],
+ "author": "Lena",
+ "card": "img/blog/character-pipeline.webp",
+ "cover": "img/strip-landscape.webp",
+ "cover_alt": "Four rows, one per character: concept art, character plate, photoreal intro, film poster and 4K close-up",
+ "cover_caption": "<b>Four characters, five steps each.</b> Read each row left to right: does the face stay the same person from concept art to close-up?",
+ "lede": "One chain of image-generator edits takes a character from painted concept art to a clean plate, a photoreal intro, a poster and a 4K close-up. Since 27 November it ends in a PBR turntable and its clay render, the input for 3D mesh generation. The chain holds the face; it cannot invent detail the sources never had.",
+ "body": [
+  {
+   "h": "Where it starts",
+   "id": "setting"
+  },
+  "On 21 November the painterly hero key art became the style master for every character. On 25 November the target moved to fully photoreal, physically based characters at AAA quality, with a stylised post-process on top to give the game its own look.",
+  "That left a practical question: how do you get from one painting to a character a modeller, a rigger and a judge can all work from, without the face turning into someone else on the way?",
+  {
+   "fig": [
+    "img/characters/tomas-concept.webp",
+    "Painterly key art of Tomas",
+    "<b>Concept art.</b> The painterly key art of Tomas: the style master since 21 November."
+   ]
+  },
+  {
+   "h": "One chain of edits",
+   "id": "chain"
+  },
+  "Each step starts from one shared prompt; a character adds only its own description. Every edit attaches the approved reference and says \"the same person\".",
+  "The plate is a model sheet: an A-pose in soft, even studio light on mid-grey.",
+  {
+   "fig": [
+    "img/characters/tomas-plate.webp",
+    "Tomas character plate, A-pose, studio light",
+    "<b>Plate.</b> Look at the light: flat and even, so the shapes read and nothing is baked in."
+   ]
+  },
+  "The intro is a 16:9 cinematic frame: face and upper body in the left half, the world in focus behind.",
+  {
+   "fig": [
+    "img/characters/tomas-intro.webp",
+    "Photoreal intro frame of Tomas",
+    "<b>Photoreal intro.</b> Same face, now in the world: compare the eyes and jaw with the plate."
+   ]
+  },
+  "The poster is one realism-first generation, then at most one small, single-purpose edit. The close-up is a tight head-and-shoulders still shot like a feature film.",
+  {
+   "fig": [
+    "img/characters/tomas-closeup.webp",
+    "Photoreal 4K close-up of Tomas",
+    "<b>4K close-up.</b> The face reference for every later image. Zoom in: the skin is soft at 100 percent."
+   ]
+  },
+  "Ines and the King also attach the Tomas close-up as a second reference, so all three share look, framing, lens, light and grade. Plates, intros and posters exist for Tomas, Ines, the King and Tally; Tally's close-up is still to do (task 62).",
+  {
+   "h": "Where it pushed back",
+   "id": "limits"
+  },
+  "Stacking passes exaggerates every change. A second-pass test lost realism: neon green spill, flat haze.",
+  "Some wording trips the generators' guardrails. \"Same photograph\", \"same face\", \"no retouching\", IMAX or robot names led to fraud or third-party content blocks. \"Edit this image of the boy\" and \"the same person\" work. Tally's poster stayed an upscale because the edit route stayed blocked.",
+  "And resolution has a floor. The sources are only about 840 by 1260 pixels. The 4K files come from a local pass, not a generation: 4x in two Lanczos steps with light sharpening, a luminance clarity lift, fine film grain, then an HDR10 AVIF. They are 4K by size but soft at 100 percent zoom: the local pass cannot invent detail.",
+  {
+   "h": "A turntable and its clay",
+   "id": "turntable"
+  },
+  "Steven, 27 November: \"a high res, pbr character sheet turntable, in a-pose, mouth slightly open, symmetrical, to run the 3d mesh generation on. also produce a clay rendering of this character turntable.\"",
+  "The King went through four versions in one day. v1 had eight views; Steven said four are enough. v2 spread the arms, the fingers and the mouth. v3 overshot: mouth too open, hands twisted, arms too far out, and with the plate, intro and close-up attached the figure came out stumpy. v4 attached the realism poster for the body and the 4K close-up for the face. Steven approved it: \"good\".",
+  {
+   "fig": [
+    "img/characters/king-turntable.webp",
+    "The King, PBR turntable in four views",
+    "<b>PBR turntable v4, approved 27 November.</b> Look at the proportions: the poster set the body, the close-up the face."
+   ]
+  },
+  "The clay is an edit of the chosen turntable: every material replaced with matte grey clay, lit like a sculpture review. It shows the form without colour, which is what a mesh generator and a modeller need.",
+  {
+   "fig": [
+    "img/characters/king-clay.webp",
+    "The King's turntable as a matte grey clay render",
+    "<b>Clay render.</b> The same four views in clay: judge the silhouette and the form, not the costume colours."
+   ]
+  },
+  "Only the King has a turntable and clay so far. Tomas, Ines and Tally are still to run.",
+  {
+   "h": "The plan it feeds",
+   "id": "aaa-plan"
+  },
+  "Steven, 25 November: \"targeting AAA quality PBR characters and environments, Unity will make them scale to mobile.\" The plan lays the pipeline out end to end, each stage's output the next stage's input and nothing moving on without its gate: concept and key art, production sheets, high mesh, game mesh, PBR textures, rig, skin and face, motion, Unity ingest with LODs and tiers, world, placement and the look layer.",
+  "Every craft gets a written standard and a judge. Standards S1 to S9 come first because they block everything downstream. Experiments E1 to E9 test the route in order, from the hero's production turnaround to motion keyframe sheets, and most wait on the one before: E2 on E1's sheets, E5 and E6 on E3's rig standard, E8 on E5, E7 and a test phone.",
+  "Game-specific numbers (world size, heights, budgets per tier) live with the game in <code>production-targets.md</code>; the plan stays game-agnostic.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "A small team cannot afford a character that drifts between departments. One shared prompt per step, one approved face reference attached to every edit, and one named judge at every stage keep concept, modelling and rigging on the same person."
+ ],
+ "learnings": [
+  "Lock identity before resolution. Upscaling a face that drifted only makes the drift sharper.",
+  "Inputs decide proportions: the poster sets the body, the close-up the face, the plate is only a fallback for the back of the costume.",
+  "Say \"the same person\" and attach the reference; avoid wording that trips guardrails.",
+  "Generators are rented and change every few months. Kindling owns the sheets, standards, gates and ingest, never a particular model."
+ ],
+ "sources": [
+  "game repo: Production/Design/prompts/character-plates-prompt-pack.md, character-intro-prompts.md, live-action-poster-prompts.md, closeup-prompts.md",
+  "game repo: Production/Design/prompts/turntable-prompts.md, Production/Canon/Turntable/",
+  "engine repo: docs/aaa-workflow-plan.md",
+  "engine repo: handover/queue/kindling-task-queue.md (tasks 50 to 57, 61, 62)",
+  "game repo: Production/Design/production-targets.md"
+ ],
+ "see": [
+  [
+   "Character images",
+   "engine/characters.html"
+  ],
+  [
+   "Pipeline",
+   "engine/pipeline.html"
+  ],
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-characters"
+  ]
+ ]
+}

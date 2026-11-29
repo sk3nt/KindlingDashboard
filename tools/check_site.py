@@ -76,6 +76,10 @@ def resolve(page, href):
 
 
 pages = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*.html") if not p.relative_to(ROOT).as_posix().startswith(SKIP))
+# Old blog article URLs forward to the post that now holds the story (shared/blog-forwards.json): checked on their own
+# below, not as pages (no bar, tree or breadcrumb; not reachable from Home on purpose).
+FWD = {f"blog/{k}.html": v for k, v in site_lib.FORWARDS.items()}
+pages = [p for p in pages if p not in FWD]
 parsed = {}
 for pg in pages:
     p = P()
@@ -144,6 +148,26 @@ for pg, p in parsed.items():
     elif sum(1 for x in SITE["pages"] if x["space"] == spc) > 1 and not (p.has["tree"] and p.has["current"]):
         errors.append(f"{pg}: no local tree with the current page marked")
 
+# Old blog URLs: each file exists, refreshes at once to its post and section, links there too, and the target holds the id.
+fwd_ok = 0
+for pg, target in FWD.items():
+    slug, _, frag = target.partition("#")
+    want = f"{slug}.html" + (f"#{frag}" if frag else "")
+    f = ROOT / pg
+    if not f.exists():
+        errors.append(f"forward: {pg} missing")
+        continue
+    src = f.read_text(encoding="utf-8")
+    m = re.search(r'<meta http-equiv="refresh" content="0; url=([^"]+)">', src)
+    if not m or m.group(1) != want:
+        errors.append(f"forward: {pg} does not refresh to {want}")
+    elif f'href="{want}"' not in src.split("<body", 1)[1]:
+        errors.append(f"forward: {pg} has no visible link to {want}")
+    elif f"blog/{slug}.html" not in parsed or (frag and frag not in parsed[f"blog/{slug}.html"].ids):
+        errors.append(f"forward: {pg} points at a missing post or section {want}")
+    else:
+        fwd_ok += 1
+
 # Old anchors on engine.html: each still on the page or forwarded by shared/legacy.js to a page that has it.
 ids = json.loads((ROOT / "shared/legacy-ids.json").read_text(encoding="utf-8"))["ids"]
 lj = (ROOT / "shared/legacy.js").read_text(encoding="utf-8")
@@ -184,7 +208,7 @@ for pg in pages:
 
 print(f"{len(pages)} pages, {sum(len(p.links) for p in parsed.values())} links ({ext} external, not checked), "
       f"{sum(len(p.imgs) for p in parsed.values())} images ({sum(getattr(p, 'lb', 0) for p in parsed.values())} in the lightbox), {old_ok}/{len(ids)} old engine.html anchors resolve, "
-      f"max depth {max(dist.values())}")
+      f"max depth {max(dist.values())}, {fwd_ok}/{len(FWD)} old blog URLs forward")
 
 if "--tree" in sys.argv:
     Q = json.loads((ROOT / "docs/tree-test.json").read_text(encoding="utf-8"))

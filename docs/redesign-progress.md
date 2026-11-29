@@ -112,3 +112,38 @@ Kept from dcd6ce0: the 16:9 card covers in img/blog/ and the "<name> AI" bylines
   (blog index, face calisthenics, vehicles article, vehicles page, terrain, Discovery).
 - Unverified: Snowline v3's prompt (the commit names none; the page shows EDIT-SNOWLINE-v2b, the edit filed with v2b,
   and says so). Hover bike v1 and v2 share one commit, so one prompt is shown for both.
+
+# Run 4: stories, not a dev log (Ilse v2, 2026-11-29, base d446e0c)
+Steven: fewer, longer posts with context; images carry the story; every dead end its own post; no worked/did-not table;
+no archive, tag explanation or article list on the index; "Ingrid AI" signs posts with no other persona owner (Steven,
+09:15, replacing the "Orchestrator" proposal: the string appears nowhere; "Kindling AI" is no byline).
+- **22 articles -> 13 posts** (`content/blog/*.json`, new schema: `kind` story/dead-end, `body` list of paragraphs,
+  section headings, one-per-row figures, shared blocks, inline-SVG charts and step flows; `learnings` as a short list).
+  Stories (7): engine-and-team (core steps, input gate, voice-to-git handover, greybox judges), character-pipeline (chain
+  to 4K, turntable and clay, AAA PBR plan), faces-rig-base-to-harness, island-terrain (real DEM, pass and validations,
+  Unity import, Gaea A/B), world-building-blocks (structures, props), vehicles-makers-craft, previs-pipeline-shot-4.
+  Dead ends (6): stylised-looks-dead-end, terrain-dead-ends (generated heightmaps; the south-west face: v4 combing,
+  v5.3 paste withdrawn, Unity erosion 1.37 -> 1.27), vehicles-dead-end (hover quad, bike, skimmer), rigging-dead-end
+  (topology drawn by a generator, first calisthenics sheets and Iris verdicts, MediaPipe 403, task 48 never run, Ines and
+  the King archived, blend shapes parked), hand-keyed-animation-dead-end (33 rounds, seven methods; the prompted route
+  folded in as "What replaced it"), live-ai-dialogue-parked (kept short and separate).
+- **Old URLs**: `shared/blog-forwards.json` maps 17 old slugs to post#section; build_blog writes each as a tiny page
+  (meta refresh 0 plus a visible link); check_site verifies refresh, link and target id (17/17); check_layout skips them.
+  build_blog removes files in blog/ it did not write.
+- **Index**: card grid and chips only (new "Kind" row: Stories / Dead ends, with tag pages kind-story, kind-dead-end).
+  Archive by month, "How the tags work" and the footer list of every article removed from index, posts and tag pages
+  (footer is one "All posts" link). "Articles" group label is now "Posts". Cards with no body images omit the count.
+- **Visuals**: new webp (1100 px plus -full at original size): faces/tomas/topology-guide-v1-coloured, topology-guide-v3,
+  clay-sheet-v1, calisthenics-a-v1, faces/king-calisthenics-b-v2, terrain/height-generated-v1,
+  terrain/waterfall-img2img-v1-rejected. New covers (one image, 960x540): terrain-dead-ends, vehicles-dead-end,
+  rigging-dead-end; merged posts reuse the old covers (renamed); 17 unused covers deleted. Charts drawn from repo numbers:
+  greybox judge scores (report), Animation Director score per round (reports/task44/director-r*.json, saved rounds only).
+- Links updated: areas/faces and areas/terrain "story so far", engine/characters story links, Home "Latest posts";
+  site.json vehicles scope line ("Hover vehicles in Tally's design language" was stale).
+- Checks: check_site OK (53 pages, 17/17 old blog URLs forward, 123/123 engine anchors, tree test 10/10); check_layout 0
+  overflows, 0 shared rows at 390/1400/2400; build_all twice byte-identical (81 files); screenshots read at 1400 and 390:
+  index, engine-and-team, rigging-dead-end, hand-keyed-animation-dead-end, faces (fixed: chart legend collision, a
+  clipped last chart note, phone chart unreadable -> scrolls at 620 px, flow captions, "six" -> "seven" methods).
+- Unverified or judgement calls: bylines (Ingrid for engine, vehicles, previs, live dialogue; Theo for terrain dead ends;
+  Clara for rigging) are by the work's owner in the queue where stated, else Ingrid. The greybox card image's source is
+  not traced (reused cover). The v5.5 terrain has no written validation verdict (said in the post).
