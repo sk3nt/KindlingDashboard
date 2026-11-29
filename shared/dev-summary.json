@@ -1,5 +1,5 @@
 {
- "commit": "7636505 2026-11-29 18:41",
+ "commit": "c394383 2026-11-29 18:45",
  "todo": [
   {
    "kind": "create",
@@ -44,25 +44,15 @@
    "n": 43,
    "title": "Animator: the hero's clips, transitions and craft pass (Characters layer)",
    "k": "review"
-  },
-  {
-   "n": 74,
-   "title": "World terrain into Unity: import, erosion pass, splatmaps",
-   "k": "review"
-  },
-  {
-   "n": 75,
-   "title": "World fly-through, playable player build, Git LFS",
-   "k": "review"
   }
  ],
  "counts": {
-  "active": 6,
-  "ready": 32,
+  "active": 2,
+  "ready": 25,
   "blocked": 4,
   "steven": 3,
-  "review": 5,
-  "done": 24,
+  "review": 3,
+  "done": 37,
   "parked": 3
  },
  "total": 77
