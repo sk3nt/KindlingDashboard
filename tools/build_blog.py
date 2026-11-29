@@ -104,27 +104,52 @@ def team():
     return out
 
 
+GROUPS = [  # Steven, 2026-11-29: group by area, judges first, the creative director on top at the right
+    ("Judges", ["greta", "astrid", "tor", "albin", "tilda", "theo", "nils"]),
+    ("Core", ["ingrid", "wilma"]),
+    ("Design and level", ["daniel", "leo", "sven"]),
+    ("Art", ["lena", "clara", "alva", "per", "pia", "vera", "viktor"]),
+    ("Story and sound", ["nora", "axel"]),
+]
+STEVEN_CARD = ("Creative director: the person the team of AI persona agents works for. Sets the direction, briefs, "
+               "sketches and scores; plays the build every morning and scores Fun and Look.",
+               ["Merges the agents' work into the game", "Approves every spend", "Changes the rules and permission profiles",
+                "Creative direction: briefs, sketches, scores, feedback"])
+
+
+def _pitem(p):
+    st = {"proposed": "Proposed", "new": "New", "later": "Later"}.get(p["state"], "")
+    tag = f'<i class="pst">{st}</i>' if st else ""
+    sk = "".join(f"<li>{E(s)}</li>" for s in p["skills"])
+    lines = [f'<p class="pr1"><b>{E(p["name"])} AI</b>{tag}</p><p class="pr2">{E(p["role"])}</p>']
+    if p["scope"]:
+        lines.append(f'<p class="pr3">{E(p["scope"])}</p>')
+    if p["craft"]:
+        lines.append(f'<p class="pr4">Craft name {E(p["craft"])}' + (f': {E(p["owns"])}' if p["owns"] and p["owns"] != "n/a" else "") + "</p>")
+    if sk:
+        lines.append(f'<p class="pr5">Skill notes</p><ul>{sk}</ul>')
+    label = f'{p["name"]} AI, {p["role"]}' + (f", {st.lower()}" if st else "")
+    return (f'<li class="pp{" is-" + p["state"] if p["state"] else ""}"><button type="button" class="pbtn" aria-label="{E(label)}" aria-expanded="false" aria-controls="pc-{p["id"][2:]}">'
+            f'{avatar(p["name"])}</button><div class="pcard" id="pc-{p["id"][2:]}" role="tooltip">{"".join(lines)}'
+            f'<a href="engine/team.html#{p["id"]}">On the team page</a></div></li>')
+
+
 def persona_strip():
-    """Top right of the blog header: one round avatar per persona; hover, focus or tap shows a small card (name,
-    role, skills). Buttons with labels; Esc closes (shared/blog.js)."""
-    items = []
-    for p in team():
-        st = {"proposed": "Proposed", "new": "New", "later": "Later"}.get(p["state"], "")
-        tag = f'<i class="pst">{st}</i>' if st else ""
-        sk = "".join(f"<li>{E(s)}</li>" for s in p["skills"])
-        lines = [f'<p class="pr1"><b>{E(p["name"])} AI</b>{tag}</p><p class="pr2">{E(p["role"])}</p>']
-        if p["scope"]:
-            lines.append(f'<p class="pr3">{E(p["scope"])}</p>')
-        if p["craft"]:
-            lines.append(f'<p class="pr4">Craft name {E(p["craft"])}' + (f': {E(p["owns"])}' if p["owns"] and p["owns"] != "n/a" else "") + "</p>")
-        if sk:
-            lines.append(f'<p class="pr5">Skill notes</p><ul>{sk}</ul>')
-        label = f'{p["name"]} AI, {p["role"]}' + (f", {st.lower()}" if st else "")
-        items.append(f'<li class="pp{" is-" + p["state"] if p["state"] else ""}"><button type="button" class="pbtn" aria-label="{E(label)}" aria-expanded="false" aria-controls="pc-{p["id"][2:]}">'
-                     f'{avatar(p["name"])}</button><div class="pcard" id="pc-{p["id"][2:]}" role="tooltip">{"".join(lines)}'
-                     f'<a href="engine/team.html#{p["id"]}">On the team page</a></div></li>')
-    return (f'<div class="personas"><p class="pslab" id="pslab">The team of AI persona agents</p>'
-            f'<ul aria-labelledby="pslab">{"".join(items)}</ul></div>')
+    """Top right of the blog header: Steven (creative director) on top at the right, then the AI persona agents grouped
+    by area, judges first. Hover, focus or tap shows a small card; buttons with labels; Esc closes (shared/blog.js)."""
+    by = {p["id"][2:]: p for p in team()}
+    left = [k for k in by if not any(k in g for _, g in GROUPS)]
+    groups = GROUPS + ([("Other", left)] if left else [])
+    line, levers = STEVEN_CARD
+    lv = "".join(f"<li>{E(x)}</li>" for x in levers)
+    steven = (f'<div class="pdir"><p class="pglab">Creative director</p><ul><li class="pp pp-dir"><button type="button" class="pbtn" '
+              f'aria-label="Steven, creative director" aria-expanded="false" aria-controls="pc-steven">{avatar("Steven")}</button>'
+              f'<div class="pcard" id="pc-steven" role="tooltip"><p class="pr1"><b>Steven</b></p><p class="pr2">Creative director</p>'
+              f'<p class="pr3">{E(line)}</p><p class="pr5">Only Steven</p><ul>{lv}</ul></div></li></ul></div>')
+    rows = "".join(f'<div class="pgrp"><p class="pglab">{E(n)}</p><ul>{"".join(_pitem(by[k]) for k in ids if k in by)}</ul></div>'
+                   for n, ids in groups)
+    return (f'<div class="personas">{steven}<p class="pslab" id="pslab">The team of AI persona agents</p>'
+            f'<div class="pgroups" aria-labelledby="pslab">{rows}</div></div>')
 
 
 def avatar(name):
