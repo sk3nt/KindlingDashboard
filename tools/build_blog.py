@@ -104,12 +104,12 @@ def team():
     return out
 
 
-GROUPS = [  # Steven, 2026-11-29: group by area, judges first, the creative director on top at the right
-    ("Judges", ["greta", "astrid", "tor", "albin", "tilda", "theo", "nils"]),
-    ("Core", ["ingrid", "wilma"]),
-    ("Design and level", ["daniel", "leo", "sven"]),
-    ("Art", ["lena", "clara", "alva", "per", "pia", "vera", "viktor"]),
-    ("Story and sound", ["nora", "axel"]),
+GROUPS = [  # Steven, 2026-11-29: by area, the area's judges above its builders; Ingrid sits beside Steven
+    ("Design and level", ["greta"], ["daniel", "leo", "sven"]),
+    ("Art", ["astrid", "theo"], ["lena", "clara", "per", "pia", "vera", "viktor"]),
+    ("Animation", ["albin", "tilda"], ["alva"]),
+    ("Story and sound", ["nils"], ["nora", "axel"]),
+    ("Build health", ["tor"], ["wilma"]),
 ]
 STEVEN_CARD = ("Creative director: the person the team of AI persona agents works for. Sets the direction, briefs, "
                "sketches and scores; plays the build every morning and scores Fun and Look.",
@@ -135,21 +135,29 @@ def _pitem(p):
 
 
 def persona_strip():
-    """Top right of the blog header: Steven (creative director) on top at the right, then the AI persona agents grouped
-    by area, judges first. Hover, focus or tap shows a small card; buttons with labels; Esc closes (shared/blog.js)."""
+    """Top right of the blog header: Steven directs Ingrid (integrator), Ingrid directs the AI persona agents. Agents in
+    columns by area, each area's judges above its builders. Hover, focus or tap shows a card; Esc closes (shared/blog.js)."""
     by = {p["id"][2:]: p for p in team()}
-    left = [k for k in by if not any(k in g for _, g in GROUPS)]
-    groups = GROUPS + ([("Other", left)] if left else [])
+    used = {"ingrid"} | {k for _, j, bl in GROUPS for k in j + bl}
+    left = [k for k in by if k not in used]
+    groups = GROUPS + ([("Other", [], left)] if left else [])
     line, levers = STEVEN_CARD
     lv = "".join(f"<li>{E(x)}</li>" for x in levers)
-    steven = (f'<div class="pdir"><p class="pglab">Creative director</p><ul><li class="pp pp-dir"><button type="button" class="pbtn" '
-              f'aria-label="Steven, creative director" aria-expanded="false" aria-controls="pc-steven">{avatar("Steven")}</button>'
-              f'<div class="pcard" id="pc-steven" role="tooltip"><p class="pr1"><b>Steven</b></p><p class="pr2">Creative director</p>'
-              f'<p class="pr3">{E(line)}</p><p class="pr5">Only Steven</p><ul>{lv}</ul></div></li></ul></div>')
-    rows = "".join(f'<div class="pgrp"><p class="pglab">{E(n)}</p><ul>{"".join(_pitem(by[k]) for k in ids if k in by)}</ul></div>'
-                   for n, ids in groups)
-    return (f'<div class="personas">{steven}<p class="pslab" id="pslab">The team of AI persona agents</p>'
-            f'<div class="pgroups" aria-labelledby="pslab">{rows}</div></div>')
+    steven = (f'<li class="pp pp-dir"><button type="button" class="pbtn" aria-label="Steven, creative director" aria-expanded="false" '
+              f'aria-controls="pc-steven">{avatar("Steven")}</button><div class="pcard" id="pc-steven" role="tooltip"><p class="pr1"><b>Steven</b></p>'
+              f'<p class="pr2">Creative director</p><p class="pr3">{E(line)}</p><p class="pr5">Only Steven</p><ul>{lv}</ul></div></li>')
+    ing = _pitem(by["ingrid"]).replace('<li class="pp', '<li class="pp pp-int', 1) if "ingrid" in by else ""
+    chain = (f'<div class="pchain"><div class="pnode"><ul>{steven}</ul><p class="pnl">Steven<br><span>Creative director</span></p></div>'
+             f'<p class="parrow" aria-label="directs"><span>directs</span></p>'
+             f'<div class="pnode"><ul>{ing}</ul><p class="pnl">Ingrid AI<br><span>Integrator</span></p></div></div>'
+             f'<p class="pdown"><span>Ingrid directs the team of AI persona agents</span></p>')
+    cols = "".join(
+        f'<div class="pgrp"><p class="pglab">{E(n)}</p>'
+        + (f'<p class="psub">Judges</p><ul class="pj">{"".join(_pitem(by[k]) for k in j if k in by)}</ul>' if j else "")
+        + f'<p class="psub">Builders</p><ul>{"".join(_pitem(by[k]) for k in bl if k in by)}</ul></div>'
+        for n, j, bl in groups)
+    return (f'<div class="personas">{chain}<p class="pslab" id="pslab">The team of AI persona agents</p>'
+            f'<div class="pgroups" aria-labelledby="pslab">{cols}</div></div>')
 
 
 def avatar(name):

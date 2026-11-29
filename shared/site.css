@@ -892,3 +892,21 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 .personas .pgrp{min-width:104px}
 .personas .pgrp .pglab{max-width:none;min-height:0;white-space:nowrap}
 .personas .pgrp ul{display:grid;grid-template-columns:repeat(2,46px);justify-content:center;gap:6px 8px}
+
+/* Steven directs Ingrid, Ingrid directs the agents; judges above builders (Steven, 2026-11-29) */
+.personas .pchain{display:flex;align-items:flex-start;justify-content:flex-end;gap:10px}
+.personas .pnode{display:flex;flex-direction:column;align-items:center;position:relative}
+.personas .pnode ul{display:flex}
+.personas .pnl{margin:6px 0 0;font-size:13px;line-height:1.25;text-align:center;color:#fff;font-weight:600}
+.personas .pnl span{color:#AEB7B2;font-weight:400}
+.personas .parrow{margin:12px 0 0;display:flex;flex-direction:column;align-items:center;font-size:12px;color:#E6B54A}
+.personas .parrow::after{content:"";display:block;width:64px;height:2px;margin-top:4px;background:linear-gradient(90deg,#E6B54A 85%,transparent 85%);clip-path:none}
+.personas .parrow span::after{content:" \2192"}
+.pp-int .av{width:48px;height:48px;font-size:19px;box-shadow:0 0 0 2px #E6B54A}
+.personas .pdown{width:100%;margin:10px 0 14px;padding:0 0 10px;border-bottom:1px solid #3A434A;text-align:right;font-size:12.5px;color:#E6B54A}
+.personas .pdown span::after{content:" \2193"}
+.personas .pchain .pcard{left:auto;right:0;width:300px;top:calc(100% + 40px)}
+.personas .psub{margin:6px 0 4px;font-size:11.5px;color:#8E9893;text-align:center}
+.personas .pgrp .pglab{color:#fff;font-weight:600}
+.personas ul.pj{padding-bottom:8px;border-bottom:1px dashed #4A545B;margin-bottom:2px}
+@media (max-width:980px){.personas .pchain{justify-content:flex-start}.personas .pdown{text-align:left}.personas .pchain .pcard{right:auto;left:0}}
