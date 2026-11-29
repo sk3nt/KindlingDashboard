@@ -56,7 +56,7 @@ AVC = ["#F08A4B", "#E6B54A", "#8FC6A2", "#9DB9D6", "#D6A6C9", "#C9D0CC", "#E9A68
 FAMILY = {"area": "Game dev area", "stage": "Stage", "kind": "Kind"}
 # Author card lines that say more than the craft name. Posts with no other persona owner are Ingrid's.
 CARD_LINE = {"Ingrid": "Integrator: core rules, contracts between agent streams, dashboard, budgets, reconciler; coordinates the other agents.",
-             "Viktor": "Vehicle artist (proposed): the makers' craft, one for each faction."}
+             "Viktor": "Vehicle artist: the makers' craft, one for each faction."}
 
 
 # ---------------------------------------------------------------- people
