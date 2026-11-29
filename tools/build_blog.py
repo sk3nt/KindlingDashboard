@@ -107,9 +107,9 @@ def team():
 GROUPS = [  # Steven, 2026-11-29: group by area, judges first, the creative director on top at the right
     ("Judges", ["greta", "astrid", "tor", "albin", "tilda", "theo", "nils"]),
     ("Core", ["ingrid", "wilma"]),
-    ("Design, level", ["daniel", "leo", "sven"]),
+    ("Design and level", ["daniel", "leo", "sven"]),
     ("Art", ["lena", "clara", "alva", "per", "pia", "vera", "viktor"]),
-    ("Story, sound", ["nora", "axel"]),
+    ("Story and sound", ["nora", "axel"]),
 ]
 STEVEN_CARD = ("Creative director: the person the team of AI persona agents works for. Sets the direction, briefs, "
                "sketches and scores; plays the build every morning and scores Fun and Look.",

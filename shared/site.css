@@ -887,3 +887,8 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 .personas .pgrp ul{flex-direction:column;flex-wrap:nowrap;align-items:center;gap:4px}
 .personas .pgroups .pcard{left:auto;right:0;width:300px}
 @media (max-width:980px){.band-in:has(.personas){grid-template-columns:minmax(0,1fr)}.personas .pgroups{flex-wrap:wrap}.personas .pgroups .pcard{right:auto;left:0}}
+/* each persona column double width: two avatars across (Steven, 2026-11-29) */
+.personas .pgroups{gap:22px}
+.personas .pgrp{min-width:104px}
+.personas .pgrp .pglab{max-width:none;min-height:0;white-space:nowrap}
+.personas .pgrp ul{display:grid;grid-template-columns:repeat(2,46px);justify-content:center;gap:6px 8px}
