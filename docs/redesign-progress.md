@@ -147,3 +147,38 @@ no archive, tag explanation or article list on the index; "Ingrid AI" signs post
 - Unverified or judgement calls: bylines (Ingrid for engine, vehicles, previs, live dialogue; Theo for terrain dead ends;
   Clara for rigging) are by the work's owner in the queue where stated, else Ingrid. The greybox card image's source is
   not traced (reused cover). The v5.5 terrain has no written validation verdict (said in the post).
+
+# Run 5: Viktor, no chat trail, no time stamps, no task numbers, one reading axis, terrain pipeline (Ilse v2, 2026-11-29, base f011a80)
+- **Viktor** (engine repo docs/skills/viktor.md): on the team page under Builders after Vera, marked Proposed; both vehicle
+  posts signed "Viktor AI", card line "Vehicle artist (proposed): the makers' craft, one for each faction." (`CARD_LINE`
+  in build_blog). Vehicles story, vehicles dead end and the vehicles page say the work so far was the integrator's and
+  now passes to Viktor.
+- **No chat trail**: every quoted chat line and "(Steven, <date>...)" attribution removed from posts, Look development,
+  areas and How Kindling works; the decision stays, stated plainly. Text read from game repo files is cleaned in the
+  builders: `plain()` in build_engine_vehicles (prompt notes) and build_engine_environment (layout notes); King rig base
+  note in build_engine_characters.
+- **No time stamps**: clock times gone (vehicle version captions no longer show "27 Nov, 19:49"; `when()` removed);
+  per-image and version-list dates removed (terrain validation table lost its Date column; captions on look.html, posts).
+  Durations added where sources give them: terrain pass about 3 minutes on 2 cores, nine versions in two days;
+  vehicles seven concepts in an hour and a half, sheet to five faction concepts in half an hour, real batch six images
+  in about ten minutes, fresh start to first kept craft about 20 hours; face topology about four hours, five sheet
+  prompts in five minutes; hand-keyed animation 33 rounds in four days. Prose day dates ("On 21 November") kept as
+  story context; each post keeps its one publish date.
+- **No task numbers**: task, experiment (E1-E9) and standard (S1-S9) codes replaced by names in posts, areas.json,
+  build_areas, pipeline (diagram boxes now named: Sheets, Mesh, Rig...), engine.html, ledger, style ("Signature: Ora
+  optics test"), props ("(props experiment)"), environment. Asset ids (S-V1, P3) dropped from blog captions; kept on
+  the structures and props reference pages. Kept: three Tally ear-option codes (E1, E3, E5) inside a verbatim prompt
+  on engine/characters.html; report file paths like reports/task44-...md in Sources; anchors #e1..#e9.
+  Thought leadership (content/thought.html, outside the Blog space) still names E1, E2, E9.
+- **Reading layout** (`shared/site.css`, end block): articles have --media 1100 px for images and --read 760 px for
+  text, headings, captions, lists, author card, finding; both centred on one axis; title band on the reading column.
+  Fixed a class clash: `.team` (team page grid) made the author card link a 2-column grid and pinched the byline.
+- **Terrain post**: opens with "How the terrain is made": six-stage pipeline diagram (flow with `rows`: numbered, one
+  stage per row at every width, tools and run time per stage, Gaea dashed "Planned, not run yet"), masks image, and the
+  Gaea plan (headless command-line build step wrapped as a Kindling step; not run, waits on Gaea 2 Community being
+  installed). New image img/terrain/gaea-keep-mask.webp (800 px, from gaea-ab/input-full-map/full-map-keep-overlay.jpg).
+- Checks: check_site OK (53 pages, 123/123 anchors, 17/17 forwards); check_layout 0 overflows at 390/1400/2400 and at
+  1920/2560 for the terrain, vehicles and team pages; build_all twice byte-identical; visible-text grep (blog/,
+  engine/, areas/, engine.html): Steven quotes 0, clock times 0, task refs 3 (the ear options above). Screenshots read:
+  terrain 1400 and 1920, vehicles 1400 and 390.
+- Unverified: that Gaea 2 Community supports a headless command-line build (written as the plan only).

@@ -136,6 +136,7 @@ RIG = face.split("### RIG BASE EDIT", 1)[1].split("\n", 2)[1].strip()
 RIGX = {ln[2:].split(":", 1)[0].strip(): ln for ln in face.split("### RIG BASE EDIT", 1)[1].split("\n## ", 1)[0].splitlines() if ln.startswith("- ")}
 for ch, k in (("tomas", "Tomas"), ("ines", "Ines"), ("king", "King (Steven 2026-11-28")):
     extra = next((v for kk, v in RIGX.items() if kk.startswith(k.split(" ")[0])), "")
+    extra = re.sub(r" \(Steven [0-9-]+: ([^)]*)\)", r" (\1)", extra)  # the decision stays, not its chat trail
     P[(ch, "rigbase")] = ("RIG BASE EDIT (attach the 4K close-up alone):\n" + RIG + ("\n\n" + extra[2:] if extra else ""), RIG)
 COMMON["rigbase"] = "Edit of the 4K close-up, attached alone. " + RIG
 
@@ -158,9 +159,9 @@ ROWS = {
                "Stacking passes exaggerates every change (a second pass gave neon green spill and flat haze). Realism comes from light, lens, grain, pose and natural skin, not from grime words. Tally's poster stayed an upscale because the edit route stayed blocked.",
                "live-action-poster-prompts.md; ledger"),
     "closeup": ("Ines and the King also attach the Tomas close-up as a second reference: same look, framing, lens, lighting and grade.",
-                "The 4K file is a local upscale, no prompt: 4K by size but soft at 100% zoom, because sources are about 843 by 1264 to 1024 by 1536. Lock identity before resolution. The Tally close-up is written but not generated (task 62).",
-                "closeup-prompts.md; queue task 62"),
-    "turntable": ("Attach the poster (body) and the 4K close-up (face): the King's v4 was approved on 27 November and its prompt is the standard.",
+                "The 4K file is a local upscale, no prompt: 4K by size but soft at 100% zoom, because sources are about 843 by 1264 to 1024 by 1536. Lock identity before resolution. The Tally close-up is written but not generated.",
+                "closeup-prompts.md; the queue"),
+    "turntable": ("Attach the poster (body) and the 4K close-up (face): the King's v4 was approved and its prompt is the standard.",
                   "Four views are enough. The earlier attach list (plate, intro, close-up) gave a stumpy figure on the King v3.",
                   "turntable-prompts.md"),
     "clay": ("An edit of the chosen turntable: every material replaced with matte grey clay, lit like a sculpture review.",

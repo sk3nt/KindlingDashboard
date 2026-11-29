@@ -15,6 +15,18 @@ GAME = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KINDLING_GAME"
 WTXT = (GAME / "Production" / "Design" / "prompts" / "world-map-prompts.md").read_text(encoding="utf-8")
 WMAP = re.findall(r"^(MAP-[A-Z0-9-]+): (.*)$", WTXT, re.M)
 WLAYOUT = re.findall(r"^- ([^:]+): (.*)$", WTXT.split("## The layout I chose", 1)[1].split("## Prompt 1", 1)[0], re.M)
+
+
+def plain(t):
+    """Layout notes without the chat trail: drop "(Steven, <date>, ...)" asides; the decision itself stays."""
+    t = re.sub(r"\s*\(Steven, [^()]*(?:\([^()]*\)[^()]*)*\)", "", t)
+    t = re.sub(r'\s*\(20\d\d-\d\d-\d\d, "[^"]*"\)', "", t)
+    t = re.sub(r"with one change from Steven:", "with one change:", t)
+    t = re.sub(r"\(20\d\d-\d\d-\d\d, ", "(", t)
+    return re.sub(r"\s+([,.:;])", r"\1", t)
+
+
+WLAYOUT = [(a, plain(b)) for a, b in WLAYOUT]
 TXT = (GAME / "Production" / "Design" / "prompts" / "environment-prompts.md").read_text(encoding="utf-8")
 E = html.escape
 IMG = ROOT / "img" / "environment"
@@ -109,8 +121,8 @@ SECTION = f'''<!--environment:start-->
     <li><b>V0, the village establishing shot,</b> from the layout of record, with the square plate attached for the look.</li>
     <li><b>Village plates V4 to V7,</b> then castle plates C0, C4 and C5.</li>
     <li><b>Structure sheets,</b> from the reference crops first: market stall, gatehouse, round tower, curtain wall, stair flight, two house types.</li>
-    <li><b>Steven decides</b> whether the timber footbridge becomes a fortified stone bridge with a gate tower (S-V10).</li>
-    <li><b>Prop sheets for the five E4 props</b> (P3, P4, P5, P8, P12): the lantern bracket has a crop; the other four need a reference first.</li>
+    <li><b>Steven decides</b> whether the timber footbridge becomes a fortified stone bridge with a gate tower.</li>
+    <li><b>Prop sheets for the five props of the props experiment</b> (lantern bracket, fishing net rack, stone bollard, upturned rowing boat, hoist beam): the lantern bracket has a crop; the other four need a reference first.</li>
     <li><b>Steven approves</b> the 9 locations and caps in the props list (still a draft).</li>
   </ol></div>
 </div></section>

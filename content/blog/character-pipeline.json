@@ -27,7 +27,7 @@
    "fig": [
     "img/characters/tomas-concept.webp",
     "Painterly key art of Tomas",
-    "<b>Concept art.</b> The painterly key art of Tomas: the style master since 21 November."
+    "<b>Concept art.</b> The painterly key art of Tomas, the style master for every character."
    ]
   },
   {
@@ -59,7 +59,7 @@
     "<b>4K close-up.</b> The face reference for every later image. Zoom in: the skin is soft at 100 percent."
    ]
   },
-  "Ines and the King also attach the Tomas close-up as a second reference, so all three share look, framing, lens, light and grade. Plates, intros and posters exist for Tomas, Ines, the King and Tally; Tally's close-up is still to do (task 62).",
+  "Ines and the King also attach the Tomas close-up as a second reference, so all three share look, framing, lens, light and grade. Plates, intros and posters exist for Tomas, Ines, the King and Tally; Tally's close-up is still to do.",
   {
    "h": "Where it pushed back",
    "id": "limits"
@@ -71,13 +71,13 @@
    "h": "A turntable and its clay",
    "id": "turntable"
   },
-  "Steven, 27 November: \"a high res, pbr character sheet turntable, in a-pose, mouth slightly open, symmetrical, to run the 3d mesh generation on. also produce a clay rendering of this character turntable.\"",
-  "The King went through four versions in one day. v1 had eight views; Steven said four are enough. v2 spread the arms, the fingers and the mouth. v3 overshot: mouth too open, hands twisted, arms too far out, and with the plate, intro and close-up attached the figure came out stumpy. v4 attached the realism poster for the body and the 4K close-up for the face. Steven approved it: \"good\".",
+  "The next step was a high-resolution PBR character turntable: A-pose, mouth slightly open, symmetrical, made to run 3D mesh generation on, plus a clay render of the same turntable.",
+  "The King went through four versions in one day. v1 had eight views; Steven said four are enough. v2 spread the arms, the fingers and the mouth. v3 overshot: mouth too open, hands twisted, arms too far out, and with the plate, intro and close-up attached the figure came out stumpy. v4 attached the realism poster for the body and the 4K close-up for the face. Steven approved it.",
   {
    "fig": [
     "img/characters/king-turntable.webp",
     "The King, PBR turntable in four views",
-    "<b>PBR turntable v4, approved 27 November.</b> Look at the proportions: the poster set the body, the close-up the face."
+    "<b>PBR turntable v4, approved.</b> Look at the proportions: the poster set the body, the close-up the face."
    ]
   },
   "The clay is an edit of the chosen turntable: every material replaced with matte grey clay, lit like a sculpture review. It shows the form without colour, which is what a mesh generator and a modeller need.",
@@ -93,8 +93,8 @@
    "h": "The plan it feeds",
    "id": "aaa-plan"
   },
-  "Steven, 25 November: \"targeting AAA quality PBR characters and environments, Unity will make them scale to mobile.\" The plan lays the pipeline out end to end, each stage's output the next stage's input and nothing moving on without its gate: concept and key art, production sheets, high mesh, game mesh, PBR textures, rig, skin and face, motion, Unity ingest with LODs and tiers, world, placement and the look layer.",
-  "Every craft gets a written standard and a judge. Standards S1 to S9 come first because they block everything downstream. Experiments E1 to E9 test the route in order, from the hero's production turnaround to motion keyframe sheets, and most wait on the one before: E2 on E1's sheets, E5 and E6 on E3's rig standard, E8 on E5, E7 and a test phone.",
+  "The target is AAA-quality PBR characters and environments, with Unity scaling them down to mobile. The plan lays the pipeline out end to end, each stage's output the next stage's input and nothing moving on without its gate: concept and key art, production sheets, high mesh, game mesh, PBR textures, rig, skin and face, motion, Unity ingest with LODs and tiers, world, placement and the look layer.",
+  "Every craft gets a written standard and a judge. Nine standards come first because they block everything downstream: scale, character sheets, the rig, head landmarks, mesh and UV, materials, prop sheets, the world grid and quality tiers. Nine experiments then test the route in order, from the hero's production turnaround to motion keyframe sheets, and most wait on the one before: the mesh bake-off on the turnaround sheets, PBR materials and face shapes on the rig standard, the mobile proof on the materials, the streamed tile and a test phone.",
   "Game-specific numbers (world size, heights, budgets per tier) live with the game in <code>production-targets.md</code>; the plan stays game-agnostic.",
   {
    "h": "What it means for a studio of 10 to 20",
@@ -112,7 +112,7 @@
   "game repo: Production/Design/prompts/character-plates-prompt-pack.md, character-intro-prompts.md, live-action-poster-prompts.md, closeup-prompts.md",
   "game repo: Production/Design/prompts/turntable-prompts.md, Production/Canon/Turntable/",
   "engine repo: docs/aaa-workflow-plan.md",
-  "engine repo: handover/queue/kindling-task-queue.md (tasks 50 to 57, 61, 62)",
+  "engine repo: handover/queue/kindling-task-queue.md (the character pipeline tasks)",
   "game repo: Production/Design/production-targets.md"
  ],
  "see": [

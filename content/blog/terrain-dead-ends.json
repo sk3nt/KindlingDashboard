@@ -2,7 +2,7 @@
  "title": "Dead end: terrain from image generators, and a south-west face nothing could fix",
  "date": "2026-11-27",
  "seq": 1,
- "date_source": "terrain/README.md and Steven in chat 2026-11-26 (\"this is a dead end\"); terrain-pass/README.md v4 to v5.4 (2026-11-26); queue task 74 result (2026-11-27).",
+ "date_source": "terrain/README.md (2026-11-26); terrain-pass/README.md v4 to v5.4 (2026-11-26); the Unity import result in the queue (2026-11-27).",
  "kind": "dead-end",
  "stage": "research",
  "areas": [
@@ -43,12 +43,12 @@
    ]
   },
   "Blender, run headless, could build the waterfall kilometre from the heightmap and render guides. v2 and v3 moved the river, the plateau escarpment and the waterfall until the world agreed with the pictures (option B: the centre lake drains both ways, south-west over a waterfall of about 30 m into the plunge pool).",
-  "Then Steven, 26 November: \"this is a dead end\", and: \"source a similar terrain from real heightmap data\". That route worked and is told in the island terrain post.",
+  "Then Steven called it a dead end and set a new route: a similar terrain from real elevation data. That route worked and is told in the island terrain post.",
   {
    "h": "The south-west face",
    "id": "sw-face"
   },
-  "One part of the island never read as real: the south-west valley side. The scripted terrain pass eroded it at several scales. After v4 it was still a combed plane with a saw-tooth east bank, and Steven sent it to a Gaea A/B first (task 69).",
+  "One part of the island never read as real: the south-west valley side. The scripted terrain pass eroded it at several scales. After v4 it was still a combed plane with a saw-tooth east bank, and Steven sent it to a Gaea A/B first.",
   "v5.3 pasted in real terrain: the Maladeta valley side from the Pyrenees, scaled down 2.5 times and rotated so its spurs and gullies ran down our face. The independent validation failed it: smoothed, a 12 m grid from the 30 m source, gullies in random directions, flat pans, a seam. v5.4 withdrew the paste.",
   "The reason was measured. In the 30 m Copernicus data, relief under 300 m has no downhill direction: the ratio of across-slope to down-slope detail is about 1.1 in every window of the Pyrenees patch. It cannot supply gullies.",
   {
@@ -58,7 +58,7 @@
     "<b>South-west river, v5.5.</b> Look at the valley side: by the v5.5 validation notes, still the combed face from v5.2."
    ]
   },
-  "Last came Unity (task 74). Terrain Tools erosion was scripted over the whole face: four hydraulic passes and one thermal, the same on every tile, with water, routes and locked spots untouched. The checks passed, but the look did not: the gully ratio went from 1.37 to 1.27, the striations were only softened, and nine calibration variants either barely changed the face or smeared it. None cut gullies.",
+  "Last came Unity. Terrain Tools erosion was scripted over the whole face: four hydraulic passes and one thermal, the same on every tile, with water, routes and locked spots untouched. The checks passed, but the look did not: the gully ratio went from 1.37 to 1.27, the striations were only softened, and nine calibration variants either barely changed the face or smeared it. None cut gullies.",
   "Recommendation, adopted: keep the importer, do not adopt the eroded heights. The face waits for Spain's 2 m lidar or Gaea.",
   {
    "h": "Why they ended",
@@ -80,7 +80,7 @@
   "game repo: Production/Design/world-map/terrain/README.md, terrain/waterfall/README.md",
   "game repo: Production/Design/prompts/world-aerial-and-height-prompts.md",
   "game repo: Production/Design/world-map/terrain-pass/README.md (v4, v5.3, v5.4)",
-  "engine repo: handover/queue/kindling-task-queue.md (tasks 67, 69, 74)"
+  "engine repo: handover/queue/kindling-task-queue.md (real data, Gaea, the Unity import)"
  ],
  "see": [
   [

@@ -74,19 +74,19 @@ def harness_figs():
 
 # ---------------------------------------------------------------- terrain
 def terrain_design():
-    """The design the terrain follows (Steven's sketches removed, 2026-11-28): first on the terrain page and article (Steven, 2026-11-28)."""
+    """The design the terrain follows: first on the terrain page and article."""
     ds = "".join(fig(s, a, c) for s, a, c in [
-        (T + "blueprint-v5.webp", "Design blueprint v5 of the island", "<b>Design blueprint v5</b>: the layout the terrain follows, castle on the north-east cliff edge (2026-11-26)."),
-        (T + "aerial-v1.webp", "Aerial concept v1 of the whole island", "<b>Aerial concept v1</b> of the whole world (GPT Image 2, 2026-11-26).")])
+        (T + "blueprint-v5.webp", "Design blueprint v5 of the island", "<b>Design blueprint v5</b>: the layout the terrain follows, castle on the north-east cliff edge."),
+        (T + "aerial-v1.webp", "Aerial concept v1 of the whole island", "<b>Aerial concept v1</b> of the whole world (GPT Image 2).")])
     return (f'<h3 class="gh">Design: blueprint and aerial concept</h3><div class="gal">{ds}</div>'
             '<p class="small">The blueprint is the design source; generated map concepts are reference, never height data.</p>')
 
 
-TERRAIN_HISTORY = '''<div class="tablewrap"><table class="t"><tr><th>Version</th><th>Date</th><th>Independent validation (task 66)</th><th>Main change</th></tr>
-<tr><td>v1 to v5.2</td><td>26 Nov</td><td>FAIL each time</td><td>Waterfall lip blocked, SW river in a cut slot, pools in hollows, castle a drum, NE river and lake level wrong.</td></tr>
-<tr><td>v5.3</td><td>26 Nov</td><td>FAIL</td><td>Real terrain detail pasted onto the castle headland and SW face. Lake at its spill 43.773 m.</td></tr>
-<tr><td>v5.4</td><td>27 Nov</td><td>FAIL (3 issues)</td><td>Castle without full-height cliff, bridge at (701,428), SW paste withdrawn. Failed: pool lowered inside a box (2.48 m step), crag a perfect cylinder, a 2.18 m hole in the NE river.</td></tr>
-<tr><td>v5.5</td><td>27 Nov</td><td>Checks run, no written verdict yet (no report-v5.5.md)</td><td>One pool level at 9.294 m, varied crag (72 to 112 m radius), NE river rebuilt from the ground, bridge ramps. Final scripted pass, frozen.</td></tr></table></div>'''
+TERRAIN_HISTORY = '''<div class="tablewrap"><table class="t"><tr><th>Version</th><th>Independent validation</th><th>Main change</th></tr>
+<tr><td>v1 to v5.2</td><td>FAIL each time</td><td>Waterfall lip blocked, SW river in a cut slot, pools in hollows, castle a drum, NE river and lake level wrong.</td></tr>
+<tr><td>v5.3</td><td>FAIL</td><td>Real terrain detail pasted onto the castle headland and SW face. Lake at its spill 43.773 m.</td></tr>
+<tr><td>v5.4</td><td>FAIL (3 issues)</td><td>Castle without full-height cliff, bridge at (701,428), SW paste withdrawn. Failed: pool lowered inside a box (2.48 m step), crag a perfect cylinder, a 2.18 m hole in the NE river.</td></tr>
+<tr><td>v5.5</td><td>Checks run, no written verdict yet (no report-v5.5.md)</td><td>One pool level at 9.294 m, varied crag (72 to 112 m radius), NE river rebuilt from the ground, bridge ramps. Final scripted pass, frozen.</td></tr></table></div>'''
 
 TERRAIN_V55 = '''<div class="tablewrap"><table class="t"><tr><th>Check</th><th>v5.5 measured</th></tr>
 <tr><td>Tile seams, height, water, vegetation, masks</td><td>0 mismatched texels</td></tr>

@@ -2,13 +2,13 @@
 r"""Writes the Look development page for vehicles (engine/vehicles.html) through tools/site_lib.py.
   python tools/build_engine_vehicles.py [path-to-game-repo]
 Every generated vehicle image in the game repo's Production/Ideas/Vehicles/ is listed, each craft with all its
-versions in order (Steven, 2026-11-28), one image per row, each with a caption, the prompt where one exists and a
+versions in order, one image per row, each with a caption, the prompt where one exists and a
 "Kept" or "Rejected" marker where the file name says so.
 
 Sources, nothing typed twice:
   images    Production/Ideas/Vehicles/<file>.png -> img/vehicles/<file lower-case>.webp (1100 px box) and -full.webp
             (the original size). Converted once by this script when the webp is missing (Pillow).
-  times     the git commit that added each file (game repo git log; the file times match it to the second).
+  order     the git commit that added each file (game repo git log). No times are shown on the page.
   prompts   Production/Design/prompts/vehicle-prompts.md as it stood when the image was made: at the commit that
             added the image, or at its parent when that commit also rewrote the prompts (the new prompt is for the
             next image). [DESIGN LANGUAGE], [FOUND SETTING] and [REAL COMMON] are filled in from the same version; a
@@ -31,22 +31,21 @@ TXT = (GAME / PF).read_text(encoding="utf-8")
 IMG = ROOT / "img" / "vehicles"
 FS = "in a woodland clearing south of the river, the village terraces and the castle cliff far behind"
 SKIP = {"a913c44e-image.png": "HoverQuad_Concept_v4-style3.png"}
-MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 # (file, version label, prompt key, caption, marker). Marker: "kept" or "rejected", only where the file name says so.
 FACTION = [
     ("v-walker", "Ribbon craft", "The Hollow: desert mesa and crater", [
         ("Hollow_RibbonCraft_Concept_v1.png", "Concept v1", "CW-CONCEPT", "The top-row ribbon craft of the five-craft sheet, adapted for heat, sand and hauling: the ribbon widens into a shade canopy over the rider, mesh vents, a wide low stance.", None),
-        ("Hollow_RealBatch_v1.png", "Real batch v1", "REAL-HOLLOW", "First of the real batch (Steven, 28 Nov: \"Make them all look as real as the posters\"). It reads as the crown's flower craft (commit message), so the next prompt attached the five-craft sheet, top row only.", None),
+        ("Hollow_RealBatch_v1.png", "Real batch v1", "REAL-HOLLOW", "First of the real batch, written to look as real as the posters. It reads as the crown's flower craft (commit message), so the next prompt attached the five-craft sheet, top row only.", None),
         ("Hollow_RealBatch_v2.png", "Real batch v2", "REAL-HOLLOW-REF", "Made with the five-craft sheet attached, top row only. The seat is sculpted from the same pale metal, no cushion.", None)],
      None),
     ("v-quad", "Crystal craft", "The Deepwood: east forest", [
         ("Deepwood_CrystalCraft_Concept_v1.png", "Concept v1", "QB-CONCEPT", "The second-row crystal craft adapted for close woods: narrower and lower, short crystal points swept back, amber resin-like crystal, bark-brown leather seat.", None),
-        ("Deepwood_CrystalCraft_Concept_v2-seat.png", "Concept v2, seat", "QB-CONCEPT", "The makers' seat, the same upright shape on every craft (Steven, 27 Nov: \"more upright sitting rather than lying down\"). Filed with the next change for all craft: no tools or gear, one flush control panel on one side.", None),
+        ("Deepwood_CrystalCraft_Concept_v2-seat.png", "Concept v2, seat", "QB-CONCEPT", "The makers' seat, the same upright shape on every craft: the rider sits upright rather than lying down. Filed with the next change for all craft: no tools or gear, one flush control panel on one side.", None),
         ("Deepwood_RealBatch_v1.png", "Real batch v1", "REAL-DEEPWOOD", "Real batch: a practical prop shot on location at dawn, hovering over ferns beside a mossy stream.", None)],
      None),
     ("v-glider", "Ring craft", "The Lampwrights: sea cliffs and coves", [
-        ("Lampwrights_RingCraft_Concept_v1-too-rusty.png", "Concept v1, too rusty", "GL-CONCEPT", "The centre orbiting-rings craft adapted for rough sea water. Steven: \"too rusty and old, too obviously boaty stuff attached\".", None),
+        ("Lampwrights_RingCraft_Concept_v1-too-rusty.png", "Concept v1, too rusty", "GL-CONCEPT", "The centre orbiting-rings craft adapted for rough sea water. Too rusty and old, with too much obvious boat gear attached.", None),
         ("Lampwrights_RingCraft_Concept_v2.png", "Concept v2", "GL-CONCEPT", "Clean and well kept: the sea needs come from the design itself, not from boat gear. Polished pale silver, pearly white, sea-teal glass, no rust.", None),
         ("Lampwrights_RealBatch_v1.png", "Real batch v1", "REAL-LAMPWRIGHTS", "Real batch: a sealed float ring, two rings sweeping over the seat as a spray guard, glass lamp orbs, the ruined lighthouse above.", None),
         ("Lampwrights_RealBatch_v2.png", "Real batch v2, nested hoops", "REAL-LAMPWRIGHTS-v2", "A new full prompt, no reference image: a deep pearl-shell hull with three tilted rings around the seat like an armillary sphere, matte and salt-worn.", None),
@@ -66,20 +65,20 @@ FACTION = [
      "Prompt written, no image under its name: REAL-SNOWLINE-v3 (a seat of floating shards above the base)."),
 ]
 EXPLORE = [
-    ("Explore1_one-rider_3x3.png", "Exploration sheet 1", "EXPLORE-1", "Fresh start (Steven, 27 Nov: \"forget my feedback, start from scratch\"): nine different one-rider craft on one sheet. Steven picked five: \"we like top left, top middle, middle middle, bottom middle for royalty, bottom right. ensure no human body parts make up the vehicle\".", None),
+    ("Explore1_one-rider_3x3.png", "Exploration sheet 1", "EXPLORE-1", "The fresh start: nine different one-rider craft on one sheet. Steven picked five: top left, top middle, middle middle, bottom middle (for royalty) and bottom right, with one rule added: no human body parts make up the vehicle.", None),
     ("Refine1_five-craft.png", "Refine sheet 1", "REFINE-1", "The five picks developed, one row each in front, side and three-quarter view: ribbon, crystal, orbiting rings, the royal flower craft, floating stone shards. Steven then gave each to a faction.", None),
 ]
 EARLY = [
     ("v-hoverquad", "Hover quad", "Zone 1, the first vehicle", [
-        ("HoverQuad_Concept_v1-bug-pads-rejected.png", "Concept v1, bug pads", "QB-CONCEPT", "First concept, in Tally's design language on hover pads. Steven: \"looks too much like a bug, don't like the hoverpads. make them look like downward facing jets\".", "rejected"),
-        ("HoverQuad_Concept_v2-jets-blobby.png", "Concept v2, jets", "QB-CONCEPT", "Downward-facing jets replace the hover pads, a compact body. Steven: \"kind of, but less blobby\".", None),
-        ("HoverQuad_Concept_v3-atv-jetwheels.png", "Concept v3, ATV with jet wheels", "QB-CONCEPT", "Tauter shells and crisp feature lines. Steven asked for \"more like a motorbike, with jets as wheels\", then chose option b: the quad stays in zone 1 as a four-jet ATV.", None),
-        ("HoverQuad_Concept_v4-style3.png", "Concept v4, style v3", "QB-CONCEPT", "Style v3: its own streamlined style with Tally's materials, polished chrome and small Ora jets, shown hovering. Next came alien forms: \"it's alien tech so should not resemble human vehicles\".", None)]),
+        ("HoverQuad_Concept_v1-bug-pads-rejected.png", "Concept v1, bug pads", "QB-CONCEPT", "First concept, in Tally's design language on hover pads. Rejected: it looked too much like a bug, and the pads had to become downward-facing jets.", "rejected"),
+        ("HoverQuad_Concept_v2-jets-blobby.png", "Concept v2, jets", "QB-CONCEPT", "Downward-facing jets replace the hover pads, a compact body. Closer, but too blobby.", None),
+        ("HoverQuad_Concept_v3-atv-jetwheels.png", "Concept v3, ATV with jet wheels", "QB-CONCEPT", "Tauter shells and crisp feature lines. The next call: more like a motorbike, with jets as wheels; the choice made then kept the quad in zone 1 as a four-jet ATV.", None),
+        ("HoverQuad_Concept_v4-style3.png", "Concept v4, style v3", "QB-CONCEPT", "Style v3: its own streamlined style with Tally's materials, polished chrome and small Ora jets, shown hovering. Next came alien forms: the craft are alien technology and must not resemble human vehicles.", None)]),
     ("v-hoverbike", "Hover bike", "Zone 2", [
-        ("HoverBike_Concept_v1-jetwheels.png", "Concept v1, jet wheels", "SB-CONCEPT", "The motorbike with jets as wheels, moved to zone 2 (Steven, option b).", None),
+        ("HoverBike_Concept_v1-jetwheels.png", "Concept v1, jet wheels", "SB-CONCEPT", "The motorbike with jets as wheels, moved to zone 2.", None),
         ("HoverBike_Concept_v2-jetwheels-discs.png", "Concept v2, jet-wheel discs", "SB-CONCEPT", "A second image from the same prompt (both filed in one commit): the jet wheels as discs.", None)]),
     ("v-skimmer", "Skimmer", "Alien forms: the hover quad renamed", [
-        ("Skimmer_Concept_v1-alien-rejected.png", "Concept v1, alien form", "QB-CONCEPT", "Alien forms (v4): a broad flat arrowhead hull like a polished seed, the rider astride a low ridge. Rejected; Steven then started from scratch.", "rejected")]),
+        ("Skimmer_Concept_v1-alien-rejected.png", "Concept v1, alien form", "QB-CONCEPT", "Alien forms (v4): a broad flat arrowhead hull like a polished seed, the rider astride a low ridge. Rejected; the design then started from scratch.", "rejected")]),
 ]
 
 
@@ -130,6 +129,11 @@ def entry(txt, key):
     return None
 
 
+def plain(t):
+    """Prompt text without the chat trail: "(Steven, <date>: "...")" notes go; the instruction itself stays."""
+    return re.sub(r'\s*\(Steven(?:, [0-9-]+)?(?:, [^:()"]*)?(?::\s*"[^"]*")?\)', "", t) if t else t
+
+
 def prompt_for(name, key):
     c, d, touched = added(name)
     rev = (c + "^") if c and touched else (c or "HEAD")
@@ -142,7 +146,7 @@ def prompt_for(name, key):
     if seat and re.match(r"^(CW|QB|GL|SB|BT)-CONCEPT$", key) and "makers' seat" not in p:
         p += " " + seat
     shown = git("rev-parse", "--short", rev).strip() if c and touched else c
-    return p, shown or rev, d
+    return plain(p), shown or rev, d
 
 
 # ---------------------------------------------------------------- images
@@ -162,14 +166,6 @@ def ensure(name):
     return k
 
 
-def when(d):
-    if not d:
-        return "date not in git"
-    y, m, rest = d.split("-", 2)
-    dd, hm = rest.split(" ")
-    return f"{int(dd)} {MONTHS[int(m) - 1]}, {hm}"
-
-
 def version(name, label, key, cap, mark):
     k = ensure(name)
     p, rev, d = prompt_for(name, key)
@@ -184,7 +180,7 @@ def version(name, label, key, cap, mark):
               f'<span class="snip">as the prompts file stood at game repo commit {E(rev)}</span></summary><pre>{E(p)}</pre></details>')
     cls = "ver" + (" kept" if mark == "kept" else "") + (" rej" if mark == "rejected" else "")
     return (f'<li class="{cls}" id="i-{k}"><figure><a class="im" href="img/vehicles/{k}-full.webp"><img src="img/vehicles/{k}.webp" alt="{E(label)}: {E(name)}" loading="lazy"></a>'
-            f'<figcaption><span class="vh"><b>{E(label)}</b>{chip}<span class="vt">{E(when(d))}</span></span>{E(cap)}'
+            f'<figcaption><span class="vh"><b>{E(label)}</b>{chip}</span>{E(cap)}'
             f'<span class="vf">File: <code>Production/Ideas/Vehicles/{E(name)}</code></span></figcaption></figure>{pr}</li>')
 
 
@@ -207,9 +203,9 @@ def main():
     n_fac = sum(len(c[3]) for c in FACTION)
     n_early = sum(len(c[3]) for c in EARLY)
     total = n_fac + len(EXPLORE) + n_early
-    dl = entry(TXT, "DESIGN LANGUAGE")
-    rc = entry(TXT, "REAL COMMON")
-    seat = entry(TXT, "SEAT LINE")
+    dl = plain(entry(TXT, "DESIGN LANGUAGE"))
+    rc = plain(entry(TXT, "REAL COMMON"))
+    seat = plain(entry(TXT, "SEAT LINE"))
     summary = "".join(
         f'<li><a href="#{c[0]}">{E(c[1])}</a> <span>{E(c[2])}: {len(c[3])} image{"s" if len(c[3]) != 1 else ""}'
         + ("; v3 kept" if any(v[4] == "kept" for v in c[3]) else "") + "</span></li>" for c in FACTION)
@@ -224,12 +220,12 @@ def main():
     body = f'''<!--vehicles:start-->
 <section id="vehicles"><div class="wrap">
   <h2>Look development: vehicles</h2>
-  <p class="lede">The makers' craft: alien vehicles from the makers of Tally, hovering on Ora. Since 27 November each belongs to a faction: the Hollow, the Deepwood, the Lampwrights, the crown and the Snowline; how the heroes come to ride them is open. Every generated image is here, {total} in all, each craft with its versions in order. Images in the game repo, <code>Production/Ideas/Vehicles/</code>; prompts in <code>Production/Design/prompts/vehicle-prompts.md</code>.</p>
+  <p class="lede">The makers' craft: alien vehicles from the makers of Tally, hovering on Ora. Each belongs to a faction: the Hollow, the Deepwood, the Lampwrights, the crown and the Snowline; how the heroes come to ride them is open. The vehicle work so far was done by the integrator; it now passes to Viktor, the proposed vehicle artist. Every generated image is here, {total} in all, each craft with its versions in order. Images in the game repo, <code>Production/Ideas/Vehicles/</code>; prompts in <code>Production/Design/prompts/vehicle-prompts.md</code>.</p>
   <ul class="vsum">{summary}</ul>
-  <p class="small">Times are from the game repo git log (the commit that added each file; the file times match it). The exploration ran on 27 November, the real batch on 28 November. A copy of the hover quad v4 image (<code>a913c44e-image.png</code>) is not shown twice.</p>
+  <p class="small">Order is from the game repo git log (the commit that added each file). The first seven concepts took an hour and a half; from the fresh start to the first kept craft took about 20 hours. A copy of the hover quad v4 image (<code>a913c44e-image.png</code>) is not shown twice.</p>
 </div></section>
 <section id="faction-craft"><h2>The five faction craft</h2>
-  <p class="small">Steven, 27 November: "each vehicle belongs to a faction. top belongs to desert, second is woodland, third is boat people, but need adapting to boat people needs, forth is royalty, park it outside the castle, bottom is mountain faction."</p>
+  <p class="small">Each craft from the refine sheet went to a faction: the top row to the desert, the second to the woodland, the third to the boat people (adapted to their needs), the fourth to royalty, parked outside the castle, and the bottom row to the mountains.</p>
   {"".join(craft(*c) for c in FACTION)}
   <p class="ny"><b>Not generated yet for any craft:</b> sheet, in action, details. Their prompts in the file still describe the older human-vehicle forms and are rewritten once each concept is approved.</p>
 </section>
@@ -237,14 +233,14 @@ def main():
   <ol class="vlist">{"".join(version(*v) for v in EXPLORE)}</ol>
 </section>
 <section id="earlier"><h2>Before the fresh start</h2>
-  <p class="small">27 November, 18:00 to 19:29: the first vehicles, from a quad in Tally's design language to alien forms. Then Steven started again from an exploration sheet.</p>
+  <p class="small">Seven images in an hour and a half: the first vehicles, from a quad in Tally's design language to alien forms. Then the design started again from an exploration sheet.</p>
   {"".join(craft(*c) for c in EARLY)}
 </section>
 <section id="common"><h2>Common prompt text and references</h2>
   <ol class="cprompts">{common("Real common: appended to every real batch prompt", rc)}{common("Seat line: carried by every faction craft prompt", seat)}{common("Design language v4 (alien forms), used before the fresh start", dl)}</ol>
   <h3 class="ch3">Design references: Tally</h3>
   <ol class="cstrip envref">{refs}</ol>
-  <p class="o"><b>Lore:</b> alien craft from the makers of Tally, powered by Ora and hovering, no wheels or legs (Steven, 25 and 26 November). No part of a craft is or looks like a human body part (Steven, on the exploration picks). Each craft belongs to its faction; the King's flower craft is the crown's.</p>
+  <p class="o"><b>Lore:</b> alien craft from the makers of Tally, powered by Ora and hovering, no wheels or legs. No part of a craft is or looks like a human body part. Each craft belongs to its faction; the King's flower craft is the crown's.</p>
 </section>
 <!--vehicles:end-->'''
     S.write("engine/vehicles.html", body, do_lift=True)

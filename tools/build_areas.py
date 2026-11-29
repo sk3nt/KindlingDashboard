@@ -79,7 +79,7 @@ def build_index():
 <section id="studies"><h2>Studies to review</h2><ul class="routes">{studies}</ul></section>
 {"".join(groups)}
 <section id="news"><h2>Recent changes</h2><ul class="news">{news}</ul></section>
-<section id="how"><h2>How this section is organised</h2><p>Areas are grouped by what a person would look for: look, characters, worlds, play, production. An area gets its own page when it has images or evidence worth showing; the page uses the same order: status, how the work runs, images to review, prompts, parked work, open items. Experiments (E1 to E9) and their states are on <a data-space="dev" data-hash="#experiments">Development</a>.</p><p class="small">Structure borrowed from the Unreal Engine documentation: a landing page of grouped categories with a left tree.</p></section>'''
+<section id="how"><h2>How this section is organised</h2><p>Areas are grouped by what a person would look for: look, characters, worlds, play, production. An area gets its own page when it has images or evidence worth showing; the page uses the same order: status, how the work runs, images to review, prompts, parked work, open items. The nine experiments and their states are on <a data-space="dev" data-hash="#experiments">Development</a>.</p><p class="small">Structure borrowed from the Unreal Engine documentation: a landing page of grouped categories with a left tree.</p></section>'''
     return page("Game dev areas", "", "", body, [], "")
 
 
@@ -133,22 +133,22 @@ def build_terrain():
 <p class="lede">The 8 by 8 km island terrain. The scripted pass is frozen at v5.5 and imported into Unity. What is left is looking at it, then fixing the south-west face and the textures.</p>
 <section id="design"><h2>Design</h2><p>Where the island comes from: the design blueprint the terrain follows, then the aerial concept.</p>{B.terrain_design()}</section>
 <section id="status"><h2>Where it stands</h2>
-<p><span class="chip proven">Frozen</span> v5.5 is the final scripted terrain pass (27 November). Unity import works: 64 tiles with identical edges, splat weights sum to 1.</p>
+<p><span class="chip proven">Frozen</span> v5.5 is the final scripted terrain pass. Unity import works: 64 tiles with identical edges, splat weights sum to 1.</p>
 <table class="t"><tr><th>Item</th><th>State</th></tr>
 <tr><td>Terrain v5.5</td><td>Frozen. Chain inputs (264 MB) stay on the PC, not in git.</td></tr>
-<tr><td>Unity import (task 74)</td><td>Done in the work repo. Terrain Tools erosion runs but does not fix the south-west face, so the v5.5 heights are used.</td></tr>
-<tr><td>Fly-through, player build, Git LFS (task 75)</td><td><span class="chip test">Queued</span> Aerial mp4 30 to 40 s, a free-fly Windows build, LFS for terrain assets.</td></tr>
-<tr><td>Gaea A/B (task 69)</td><td>Optional. Free edition caps at 1024 and is non-commercial; Indie licence is $99, Steven's call.</td></tr>
-<tr><td>Ground materials (task 70)</td><td>On hold. Textures to come from image tools later; spend needs Steven.</td></tr>
+<tr><td>Unity import</td><td>Done in the work repo. Terrain Tools erosion runs but does not fix the south-west face, so the v5.5 heights are used.</td></tr>
+<tr><td>Fly-through, player build, Git LFS</td><td><span class="chip test">Queued</span> Aerial mp4 30 to 40 s, a free-fly Windows build, LFS for terrain assets.</td></tr>
+<tr><td>Gaea A/B</td><td>Optional, not run yet: waits on Gaea 2 Community being installed. Free edition caps at 1024 and is non-commercial; Indie licence is $99, Steven's call.</td></tr>
+<tr><td>Ground materials</td><td>On hold. Textures to come from image tools later; spend needs Steven.</td></tr>
 <tr><td>South-west valley face</td><td><span class="chip warn">Open</span> Needs 2 m lidar or Gaea. The v5.2 combed face stands.</td></tr></table>
 <p class="note needs-steven"><b>Waiting on Steven</b>Look score on the Unity import, spend approval for any paid generation, and a choice on Gaea Indie versus lidar for the south-west face.</p></section>
-<section id="review"><h2>For human review</h2><p>These are the images to judge. Click any image to open it large; arrow keys step through them. The previews are rendered in Blender from the v5.5 export; the Unity fly-through (task 75) replaces them.</p>
+<section id="review"><h2>For human review</h2><p>These are the images to judge. Click any image to open it large; arrow keys step through them. The previews are rendered in Blender from the v5.5 export; the Unity fly-through replaces them.</p>
 <h3 class="gh">Views</h3>{views}
 <h3 class="gh">Maps and masks</h3>{maps}
 <h3 class="gh">Castle crag, v5.4 against v5.5</h3>{val}</section>
 <section id="validation"><h2>Validation history</h2><p>A separate agent that did not build the terrain checks every version on the exported EXR and tiles, with its own measurements.</p>{hist}<h3>v5.5 checks</h3>{v55}</section>
-<section id="next"><h2>Next</h2><ol class="l"><li>Task 75: fly-through mp4, player build, LFS. Steven watches it and scores Look.</li><li>Decide the south-west face: lidar, Gaea Indie or keep.</li><li>Ground materials once spend is approved.</li><li>Streamed 1 km tile for Episode 01 (engine epic E7).</li></ol>
-<p class="small">Source: Production/Design/world-map/terrain-pass/README.md and validation-66 in the game repo; queue tasks 66 to 75 in the engine repo. The story so far, in the blog: <a href="blog/island-terrain.html">the island terrain, from real elevation data to Unity</a>, and the routes that stopped: <a href="blog/terrain-dead-ends.html">terrain dead ends</a>.</p></section>'''
+<section id="next"><h2>Next</h2><ol class="l"><li>Fly-through mp4, player build, LFS. Steven watches it and scores Look.</li><li>Decide the south-west face: lidar, Gaea Indie or keep.</li><li>Ground materials once spend is approved.</li><li>Streamed 1 km tile for Episode 01 (the streamed tile experiment).</li></ol>
+<p class="small">Source: Production/Design/world-map/terrain-pass/README.md and validation-66 in the game repo; the terrain tasks in the engine queue. The story so far, in the blog: <a href="blog/island-terrain.html">the island terrain, from real elevation data to Unity</a>, and the routes that stopped: <a href="blog/terrain-dead-ends.html">terrain dead ends</a>.</p></section>'''
     return page("Level and world: terrain", "world", " / Level and world: terrain", body, [("status", "Where it stands"), ("review", "For human review"), ("validation", "Validation history"), ("reference", "Design reference"), ("next", "Next")], "Terrain work in progress and review images")
 
 

@@ -35,7 +35,7 @@
    "scope": "Style guide, grade, palette, look keys and the image quality bar.",
    "anchor": "a-look",
    "summary": "Painterly key art is the style master; the photoreal canon is the reference for AAA materials, faces and light.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Lena</dd><dt>Judges</dt><dd>Astrid</dd><dt>Standard</dt><dd>S2 character sheets</dd><dt>Next</dt><dd><a href=\"#e1\">E1 Turnaround, head and hand sheets</a></dd><dt>See</dt><dd><a href=\"#style\">Style guide</a>; <a href=\"#characters\">Character images</a>; <a href=\"#environment\">Environment images</a>; <a href=\"#vehicles\">Vehicle images</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Lena</dd><dt>Judges</dt><dd>Astrid</dd><dt>Standard</dt><dd>Character sheets</dd><dt>Next</dt><dd><a href=\"#e1\">Turnaround, head and hand sheets</a></dd><dt>See</dt><dd><a href=\"#style\">Style guide</a>; <a href=\"#characters\">Character images</a>; <a href=\"#environment\">Environment images</a>; <a href=\"#vehicles\">Vehicle images</a></dd></dl>",
    "page": null
   },
   {
@@ -45,7 +45,7 @@
    "scope": "Volume, lights, fog and grading per scene.",
    "anchor": "a-light",
    "summary": "Fully photoreal render with a stylised post-process on top, tuned per tier. A look layer exists from the stylised phase. AAA needs physical light units, calibrated exposure and grade, and GI and reflection probes per cell.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Lena</dd><dt>Judges</dt><dd>Astrid, Tor</dd><dt>Standard</dt><dd>S6, S9</dd><dt>Next</dt><dd><a href=\"#e5\">E5 PBR materials, the hero at 3 tiers</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Lena</dd><dt>Judges</dt><dd>Astrid, Tor</dd><dt>Standard</dt><dd>Materials, quality tiers</dd><dt>Next</dt><dd><a href=\"#e5\">PBR materials, the hero at 3 tiers</a></dd></dl>",
    "page": null
   },
   {
@@ -54,8 +54,8 @@
    "name": "VFX",
    "scope": "Ora glow, particles and effects.",
    "anchor": "a-vfx",
-   "summary": "New craft. Ora glow, water, dust, fire and impacts as particle and shader systems, with a cost per tier. First job: the lantern's glow on the E5 hero.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Vera</dd><dt>Judges</dt><dd>Astrid, Tor</dd><dt>Next</dt><dd><a href=\"#e5\">E5 PBR materials, the hero at 3 tiers</a></dd></dl>",
+   "summary": "New craft. Ora glow, water, dust, fire and impacts as particle and shader systems, with a cost per tier. First job: the lantern's glow on the PBR materials hero.",
+   "facts_html": "<dl><dt>Builds</dt><dd>Vera</dd><dt>Judges</dt><dd>Astrid, Tor</dd><dt>Next</dt><dd><a href=\"#e5\">PBR materials, the hero at 3 tiers</a></dd></dl>",
    "page": null
   },
   {
@@ -65,7 +65,7 @@
    "scope": "Concept, clay, sheets and kits for Tomas, Ines, the King and Tally.",
    "anchor": "a-characters",
    "summary": "Canon plates, posters and 4K close-ups exist for all four characters. The intros and posters are being refreshed from the 4K faces, starting with the King. No game mesh yet; the first mesh test is under way. Vision: a grill-me harness that takes a character from interview to a game-ready preview, and later lets players create characters while playing.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Clara</dd><dt>Judges</dt><dd>Theo, Astrid</dd><dt>Standard</dt><dd>S5 mesh and UV, S6 materials</dd><dt>Next</dt><dd><a href=\"#e2\">E2 Mesh bake-off on the sheets</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Clara</dd><dt>Judges</dt><dd>Theo, Astrid</dd><dt>Standard</dt><dd>Mesh and UV, materials</dd><dt>Next</dt><dd><a href=\"#e2\">Mesh bake-off on the sheets</a></dd></dl>",
    "page": null
   },
   {
@@ -75,7 +75,7 @@
    "scope": "Face sculpt, expression sheets and (parked) blend shapes. Full pipeline test on Tomas.",
    "anchor": "a-rig",
    "summary": "A Rigify game skeleton from the stylised phase. AAA needs rig v2: twist and finger bones, jaw and eye bones, 52 face shapes, and head landmarks.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Tilda (standard), Clara</dd><dt>Judges</dt><dd>Tilda, Albin</dd><dt>Standard</dt><dd>S3 rig v2, S4 landmarks</dd><dt>Next</dt><dd><a href=\"#e3\">E3 Rig standard v2 and head landmarks</a></dd><dt>Now</dt><dd>Full facial pipeline test on Tomas: 30 expression frames, harness, 6 redo. Blend shapes parked. <a href=\"areas/faces.html\">Faces and rigging</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Tilda (standard), Clara</dd><dt>Judges</dt><dd>Tilda, Albin</dd><dt>Standard</dt><dd>Rig v2, head landmarks</dd><dt>Next</dt><dd><a href=\"#e3\">Rig standard v2 and head landmarks</a></dd><dt>Now</dt><dd>Full facial pipeline test on Tomas: 30 expression frames, harness, 6 redo. Blend shapes parked. <a href=\"areas/faces.html\">Faces and rigging</a></dd></dl>",
    "page": "areas/faces.html"
   },
   {
@@ -85,7 +85,7 @@
    "scope": "Rig, skin, clips and transitions, judged on the game's motion style.",
    "anchor": "a-anim",
    "summary": "Hand-keying with a judge loop was a dead end. The route now is prompted video and capture, retargeted onto the standard rig.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Alva</dd><dt>Judges</dt><dd>Albin, Tilda</dd><dt>Standard</dt><dd>Clip contracts (Tilda)</dd><dt>Next</dt><dd><a href=\"#e6\">E6 Face shapes and a video-driven clip</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Alva</dd><dt>Judges</dt><dd>Albin, Tilda</dd><dt>Standard</dt><dd>Clip contracts (Tilda)</dd><dt>Next</dt><dd><a href=\"#e6\">Face shapes and a video-driven clip</a></dd></dl>",
    "page": null
   },
   {
@@ -95,7 +95,7 @@
    "scope": "Prefab factory and placement: structures, landmarks, props, vehicles.",
    "anchor": "a-env",
    "summary": "Signature props per location are proposed. Grid kits come from procedural modules; loose props from prop sheets through image-to-3D.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Per (prefabs), Pia (placement)</dd><dt>Judges</dt><dd>Astrid, Theo</dd><dt>Standard</dt><dd>S7 prop sheets</dd><dt>Next</dt><dd><a href=\"#e4\">E4 Prop sheet standard and 5 props</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Per (prefabs), Pia (placement)</dd><dt>Judges</dt><dd>Astrid, Theo</dd><dt>Standard</dt><dd>Prop sheets</dd><dt>Next</dt><dd><a href=\"#e4\">Prop sheet standard and 5 props</a></dd></dl>",
    "page": null
   },
   {
@@ -105,7 +105,7 @@
    "scope": "Layout, terrain (frozen v5.5, in Unity) and fly-through captures.",
    "anchor": "a-world",
    "summary": "The Episode 01 beach was blocked out from a hand sketch. The map is 8 by 8 km, with the first 1 km opened first, in streamed 256 m cells.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Leo (layout), Sven (streaming)</dd><dt>Judges</dt><dd>Greta, Tor</dd><dt>Standard</dt><dd>S8 world grid and streaming</dd><dt>Now</dt><dd>Terrain v5.5 frozen and imported into Unity; fly-through and player build queued (task 75). <a href=\"areas/terrain.html\">Level and world: terrain</a></dd><dt>Next</dt><dd><a href=\"#e7\">E7 One streamed 1 km tile</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Leo (layout), Sven (streaming)</dd><dt>Judges</dt><dd>Greta, Tor</dd><dt>Standard</dt><dd>World grid and streaming</dd><dt>Now</dt><dd>Terrain v5.5 frozen and imported into Unity; fly-through and player build queued. <a href=\"areas/terrain.html\">Level and world: terrain</a></dd><dt>Next</dt><dd><a href=\"#e7\">One streamed 1 km tile</a></dd></dl>",
    "page": "areas/terrain.html"
   },
   {
@@ -115,7 +115,7 @@
    "scope": "Mechanics, systems, progression, playthrough bot.",
    "anchor": "a-design",
    "summary": "Controller, parkour gym and playthrough bot exist. Reach and step heights get re-measured on rig v2.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Daniel</dd><dt>Judges</dt><dd>Greta</dd><dt>Standard</dt><dd>Parkour metrics</dd><dt>Next</dt><dd><a href=\"#e3\">E3 Rig standard v2 and head landmarks</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Daniel</dd><dt>Judges</dt><dd>Greta</dd><dt>Standard</dt><dd>Parkour metrics</dd><dt>Next</dt><dd><a href=\"#e3\">Rig standard v2 and head landmarks</a></dd></dl>",
    "page": null
   },
   {
@@ -125,7 +125,7 @@
    "scope": "Lore, dialogue and how story reaches the player.",
    "anchor": "a-narrative",
    "summary": "Episode 01 outline and a facts file with milestones and secrets. Dialogue is scripted ahead and voiced as pre-generated audio.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Nora</dd><dt>Judges</dt><dd>Facts file</dd><dt>Standard</dt><dd>Line format with lip-sync</dd><dt>Next</dt><dd><a href=\"#e6\">E6 Face shapes and a video-driven clip</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Nora</dd><dt>Judges</dt><dd>Facts file</dd><dt>Standard</dt><dd>Line format with lip-sync</dd><dt>Next</dt><dd><a href=\"#e6\">Face shapes and a video-driven clip</a></dd></dl>",
    "page": null
   },
   {
@@ -156,7 +156,7 @@
    "scope": "Budgets, mobile proof, nightly reproducibility.",
    "anchor": "a-techart",
    "summary": "Budgets per tier proposed: 80k, 40k and 15k triangles per hero. One source asset, scaled by Unity to medium and mobile.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Theo, Tor</dd><dt>Judges</dt><dd>Tor</dd><dt>Standard</dt><dd>S1 scale, S5, S9 quality tiers</dd><dt>Next</dt><dd><a href=\"#e8\">E8 Mobile proof</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Theo, Tor</dd><dt>Judges</dt><dd>Tor</dd><dt>Standard</dt><dd>Scale, mesh and UV, quality tiers</dd><dt>Next</dt><dd><a href=\"#e8\">Mobile proof</a></dd></dl>",
    "page": null
   },
   {
@@ -165,7 +165,7 @@
    "name": "Engine and pipeline",
    "scope": "Job runner, budgets, reconciler, handover, harnesses.",
    "anchor": "a-engine",
-   "summary": "Steps 1 to 9 done. Next: the gate path fix (task 58) and the fresh dashboard (task 59).",
+   "summary": "Steps 1 to 9 done. Next: the input gate reads its queue from git, and the fresh dashboard.",
    "facts_html": "<dl><dt>Builds</dt><dd>Ingrid, Wilma</dd><dt>Judges</dt><dd>Tor</dd><dt>Standard</dt><dd>Twelve rules</dd><dt>Next</dt><dd><a href=\"#x-core\">Engine core</a></dd></dl>",
    "page": null
   }

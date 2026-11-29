@@ -2,7 +2,7 @@
  "title": "Dead end: rigging a face from generated pictures",
  "date": "2026-11-28",
  "seq": 2,
- "date_source": "Game repo git log of Production/Ideas/FaceTopology and face-topology-prompts.md, 2026-11-28 15:45 to 19:55 (scope decision); engine repo docs/skills/clay-face-topology.md; queue tasks 48, 51, 52.",
+ "date_source": "Game repo git log of Production/Ideas/FaceTopology and face-topology-prompts.md, 2026-11-28 (scope decision the same day); engine repo docs/skills/clay-face-topology.md; the queue.",
  "kind": "dead-end",
  "stage": "research",
  "areas": [
@@ -14,14 +14,14 @@
  "cover": "img/faces/tomas/topology-guide-v3.webp",
  "cover_alt": "Three clay busts of Tomas with a quad wireframe drawn over the skin",
  "cover_caption": "<b>Topology guide v3.</b> It looks like a mesh. It is a drawing: loops, poles and vertex counts can only be checked on a real mesh in Blender.",
- "lede": "On 28 November we tried to get a rig-ready face out of an image generator: topology drawn over clay busts, then expression sheets for three characters. The pictures could guide a modeller, but not replace one. Ines and the King were archived, the landmark check was blocked, and blend shapes are parked.",
+ "lede": "On 28 November, in about four hours, we tried to get a rig-ready face out of an image generator: topology drawn over clay busts, then expression sheets for three characters. The pictures could guide a modeller, but not replace one. Ines and the King were archived, the landmark check was blocked, and blend shapes are parked.",
  "body": [
   {
    "h": "The setting",
    "id": "setting"
   },
   "A game face that talks and emotes needs a mesh with the right topology and a set of blend shapes. The standard set is ARKit's 52. Each is the same mesh with moved vertices, so the neutral head must already have loops that follow the muscles around the eyes and mouth.",
-  "Steven, 28 November: \"character artist learns about face sculpting topology, requirements for blend shapes, prompt a template for image showing required face topology, apply to clay model face sheet, start with Tomas.\"",
+  "The brief: the character artist learns face sculpting topology and the requirements for blend shapes, prompts a template image showing the required topology, applies it to a clay face sheet, and starts with Tomas.",
   {
    "h": "Topology drawn by a generator",
    "id": "topology"
@@ -43,12 +43,12 @@
     "<b>Topology overlay v1.</b> Coloured lines: the template was changed to thin grey only."
    ]
   },
-  "Fresh sheet prompts v2 to v6 followed between 15:51 and 15:56. v4 came back with horizontal guide lines; v5 with a cap of hair and a side that was not orthographic; v6 asked for a true orthographic side and carved hair. Topology v3 was drawn on v6, and a fix for its eyes and mouth was written. No result of that fix is filed; the work moved to expression sheets the same afternoon.",
+  "Fresh sheet prompts v2 to v6 followed, five in five minutes. v4 came back with horizontal guide lines; v5 with a cap of hair and a side that was not orthographic; v6 asked for a true orthographic side and carved hair. Topology v3 was drawn on v6, and a fix for its eyes and mouth was written. No result of that fix is filed; the work moved to expression sheets the same afternoon.",
   {
    "h": "Expression sheets for three characters",
    "id": "sheets"
   },
-  "From 16:07, two sheets of twelve expressions each, for Tomas, Ines and the King, so the artist could sculpt the blend shapes from them. Tomas's first sheet A had five weak frames that went to a redo.",
+  "Next came two sheets of twelve expressions each, for Tomas, Ines and the King, so the artist could sculpt the blend shapes from them. Tomas's first sheet A had five weak frames that went to a redo.",
   {
    "fig": [
     "img/faces/tomas/calisthenics-a-v1.webp",
@@ -70,12 +70,12 @@
    "id": "blocked"
   },
   "A landmark model would have checked each frame by measurement: which eye is closed, which mouth corner is raised. It is blocked: the MediaPipe model returned 403 on the cloud and on the PC. Finding another source is an open item.",
-  "The other route to a rig, a mesh from images, has not started either. Task 48 (image to 3D in free tiers of Tripo, Meshy and Hunyuan3D, then retopology and a humanoid rig) was set up on 21 November and has no run recorded; the AAA plan's E2 mesh bake-off replaces it with a higher bar, and E3's rig standard can be written now, but fitting it waits for E2.",
+  "The other route to a rig, a mesh from images, has not started either. The image-to-3D task (free tiers of Tripo, Meshy and Hunyuan3D, then retopology and a humanoid rig) was set up on 21 November and has no run recorded; the AAA plan's mesh bake-off replaces it with a higher bar, and its rig standard can be written now, but fitting it waits for the bake-off.",
   {
    "h": "Archived and parked",
    "id": "archive"
   },
-  "Scope decision, Steven, 28 November: Tomas is the full facial pipeline test. Blend shapes are parked. Ines and the King are archived as learnings.",
+  "Steven's scope decision: Tomas is the full facial pipeline test. Blend shapes are parked. Ines and the King are archived as learnings.",
   {
    "fig": [
     "img/characters/ines-rigbase.webp",
@@ -111,7 +111,7 @@
   "engine repo: docs/skills/clay-face-topology.md",
   "game repo: Production/Design/prompts/face-topology-prompts.md (FACE-CLAY, FACE-TOPO, FACE CALISTHENICS, IRIS VERDICTS, SCOPE DECISION)",
   "game repo: Production/Ideas/FaceTopology/",
-  "engine repo: handover/queue/kindling-task-queue.md (tasks 48, 51, 52)"
+  "engine repo: handover/queue/kindling-task-queue.md (the mesh, rig and face tasks)"
  ],
  "see": [
   [

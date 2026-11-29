@@ -2,7 +2,7 @@
  "title": "Dead end: three stylised looks, each accepted and then replaced",
  "date": "2026-11-21",
  "seq": 1,
- "date_source": "Queue decisions of 2026-10-28 (comic ink, Paper-Riso, Paper-Ink), task 13 (accepted 2026-10-31) and 2026-11-21 (painterly key art as style master); 2026-11-25 (photoreal target).",
+ "date_source": "Queue decisions of 2026-10-28 (comic ink, Paper-Riso, Paper-Ink), the 3D transfer study (accepted 2026-10-31) and 2026-11-21 (painterly key art as style master); 2026-11-25 (photoreal target).",
  "kind": "dead-end",
  "stage": "look-development",
  "areas": [
@@ -12,7 +12,7 @@
  "card": "img/blog/stylised-looks-dead-end.webp",
  "cover": "img/hero-paperriso.webp",
  "cover_alt": "Paper-Riso cut-paper illustration of the hero standing in surf",
- "cover_caption": "<b>Paper-Riso.</b> Layered cut paper in fluorescent risograph overprint, no black outlines. Accepted on 28 October, replaced on 21 November.",
+ "cover_caption": "<b>Paper-Riso.</b> Layered cut paper in fluorescent risograph overprint, no black outlines. Accepted, then replaced by the painterly key art.",
  "lede": "A comic-ink style, then Paper-Riso cut paper, then a Paper-Ink blend were each accepted and later replaced. A plan for taking Paper-Ink into 3D was written and accepted, then superseded. The painterly key art became the style master on 21 November, and the photoreal track grew from it.",
  "body": [
   {
@@ -37,8 +37,8 @@
    "h": "A plan to take it into 3D",
    "id": "transfer"
   },
-  "Task 13 asked how realistic it was to carry Paper-Ink onto real 3D models before any art production. The answer: one shared screen-space look stack in Unity URP plus banded-toon paper materials; characters as 3D meshes with a toon shader and on-screen paper traits; terraces and houses as 3D slabs, with flat paper cards only for backdrop and framing.",
-  "The highest risks, to be tested first by a proof scene, were torn edges on 3D silhouettes and the paper grain. Steven accepted it on 31 October as a plan. The proof scene was not built.",
+  "A study asked how realistic it was to carry Paper-Ink onto real 3D models before any art production. The answer: one shared screen-space look stack in Unity URP plus banded-toon paper materials; characters as 3D meshes with a toon shader and on-screen paper traits; terraces and houses as 3D slabs, with flat paper cards only for backdrop and framing.",
+  "The highest risks, to be tested first by a proof scene, were torn edges on 3D silhouettes and the paper grain. Steven accepted it as a plan. The proof scene was not built.",
   {
    "h": "The turn",
    "id": "turn"
@@ -48,7 +48,7 @@
    "fig": [
     "img/concept-tomas.webp",
     "Painterly key art of Tomas holding a green-glowing lantern at dawn",
-    "<b>The painterly key art.</b> Style master since 21 November. Look at the light: warm dawn, lantern glow, soft edges, no outlines."
+    "<b>The painterly key art.</b> The style master. Look at the light: warm dawn, lantern glow, soft edges, no outlines."
    ]
   },
   "Pushing the King's master image toward the hero's key art lost what made him work. His original key art stayed the master.",
@@ -59,7 +59,7 @@
     "<b>The King's original key art.</b> Kept as his master after the restyle toward the hero failed."
    ]
   },
-  "On 25 November the target moved again, to fully photoreal AAA PBR with a stylised post-process on top. The Paper-Ink documents are superseded for 3D work and still need re-baselining (task 47).",
+  "On 25 November the target moved again, to fully photoreal AAA PBR with a stylised post-process on top. The Paper-Ink documents are superseded for 3D work and still need re-baselining.",
   {
    "h": "Why it ended",
    "id": "why"
@@ -77,7 +77,7 @@
   "Keep dead ends listed so nobody repeats them: the look families stay on the ledger."
  ],
  "sources": [
-  "engine repo: handover/queue/kindling-task-queue.md (decisions 2026-10-28, 2026-11-21, 2026-11-25; tasks 13, 47)",
+  "engine repo: handover/queue/kindling-task-queue.md (decisions 2026-10-28, 2026-11-21, 2026-11-25; the 3D transfer study)",
   "engine repo: reports/task13-2026-10-28.md, docs/paper-ink-3d-transfer.md",
   "game repo: Production/Design/style-guide-v4-draft.md"
  ],

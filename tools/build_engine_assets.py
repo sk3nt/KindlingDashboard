@@ -43,6 +43,7 @@ def build(kind, md, refdir, imgdir, title, lede, anchor):
     rows = []
     for iid, name, ref, desc in items:
         key = iid.lower()
+        name = re.sub(r"\s*\(E\d\)", " (props experiment)", name)  # experiment codes read as names on the site
         m = re.match(r"(\S+\.png) \(([^)]*)\)", ref)
         ph = re.match(r"photo (\S+) \(([^)]*)\)", ref)
         sheet_extra = ""

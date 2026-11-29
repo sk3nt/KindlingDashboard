@@ -2,7 +2,7 @@
  "title": "The island terrain: from real elevation data to 64 tiles in Unity",
  "date": "2026-11-27",
  "seq": 3,
- "date_source": "terrain-real/README.md (2026-11-26), terrain-pass/README.md (v5.5, 2026-11-27) and queue task 74 result (2026-11-27). The Discovery page says the import is of 28 November; the queue note is dated 27 November.",
+ "date_source": "terrain-real/README.md (26 November), terrain-pass/README.md (v5.5, 27 November) and the Unity import result in the engine queue (27 November).",
  "kind": "story",
  "stage": "validation",
  "areas": [
@@ -17,6 +17,59 @@
  "lede": "Real terrain from the Copernicus DEM was fitted into each landform of the 8 by 8 km design. One scripted pass then computed erosion, rivers, paths and ground materials. An agent that did not build it validated every version and failed v1 to v5.4; v5.5 was frozen and imported into Unity as 64 tiles with identical edges.",
  "body": [
   {
+   "h": "How the terrain is made",
+   "id": "pipeline"
+  },
+  "The island is not painted, and it is not an image from a generator. It is computed from real elevation data by scripts that run without a screen, in a fixed order, so any version can be rebuilt from the same inputs and checked with numbers. From the first real-data terrain to the frozen version took two days and nine versions of the scripted pass.",
+  {
+   "flow": {
+    "label": "The terrain pipeline, stage by stage",
+    "rows": true,
+    "steps": [
+     [
+      "Real elevation data",
+      "Patches of the Copernicus DEM (30 m), one per landform, fitted into the 8 by 8 km design blueprint and remapped to its height ranges.",
+      "Blender and Python, headless"
+     ],
+     [
+      "Scripted terrain pass",
+      "Locks the designed spots, then water and thermal erosion, streams, walking routes and eight ground materials. Fixed seeds: the same input gives the same terrain.",
+      "Headless Python: numpy, numba, scipy. About 3 minutes on 2 CPU cores, no GPU, no image generation, no paid tools"
+     ],
+     [
+      "Export",
+      "An EXR master in metres (4097 by 4097, about 2 m per pixel) and 64 tiles of 1 km: 16-bit height on one fixed range, splat weights for eight materials, masks (curvature, cavity, sun, wetness, path wear, slope, height above water, forest), vegetation density and water levels.",
+      "Edge texels shared with the neighbouring tile"
+     ],
+     [
+      "Independent validation",
+      "A separate agent that did not build the pass re-measures every version from the exported files: water flow, lake and pool levels, fords, route grades, landforms against the design.",
+      "Failed v1 to v5.4; nine versions in two days"
+     ],
+     [
+      "Unity import",
+      "Editor scripts drive Unity in batch mode: 64 terrain tiles with neighbours set, eight flat-colour placeholder layers, scripted Terrain Tools erosion over whole areas. Nobody clicks in the editor.",
+      "Unity 6, batch mode, in the work repo"
+     ],
+     [
+      "Gaea",
+      "Would run headlessly as a command-line build step, wrapped as a Kindling step, on inputs already prepared: a 2 km crop of the south-west valley and a whole-map input, each with a keep mask.",
+      "Not run: waits on Gaea 2 Community being installed",
+      "planned"
+     ]
+    ],
+    "caption": "<b>The pipeline.</b> Every stage runs without a person at the screen and writes files the next stage reads. The first five have run; Gaea is the plan for the one face the scripts could not make natural."
+   }
+  },
+  "Gaea is the industry terrain tool. It fits in one place: the south-west face of the valley, the only part where the scripted erosion still reads as artificial. The plan is to run it headlessly, as a command-line build step wrapped as a Kindling step like the others, and to keep everything measurable (water, routes, the locked spots) from the scripted pass through a keep mask. It has not run yet; the section on Gaea below says what it waits for. One catch: Gaea's own documentation says running it as a silent command-line processor from other tools needs the Professional or Enterprise edition, so a headless Gaea step means a licence above Community and Indie.",
+  {
+   "fig": [
+    "img/terrain/masks-strip.webp",
+    "Terrain masks computed from the height data",
+    "<b>Masks from the height data.</b> Curvature, cavity, sun exposure and wetness, computed by the pass, not painted. Vegetation and ground materials are driven by masks like these."
+   ]
+  },
+  {
    "h": "The setting",
    "id": "setting"
   },
@@ -28,12 +81,12 @@
     "<b>Design blueprint v5.</b> The layout every terrain version had to follow: coast, rivers, lake, castle on the north-east cliff edge."
    ]
   },
-  "The first attempt drew heightmaps with image generators. It failed and has its own post (terrain dead ends). On 26 November Steven asked to \"source a similar terrain from real heightmap data\".",
+  "The first attempt drew heightmaps with image generators. It failed and has its own post (terrain dead ends). The next attempt took the terrain from real elevation data instead.",
   {
    "h": "Real elevation data, per landform",
    "id": "real-data"
   },
-  "Built on 26 November in Blender, headless, and Python (Steven: \"do it now\"). Each landform got a real patch from the Copernicus DEM (30 m): the Maladeta massif for the mountains, Cap de Creus for the headland, the Monegros badlands for the golden hills, the Banyoles hills for the forest.",
+  "Built on 26 November in Blender, headless, and Python. Each landform got a real patch from the Copernicus DEM (30 m): the Maladeta massif for the mountains, Cap de Creus for the headland, the Monegros badlands for the golden hills, the Banyoles hills for the forest.",
   "Each patch was fitted into its region, its heights remapped to the design range (mountains 160 to 880 m, hills 110 to 330, headland 30 to 190, forest 40 to 160) and feathered into its neighbours. The data came through the browser on Steven's PC from the public AWS copy; the chat workspace has no route to the data portals.",
   "Kept exactly from the design: the coastline and sea, both rivers and their water levels, the waterfall escarpment, the plunge pool, the centre lake, the village (about 45 m), the castle cliff (about 99 m), the mesa (about 316 m) and the crater.",
   "The output: an EXR master in metres, 4097 by 4097 over 8 by 8 km (about 1.95 m per pixel), and 64 tiles of 1025 by 1025, 16-bit, all on one fixed range: 0 = -50 m, 65535 = 1000 m. Never normalised per tile.",
@@ -42,8 +95,8 @@
    "h": "One scripted pass, and a validator who did not build it",
    "id": "validation"
   },
-  "The pass (task 68) is headless Python with fixed seeds, about 3 minutes on two CPU cores, no image generation and no paid tools. It locks the designed spots; runs water erosion at three scales, then thermal erosion into scree; cuts streams wherever more than 0.25 km² drains, forced downhill; finds least-cost walking routes between the village, the castle and every faction lair; and paints eight ground materials from slope, wetness, scree and height.",
-  "An independent agent acting as Pia (task 66) re-measured every version from the exported EXR and tiles. It failed v1: a crest at 45.7 m blocked the waterfall so the river left through a side chute, the south-west river ran in a slot with walls up to 216 m, and the mesa, crater and castle cliff did not match the design. Two of the builder's own checks had been too weak to see this.",
+  "The pass locks the designed spots; runs water erosion at three scales, then thermal erosion into scree; cuts streams wherever more than 0.25 km² drains, forced downhill; finds least-cost walking routes between the village, the castle and every faction lair; and paints eight ground materials from slope, wetness, scree and height.",
+  "An independent agent acting as Pia re-measured every version from the exported EXR and tiles. It failed v1: a crest at 45.7 m blocked the waterfall so the river left through a side chute, the south-west river ran in a slot with walls up to 216 m, and the mesa, crater and castle cliff did not match the design. Two of the builder's own checks had been too weak to see this.",
   {
    "fig": [
     "img/terrain/hillshade-before.webp",
@@ -84,7 +137,7 @@
    "h": "Into Unity",
    "id": "unity"
   },
-  "Task 74 imported v5.5 into Unity: 64 tiles, every east-west edge identical, splat weights summing to 1.0000 per texel after one importer bug was fixed (alphamaps set before the asset was created were lost). Erosion over whole areas was scripted in Terrain Tools; water, routes, the bridge and the locked spots changed 0.000 m.",
+  "The Unity import brought v5.5 in: 64 tiles, every east-west edge identical, splat weights summing to 1.0000 per texel after one importer bug was fixed (alphamaps set before the asset was created were lost). Erosion over whole areas was scripted in Terrain Tools; water, routes, the bridge and the locked spots changed 0.000 m.",
   "The erosion itself did not improve the south-west face, so the v5.5 heights stand (terrain dead ends). Regenerating the splatmaps from new ground is blocked: the chain files are on Steven's PC, not in either repo.",
   {
    "fig": [
@@ -97,9 +150,16 @@
    "h": "Gaea, prepared and not yet run",
    "id": "gaea"
   },
-  "Steven asked to try Gaea, the industry terrain tool, on the south-west face first, then on the whole map. Inputs are in the game repo: a 2 km crop of the south-west valley with a keep mask for the water, and a whole-map input with a keep mask for water, routes and the locked spots (23 percent of the map). A Gaea graph is written: erosion, thermal, a light rivers node for gullies, combined with the original through the keep mask.",
+  "The plan is to try Gaea on the south-west face first, then on the whole map. Inputs are in the game repo: a 2 km crop of the south-west valley with a keep mask for the water, and a whole-map input with a keep mask for water, routes and the locked spots (23 percent of the map). A Gaea graph is written: erosion, thermal, a light rivers node for gullies, combined with the original through the keep mask.",
+  {
+   "fig": [
+    "img/terrain/gaea-keep-mask.webp",
+    "Whole-map keep mask for the Gaea run over the v5.2 hillshade",
+    "<b>The keep mask for the whole-map Gaea input.</b> Orange cells must come out unchanged: sea, water and 8 m around it, routes and 10 m either side, the locked spots. 23 percent of the map; Gaea may reshape the rest."
+   ]
+  },
   "Judging is set before the run: hillshade, two oblique renders, the west-face profile, gully spacing, no new closed basins, water cells unchanged, time spent. Pia and Astrid judge; Steven decides.",
-  "It has not run. Gaea Community is free but non-commercial and exports at most 1024 by 1024, too coarse for the whole map at 7.8 m per cell, and nothing made with it ships. Gaea Indie ($99, perpetual) builds the whole map at about 1 m per cell with commercial use (quadspinner.com, checked 2026-11-26). That purchase is Steven's call.",
+  "It has not run: it waits on Gaea 2 Community being installed on Steven's PC. Gaea Community is free but non-commercial and exports at most 1024 by 1024, too coarse for the whole map at 7.8 m per cell, and nothing made with it ships. Gaea Indie ($99, perpetual) builds the whole map at about 1 m per cell with commercial use (quadspinner.com, checked on 26 November). That purchase is Steven's call.",
   {
    "h": "What it means for a studio of 10 to 20",
    "id": "studio"
@@ -111,13 +171,13 @@
   "Height and water direction come from real data and scripts; generators only add the look.",
   "Credit every patch: modified Copernicus data needs a notice that begins \"produced using Copernicus WorldDEM-30 © DLR e.V.\" in the game credits.",
   "Write the judging criteria and the keep mask before an A/B, so it compares like for like.",
-  "Next: a fly-through, a free-fly player build and Git LFS (task 75)."
+  "Next: a fly-through, a free-fly player build and Git LFS for the terrain assets."
  ],
  "sources": [
   "game repo: Production/Design/world-map/terrain-real/README.md, scripts/compose_real_terrain.py",
   "game repo: Production/Design/world-map/terrain-pass/README.md, validation-66/",
   "game repo: Production/Design/world-map/gaea-ab/README.md",
-  "engine repo: handover/queue/kindling-task-queue.md (tasks 66, 67, 68, 69, 74, 75)"
+  "engine repo: handover/queue/kindling-task-queue.md (the terrain tasks: validation, real data, the pass, Gaea, the Unity import, the fly-through)"
  ],
  "see": [
   [

@@ -2,7 +2,7 @@
  "title": "Dead end: 33 rounds of hand-built animation with a judge",
  "date": "2026-11-21",
  "seq": 2,
- "date_source": "Rounds 2026-11-06 to 2026-11-09 in the queue (tasks 43, 44); task 44 parked by Steven in chat on 2026-11-21; task 45 written 2026-11-21; E9 added 2026-11-25.",
+ "date_source": "Rounds 2026-11-06 to 2026-11-09 in the queue; the loop parked on 2026-11-21, the prompted route written the same day; the side-view keyframe experiment added 2026-11-25.",
  "kind": "dead-end",
  "stage": "prototype",
  "areas": [
@@ -11,19 +11,19 @@
  ],
  "author": "Alva",
  "card": "img/blog/hand-keyed-animation-dead-end.webp",
- "lede": "An Animator agent built the hero's clips and an Animation Director judged them on measured contact sheets. Over 33 rounds and seven methods the score sat at 3 to 4 out of 10. On 21 November Steven called it: iterating on hand-built animation is a dead end.",
+ "lede": "An Animator agent built the hero's clips and an Animation Director judged them on measured contact sheets. Over 33 rounds in four days and seven methods the score sat at 3 to 4 out of 10. On 21 November Steven called it: iterating on hand-built animation is a dead end.",
  "body": [
   {
    "h": "The setting",
    "id": "setting"
   },
-  "After the first gameplay build on 6 November, Steven saw stiff, robotic motion, sliding feet, popping transitions, missing moves and \"walking backwards\". The two walking-backwards bugs (the body facing backward, the run moonwalking) were found and fixed first.",
+  "After the first gameplay build on 6 November, Steven saw stiff, robotic motion, sliding feet, popping transitions, missing moves and a hero who seemed to walk backwards. The two walking-backwards bugs (the body facing backward, the run moonwalking) were found and fixed first.",
   "Then the Animator rebuilt the clips to a checklist (sprint, land, a hand-plant vault, run start and stop) and an Animator controller built in batch: a locomotion blend of Idle, Run and Sprint at measured ground speeds of 4.84 and 7.41 m/s, an air blend, and land, mantle and vault one-shots.",
   {
    "h": "A judge, and seven methods",
    "id": "tried"
   },
-  "Steven approved an Animation Director role on 7 November and set its style: \"spiderman, assassin's creed\". It judged every round on contact sheets with measures: foot slip, blend pops, time to full speed.",
+  "Steven approved an Animation Director role and set its style references: Spider-Man and Assassin's Creed. It judged every round on contact sheets with measures: foot slip, blend pops, time to full speed.",
   "The methods, in order: hand-keyed clips; CMU motion capture retargeted; free CC0 clips on a mannequin; a mannequin built in code with a key-pose solver; filmed reference tracked with MediaPipe; Muybridge's 1887 sprinter and high jumper; and a closed-loop planar rotoscope.",
   {
    "chart": {
@@ -166,13 +166,13 @@
    "h": "The turn",
    "id": "turn"
   },
-  "Steven, 21 November: iterating on hand-built animation is a dead end; prompt simple animations instead. Task 44 was parked, and no further hand-keying loops run.",
+  "Steven's call: iterating on hand-built animation is a dead end; prompt simple animations instead. The judge loop was parked, and no further hand-keying loops run.",
   {
    "h": "What replaced it",
    "id": "next"
   },
-  "Part A of the new route (task 45, research, no spend) found that a hosted chain, image to MiniMax H3 video to Uthana Video-to-Motion, needs no self-built fit for the biped hero. Part B was estimated at about 3.80 US dollars and split into steps B1 to B5, each with its own small cap, run only after Steven approves that step (\"take it one step at a time\").",
-  "The same day Steven reordered the work: mesh and rig come before animation (task 48), because every motion tool needs a rigged canon character as input.",
+  "Part A of the new route (research, no spend) found that a hosted chain, image to MiniMax H3 video to Uthana Video-to-Motion, needs no self-built fit for the biped hero. Part B was estimated at about 3.80 US dollars and split into five steps, each with its own small cap, each run only after Steven approves it: one step at a time.",
+  "The same day Steven reordered the work: mesh and rig come before animation, because every motion tool needs a rigged canon character as input.",
   {
    "fig": [
     "img/characters/tomas-plate.webp",
@@ -180,8 +180,8 @@
     "<b>The canon plate.</b> The kind of input the new route starts from: an A-pose in flat light, for a mesh and a rig first."
    ]
   },
-  "On 25 November experiment E9 added a side-view keyframe route: an orthographic parkour corridor with the hero at each move's key poses, a generated video from those frames, and the motion rotoscoped onto the standard rig. Tilda writes a motion guide per move and judges every stage against it.",
-  "Nothing has been generated on this route yet. B1 waits for a rig that passes its deformation check; the video and motion credits are Steven's to approve.",
+  "On 25 November a new experiment added a side-view keyframe route: an orthographic parkour corridor with the hero at each move's key poses, a generated video from those frames, and the motion rotoscoped onto the standard rig. Tilda writes a motion guide per move and judges every stage against it.",
+  "Nothing has been generated on this route yet. The first step waits for a rig that passes its deformation check; the video and motion credits are Steven's to approve.",
   {
    "h": "What it means for a studio of 10 to 20",
    "id": "studio"
@@ -194,11 +194,11 @@
   "Break new spend into small capped steps, each ending in a scored result before the next is proposed."
  ],
  "sources": [
-  "engine repo: handover/queue/kindling-task-queue.md (tasks 43, 44, 45, 48, 61)",
+  "engine repo: handover/queue/kindling-task-queue.md (the animation tasks)",
   "engine repo: reports/task43-2026-11-06.md, reports/task44-2026-11-07.md, reports/task44-2026-11-08-different-approach.md",
   "engine repo: reports/task44/director-r*.json (scores in the chart)",
   "engine repo: proposals/animator-agent.md, proposals/animation-director.md, docs/skills/gait.md, docs/skills/motion-craft.md",
-  "engine repo: docs/rotoscope-plan.md, docs/aaa-workflow-plan.md (E6, E9)"
+  "engine repo: docs/rotoscope-plan.md, docs/aaa-workflow-plan.md (face shapes, motion keyframes)"
  ],
  "see": [
   [

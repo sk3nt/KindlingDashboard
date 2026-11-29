@@ -539,7 +539,7 @@ ol.stages .st{display:flex;width:max-content}
 .author div{flex:1;min-width:0}
 .author b{display:block;color:#fff;font-size:17px}
 .author span{color:#AEB7B2;font-size:15px}
-.author a.team{font-size:15px;white-space:nowrap;padding:10px 0}
+.author a.team{display:block;flex:none;margin:0;gap:0;font-size:15px;white-space:nowrap;padding:10px 0}
 .hero{margin:0 0 40px;width:min(1300px,calc(100vw - 36px));position:relative;left:50%;transform:translateX(-50%)}
 .hero img{width:100%;max-height:82vh;object-fit:contain;background:#1B2125;border-radius:4px}
 .hero figcaption{max-width:960px;margin:8px auto 0}
@@ -723,3 +723,34 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 @media (max-width:760px){.flow ol{grid-template-columns:minmax(0,1fr);gap:26px;padding:12px}.flow li+li::before{left:50%;top:-24px;transform:translateX(-50%);border:9px solid transparent;border-top:12px solid #AEB7B2}}
 .chartscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 @media (max-width:760px){.chartscroll .chartsvg{min-width:620px}}
+
+/* ---------- reading layout: one axis for text and images ----------
+   Images run up to --media wide; text, headings, captions and lists sit in a centred column of --read
+   (about 75 characters at 18 px), on the same centre line as the images, never pinned to the image's left edge. */
+.t-article{--read:760px;--media:1100px}
+.t-article .shell{max-width:calc(var(--media) + 56px)}
+.t-article main{max-width:var(--media)}
+.t-article .band-in{max-width:calc(var(--read) + 56px)}
+.t-article main :is(p,h2,h3,h4,ul,ol,dl,figcaption,.note,.author,.pn,.verdict),
+.t-article main>section>p,.t-article main>p,.t-article .hero figcaption,.t-article .sfig figcaption,.t-article .sblock figcaption{max-width:var(--read);margin-left:auto;margin-right:auto}
+.t-article main :is(.flow,.chart) :is(li,p){max-width:none}
+.t-article main .flow:not(.rows) ol{max-width:none}
+.t-article main .chart figcaption{margin-top:12px}
+.t-article main .flow ol{margin:0 auto}
+.t-article main .pair :is(ol,ul),.t-article main .gal :is(ol,ul){max-width:none}
+.t-article .finding{max-width:var(--read);margin-left:auto!important;margin-right:auto!important}
+.t-article ul.keyl{margin:10px auto 0}
+/* the pipeline diagram: one stage per row at every width, numbered, on the reading column */
+.flow.rows ol{grid-template-columns:minmax(0,1fr)!important;gap:0;max-width:var(--read,760px);counter-reset:fl;padding:18px 18px 18px 18px}
+.flow.rows li{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:16px;border-top:0;border-left:0;background:none;padding:0 0 22px;counter-increment:fl}
+.flow.rows li::before{content:counter(fl);grid-row:1/span 3;width:36px;height:36px;border-radius:50%;background:var(--ember);color:#22292E;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.flow.rows li+li::before{position:relative;left:auto;top:auto;transform:none;border:0}
+.flow.rows li::after{content:"";position:absolute;left:17px;top:36px;bottom:0;width:2px;background:#5A646B}
+.flow.rows li:last-child{padding-bottom:4px}.flow.rows li:last-child::after{display:none}
+.flow.rows li b{grid-column:2;margin:5px 0 4px;font-size:17px}
+.flow.rows li span{grid-column:2}
+.flow.rows li .fm{grid-column:2;display:block;font-style:normal;font-size:14px;color:#E6B54A;margin-top:6px}
+.flow.rows li.planned::before{background:none;border:2px dashed #AEB7B2;color:#C9D0CC;width:32px;height:32px}
+.flow.rows li.planned b{color:#E3E6E3}
+.flow.rows .fpl{display:inline-block;font-style:normal;font-weight:700;font-size:12.5px;margin-left:10px;padding:2px 8px;border:1px dashed #AEB7B2;border-radius:3px;color:#C9D0CC;vertical-align:2px}
+@media (max-width:760px){.flow.rows ol{padding:14px 10px}.flow.rows li{grid-template-columns:36px minmax(0,1fr);column-gap:12px}.flow.rows li::before{width:30px;height:30px;font-size:15px}.flow.rows li::after{left:14px;top:30px}.flow.rows li+li::before{left:auto;top:auto;transform:none;border:0}.flow.rows li.planned::before{width:26px;height:26px}}

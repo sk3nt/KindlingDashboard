@@ -19,7 +19,7 @@ GROUPS = [
     ("Accents: textiles and flowers", "Small, saturated, and few. In the square they cover about 8 percent of the frame.", [
         ("Cloth teal", "#0F4B52"), ("Cloth orange", "#AF571A"), ("Cloth magenta", "#8E1449"), ("Cloth mustard", "#BE8610"),
         ("Cloth blue", "#204E77"), ("Banner red", "#9A2329"), ("Bougainvillea", "#541C2D"), ("Paper lantern", "#B88E67")]),
-    ("Royal: the King and the castle", "Fixed from the King poster Steven approved on 27 November: lit cloth at dawn. Only for the King's costume, banners and the castle.", [
+    ("Royal: the King and the castle", "Fixed from the King poster Steven approved: lit cloth at dawn. Only for the King's costume, banners and the castle.", [
         ("Royal red", "#8A311F"), ("Ruff red-orange", "#B75944"), ("Feather orange", "#E9914B"), ("Royal gold", "#BE8610"),
         ("Royal blue", "#334B63"), ("Royal teal", "#325F63")]),
     ("Ora: the one magic colour", "Only for Ora light: Tomas's lantern, Tally's core and LED, the King's gem. Measured from the canon lantern plate.", [
@@ -41,9 +41,9 @@ LCOMMON = re.search(r"^COMMON: (.*)$", LTXT, re.M).group(1)
 LOOKS = [(m.group(1), m.group(2), m.group(3)) for m in re.finditer(r"^([A-D]): ([^.]+)\. (.*)$", LTXT, re.M)]
 _s1 = re.search(r"^S1 \(([^)]*)\): (.*)$", LTXT, re.M)
 if _s1:
-    LOOKS.append(("S1", "Ora optics test", _s1.group(2) + " (" + _s1.group(1).split(";", 1)[-1].strip() + ")"))
+    LOOKS.append(("Signature", "Ora optics test", _s1.group(2) + " (" + _s1.group(1).split(";", 1)[-1].strip() + ")"))
 LNOTE = {"A": "Recommended base: cheap in Unity (bloom, halation, grade, grain).", "C": "Recommended story layer on top of A: the struggling and thriving village.",
-         "B": "Risk: washed out on bright screens; ledges lose contrast.", "D": "Strongest identity, hardest to build.", "S1": "Tests the Ora signature, not a grade."}
+         "B": "Risk: washed out on bright screens; ledges lose contrast.", "D": "Strongest identity, hardest to build.", "Signature": "Tests the Ora signature, not a grade."}
 SIGNATURE = [
     ("First light", "The world lives mostly in dawn and the golden hour, because Tomas carries the first light. Midday and night are rare and meaningful."),
     ("Ora has its own optics", "Ora green is the only saturated light, with its own halo, flicker and green caustics on nearby stone; nothing else glows like it."),
@@ -70,14 +70,14 @@ MISSING = [
     ("Value and readability", "Where the darkest and lightest values sit, so the player, the path and the next climbable edge always read first."),
     ("Gameplay cues", "One visual language for what can be climbed, used or picked up, and for danger, so no on-screen markers are needed."),
     ("Scale", "Doors, steps, ledges and ropes sized to the 1.80 m hero and the parkour moves (with Daniel)."),
-    ("Materials", "The material library (S6): which stone, plaster, timber, metal and cloth, wear levels and texel density per tier."),
+    ("Materials", "The material library: which stone, plaster, timber, metal and cloth, wear levels and texel density per tier."),
     ("Camera and lens", "Game camera field of view and height versus the cinematic look of the film frames."),
     ("VFX", "How Ora glow, dust, water, fire and impacts look (Vera)."),
     ("Bystanders", "Villagers dressed in muted colours so the four main characters stand out."),
     ("Reference boards", "Approved and rejected images for each rule, side by side."),
     ("UI and type", "Later, once there is a game to put it on."),
 ]
-DONT = ["Stock game props: barrels, crates, sacks, chests (Steven, 2026-11-25)", "Neon or fully saturated colour over large areas", "Grey, cold or blue-hour light", "Green used for anything that is not Ora",
+DONT = ["Stock game props: barrels, crates, sacks, chests", "Neon or fully saturated colour over large areas", "Grey, cold or blue-hour light", "Green used for anything that is not Ora",
         "Repeated banner sets across locations", "Text, signs or logos in the world"]
 
 
@@ -119,7 +119,7 @@ SECTION = f'''<!--style:start-->
   <p class="o" style="margin-top:12px"><b>Stays the same in every key:</b></p><ul class="srules">{consts}</ul>
   <h3 class="ch3">Still to write</h3><ul class="srules">{missing}</ul>
   <div class="todo"><h3 class="ch3">Next to do</h3><ol class="nexts">
-    <li><b>Steven generates directions A to D and S1</b> on the village square plate, then picks one (or a mix).</li>
+    <li><b>Steven generates directions A to D and the Ora optics test</b> on the village square plate, then picks one (or a mix).</li>
     <li><b>Steven approves or changes the palette and rules.</b></li>
     <li><b>Astrid writes the first look keys:</b> night and the castle first (most different from the base), then the struggling and thriving village.</li>
     <li><b>Write it into the repo style guide</b> (a gated file: Steven accepts the change, and earlier gate results are re-run).</li>

@@ -2,40 +2,40 @@
  "title": "Dead end: the hover quad, the hover bike and the skimmer",
  "date": "2026-11-27",
  "seq": 2,
- "date_source": "Game repo git log of Production/Ideas/Vehicles and vehicle-prompts.md, 27 November 18:00 to 19:29.",
+ "date_source": "Game repo git log of Production/Ideas/Vehicles and vehicle-prompts.md, 27 November.",
  "kind": "dead-end",
  "stage": "look-development",
  "areas": [
   "env",
   "look"
  ],
- "author": "Ingrid",
+ "author": "Viktor",
  "card": "img/blog/vehicles-dead-end.webp",
  "cover": "img/vehicles/hoverquad_concept_v1-bug-pads-rejected.webp",
  "cover_alt": "Hover quad concept v1 on hover pads, rejected",
- "cover_caption": "<b>Hover quad v1, rejected</b> (27 November, 18:00): \"looks too much like a bug, don't like the hoverpads\".",
- "lede": "Seven vehicle concepts in an hour and a half on 27 November, most a fix of the one before, and each still a human vehicle with an alien finish. Steven stopped it: \"forget my feedback, start from scratch\".",
+ "cover_caption": "<b>Hover quad v1, rejected.</b> It read as a bug, and the hover pads did not work: the next version had to use downward-facing jets.",
+ "lede": "Seven vehicle concepts in an hour and a half, most a fix of the one before, and each still a human vehicle with an alien finish. Steven stopped it and called for a fresh start.",
  "body": [
   {
    "h": "The setting",
    "id": "setting"
   },
-  "The lore came first (Steven, 25 November): the vehicles were made by the same aliens as Tally and left behind on Earth. On 26 November: they hover, powered by Ora, with no wheels or legs.",
+  "The lore came first: the vehicles were made by the same aliens as Tally and left behind on Earth. Then the rule for how they move: they hover, powered by Ora, with no wheels or legs.",
   "The first design started where a player might expect: a quad bike for zone 1, in Tally's design language.",
   {
    "h": "What we tried, in order",
    "id": "tried"
   },
-  "18:00, hover quad v1, on hover pads. Steven: \"looks too much like a bug, don't like the hoverpads. make them look like downward facing jets\".",
-  "v2 replaced the pads with downward-facing jets and a compact body. Steven: \"kind of, but less blobby\".",
+  "Hover quad v1 floated on hover pads. Rejected: it looked too much like a bug, and the pads had to become downward-facing jets.",
+  "v2 replaced the pads with downward-facing jets and a compact body. Closer, but too blobby.",
   {
    "fig": [
     "img/vehicles/hoverquad_concept_v2-jets-blobby.webp",
     "Hover quad concept v2 with downward jets",
-    "<b>Hover quad v2.</b> Jets instead of pads. Still a quad bike: \"less blobby\"."
+    "<b>Hover quad v2.</b> Jets instead of pads. Still a quad bike, and still blobby."
    ]
   },
-  "v3 tightened the shells and feature lines. Steven asked for \"more like a motorbike, with jets as wheels\", then chose option b: the quad stays in zone 1 as a four-jet ATV, and a motorbike goes to zone 2.",
+  "v3 tightened the shells and feature lines. The next call was more like a motorbike, with jets as wheels; the choice that followed kept the quad in zone 1 as a four-jet ATV and sent a motorbike to zone 2.",
   {
    "fig": [
     "img/vehicles/hoverquad_concept_v3-atv-jetwheels.webp",
@@ -50,7 +50,7 @@
     "<b>Hover bike v1</b>, zone 2: the motorbike with jets as wheels."
    ]
   },
-  "v4 gave the quad its own streamlined style: Tally's materials, polished chrome, small Ora jets, shown hovering. Then the direction changed: \"it's alien tech so should not resemble human vehicles\".",
+  "v4 gave the quad its own streamlined style: Tally's materials, polished chrome, small Ora jets, shown hovering. Then the direction changed: the craft are alien technology and must not resemble human vehicles.",
   {
    "fig": [
     "img/vehicles/hoverquad_concept_v4-style3.webp",
@@ -63,7 +63,7 @@
    "fig": [
     "img/vehicles/skimmer_concept_v1-alien-rejected.webp",
     "Skimmer concept v1, an arrowhead hull, rejected",
-    "<b>Skimmer v1, rejected.</b> The first alien form. After it Steven started from scratch."
+    "<b>Skimmer v1, rejected.</b> The first alien form. After it the design started from scratch."
    ]
   },
   {
@@ -71,7 +71,7 @@
    "id": "why"
   },
   "The concepts were fixes of the ones before, so each kept the human vehicle underneath: a quad, then a bike, then a hull to sit astride. The feedback went from pads to jets to shells to finish, never back to the premise. The lore said alien; the starting point said quad bike.",
-  "The fresh start kept the lore and reset the design: one sheet of nine different one-rider craft. It gave five picks in one round (vehicles post).",
+  "The fresh start kept the lore and reset the design: one sheet of nine different one-rider craft. It gave five picks in one round (vehicles post). The vehicle work so far was done by the integrator; it now passes to Viktor, the proposed vehicle artist.",
   {
    "h": "What it means for a studio of 10 to 20",
    "id": "studio"
@@ -85,7 +85,7 @@
  ],
  "sources": [
   "game repo: Production/Design/prompts/vehicle-prompts.md (QB-CONCEPT, SB-CONCEPT, design language v4)",
-  "game repo: git log of Production/Ideas/Vehicles, 2026-11-27"
+  "game repo: git log of Production/Ideas/Vehicles (27 November)"
  ],
  "see": [
   [

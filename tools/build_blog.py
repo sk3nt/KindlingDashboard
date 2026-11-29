@@ -36,8 +36,9 @@ BYSLUG = {a["slug"]: a for a in ARTS}
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 AVC = ["#F08A4B", "#E6B54A", "#8FC6A2", "#9DB9D6", "#D6A6C9", "#C9D0CC", "#E9A68A", "#B9C98A"]
 FAMILY = {"area": "Game dev area", "stage": "Stage", "kind": "Kind"}
-# Author card lines that say more than the craft name (Steven, 2026-11-29: posts with no other persona owner are Ingrid's).
-CARD_LINE = {"Ingrid": "Integrator: core rules, contracts between agent streams, dashboard, budgets, reconciler; coordinates the other agents."}
+# Author card lines that say more than the craft name. Posts with no other persona owner are Ingrid's.
+CARD_LINE = {"Ingrid": "Integrator: core rules, contracts between agent streams, dashboard, budgets, reconciler; coordinates the other agents.",
+             "Viktor": "Vehicle artist (proposed): the makers' craft, one for each faction."}
 
 
 # ---------------------------------------------------------------- people
@@ -129,9 +130,18 @@ def chart(c):
 
 
 def flow(f):
-    """A sequence drawn as steps with arrows (only for content that is a real sequence): [[title, line], ...]."""
-    li = "".join(f"<li><b>{E(s)}</b><span>{d}</span></li>" for s, d in f["steps"])
-    return f'<figure class="sfig flow"><ol aria-label="{E(f["label"])}">{li}</ol><figcaption>{f["caption"]}</figcaption></figure>'
+    """A sequence drawn as steps with arrows (only for content that is a real sequence): [[title, line], ...].
+    A step may add a third item (tools, run time: a short line under it) and a fourth, "planned", for a stage that has
+    not run (drawn dashed, labelled). "rows": true draws one stage per row at every width (a pipeline diagram)."""
+    def li(st):
+        s, d = st[0], st[1]
+        meta = f'<em class="fm">{st[2]}</em>' if len(st) > 2 and st[2] else ""
+        pl = len(st) > 3 and st[3] == "planned"
+        tag = '<i class="fpl">Planned, not run yet</i>' if pl else ""
+        return f'<li{" class=\"planned\"" if pl else ""}><b>{E(s)}{tag}</b><span>{d}</span>{meta}</li>'
+    items = "".join(li(st) for st in f["steps"])
+    cls = "sfig flow rows" if f.get("rows") else "sfig flow"
+    return f'<figure class="{cls}"><ol aria-label="{E(f["label"])}">{items}</ol><figcaption>{f["caption"]}</figcaption></figure>'
 
 
 def body_html(a):

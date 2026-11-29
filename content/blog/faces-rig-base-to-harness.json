@@ -27,7 +27,7 @@
    "h": "A rig base per character",
    "id": "rig-base"
   },
-  "Steven: hair tied back, consistent studio light. So each character's approved 4K close-up got one edit, run once and checked for likeness: neutral expression, hair tied back, flat shadow-free light, mid-grey backdrop, neutral white balance.",
+  "The direction was hair tied back and consistent studio light. So each character's approved 4K close-up got one edit, run once and checked for likeness: neutral expression, hair tied back, flat shadow-free light, mid-grey backdrop, neutral white balance.",
   "This copies what professional face-capture rigs do. ICT FlashMob uses six diffused ring flashes at 1 m for evenly distributed highlights; Digital Emily used flat cross-polarised light. Hair over the brows, forehead and ears hides the shapes, and sunset light changes the shading from frame to frame.",
   {
    "block": "FACES_SOURCES"
@@ -46,7 +46,7 @@
   {
    "block": "FACES_WINKS"
   },
-  "Scope (Steven, 28 November): Tomas is the full facial pipeline test.",
+  "Scope: Tomas is the full facial pipeline test.",
   {
    "h": "A harness for the drift",
    "id": "harness"

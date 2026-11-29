@@ -2,7 +2,7 @@
  "title": "Building the engine and its team of AI persona agents",
  "date": "2026-11-25",
  "seq": 1,
- "date_source": "Step reports 2026-10-25 to 2026-11-02; input gate accepted 2026-10-31; greybox judges task 42 (last update 2026-11-05); handover moved to git on 2026-11-25.",
+ "date_source": "Step reports 2026-10-25 to 2026-11-02; input gate accepted 2026-10-31; greybox judges (last update 2026-11-05); handover moved to git on 2026-11-25.",
  "kind": "story",
  "stage": "tooling",
  "areas": [
@@ -30,17 +30,17 @@
    "fig": [
     "img/dev-thumb.webp",
     "The Development page on 25 November: task counts, the AAA PBR experiments and the engine build order",
-    "<b>The Development page, 25 November.</b> Look at the engine build order on the right: every step links to its completion report."
+    "<b>The Development page.</b> Look at the engine build order on the right: every step links to its completion report."
    ]
   },
   "Every step has a completion report in the engine repo, from step 1 on 25 October to step 9 on 2 November, each with its starting commits, job id and raw evidence.",
   "Three rules shaped everything after. Main is read-only to every agent: Kindling builds in its own work repo on <code>kindling/work</code>, and Steven merges with one click. Budgets are enforced before dispatch: hard ceiling, warn-and-hold, per-run caps, and unreadable spend means hold. Missing or partial input stops with one clear reason, and a blocked step is a first-class result in the morning report.",
-  "One part did not last. The first local dashboard, with its board, review pane and merge button, was retired on 25 November (Steven: \"forget the old dashboard, we'll start fresh\"). Its job runner and merge functions now run from their CLIs until dashboard v2 (task 59) exists.",
+  "One part did not last. The first local dashboard, with its board, review pane and merge button, was retired on 25 November for a fresh start. Its job runner and merge functions now run from their CLIs until the second dashboard exists.",
   {
    "h": "A gate before any money is spent",
    "id": "gate"
   },
-  "Steven, 28 October: each generation must yield the most valuable outcome, so the input must be the best possible before any paid work.",
+  "The decision behind it: each generation must yield the most valuable outcome, so the input must be the best possible before any paid work.",
   "The answer was an input gate. It runs a nine-item readiness checklist on a request file and writes a gate result. The cost estimate refuses to run (hold, <code>input_not_ready</code>) unless that result passed and the request, the style guide version and the checker version still match.",
   "A follow-up made an Art Director judge item 9: one Claude Sonnet review per request, run only after items 1 to 8 pass and Steven approves the estimate. The judge can only add defects; a mechanical fail always fails.",
   {
@@ -72,13 +72,13 @@
    }
   },
   "A facts file scopes the story to milestones. Secrets fail closed until they are revealed, and a test request that leaked a story secret was refused.",
-  "On the day it was built, the real village request failed item 1: its brief was still awaiting approval in the queue. The passing run was shown in a sandbox with a fixture copy of the queue, labelled as a fixture. Steven accepted the gate on 31 October.",
+  "On the day it was built, the real village request failed item 1: its brief was still awaiting approval in the queue. The passing run was shown in a sandbox with a fixture copy of the queue, labelled as a fixture. Steven accepted the gate.",
   {
    "h": "From a voice note to a task in git",
    "id": "handover"
   },
   "Steven often directs the work by voice from his phone, talking to the chat integrator. Until 25 November the handover went through a Google Drive folder. Since then it goes through git.",
-  "The task queue (<code>handover/queue/kindling-task-queue.md</code>) is read first at the start of every session, after a fast-forward pull. Specs and prompts arrive in <code>handover/inbox/</code>. Lore, design notes, prompts and sketches go straight to the game repo under <code>Production/</code>. Steven's decisions reach the builders with their date and his words.",
+  "The task queue (<code>handover/queue/kindling-task-queue.md</code>) is read first at the start of every session, after a fast-forward pull. Specs and prompts arrive in <code>handover/inbox/</code>. Lore, design notes, prompts and sketches go straight to the game repo under <code>Production/</code>. Steven's decisions reach the builders in writing.",
   {
    "flow": {
     "label": "The handover, in order",
@@ -100,16 +100,16 @@
       "Pulls fast-forward only at the start of every session, reads the queue first."
      ]
     ],
-    "caption": "<b>From a voice note to a task in git.</b> One written place, read first every session. Since 25 November it replaced the Google Drive folder."
+    "caption": "<b>From a voice note to a task in git.</b> One written place, read first every session. It replaced the Google Drive folder."
    }
   },
   "Pushes are narrow. The chat integrator pushes only <code>handover/</code> and <code>docs/</code> in the engine repo, <code>Production/</code> in the game repo, and this website's repo. Claude Code pushes only its own queue notes and status fields, one commit per task update.",
-  "The move had one loose end: the input gate still read its queue from Google Drive, so a fix was queued (task 58).",
+  "The move had one loose end: the input gate still read its queue from Google Drive, so a fix was queued.",
   {
    "h": "Judges, not self-assessment",
    "id": "judges"
   },
-  "Steven, 2 November: the design and art directors should grade the greybox on how well it matches the canon concept art of the village, with an iterative loop to raise their scores.",
+  "The brief: the design and art directors grade the greybox on how well it matches the canon concept art of the village, with an iterative loop to raise their scores.",
   {
    "fig": [
     "img/environment/v0.webp",
@@ -174,7 +174,7 @@
     "caption": "<b>Judge scores, first live loop on the real work repo.</b> Look at round 3: the two judges move in opposite directions. Scores did not rise steadily, so the loop now reverts to the best round."
    }
   },
-  "Steven's direction (\"no clear town square ... path to castle should be more sloping\") became hard checks the loop cannot argue with: a 24 by 24 m town square on the route and a minimum street width. An early fly-through camera sat inside geometry; it now follows the real route and never glides through walls. At Steven's request the blockout moved from cube primitives to simple organic shapes, modelled in Blender headless and instanced from a shared kit.",
+  "Steven's direction (a clear town square, a more sloping path to the castle) became hard checks the loop cannot argue with: a 24 by 24 m town square on the route and a minimum street width. An early fly-through camera sat inside geometry; it now follows the real route and never glides through walls. At Steven's request the blockout moved from cube primitives to simple organic shapes, modelled in Blender headless and instanced from a shared kit.",
   {
    "h": "What it means for a studio of 10 to 20",
    "id": "studio"
@@ -186,13 +186,13 @@
   "Done means a real end-to-end run with pasted evidence; unit tests are never enough.",
   "Spend after the gate, not before. Generators are rented: the engine owns the tickets, gates and ingest, not the models.",
   "One place to read, one fast-forward pull at session start. If a pull is not a fast-forward, stop and ask; never stash, reset or force.",
-  "Steven's words become hard checks the loop cannot argue with. Canon wins over sketches and briefs; every conflict is logged for him.",
+  "The creative director's calls become hard checks the loop cannot argue with. Canon wins over sketches and briefs; every conflict is logged for him.",
   "Fail closed: missing input stops with one clear reason, and a blocked step is a result, not a silence."
  ],
  "sources": [
   "engine repo: reports/step1-2026-10-25.md to reports/step9-2026-11-02.md",
   "engine repo: CLAUDE.md (twelve rules, implementation order, handover)",
-  "engine repo: handover/queue/kindling-task-queue.md (tasks 12, 41, 42, 58, 59; decisions 2026-11-25)",
+  "engine repo: handover/queue/kindling-task-queue.md (the input gate, greybox judge, handover and dashboard tasks; decisions of 25 November)",
   "engine repo: reports/input-gate-2026-10-28.md, reports/art-director-2026-10-28.md",
   "engine repo: docs/input-quality-gate-spec.md",
   "engine repo: reports/greybox-judges-2026-11-02.md, reports/step10a-2026-11-02.md"
