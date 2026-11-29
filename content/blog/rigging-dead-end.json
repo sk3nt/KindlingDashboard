@@ -2,7 +2,7 @@
  "title": "Dead end: rigging a face from generated pictures",
  "date": "2026-11-28",
  "seq": 2,
- "date_source": "Game repo git log of Production/Characters/Tomas/face and face-topology-prompts.md, 2026-11-28 (scope decision the same day); engine repo docs/skills/clay-face-topology.md; the queue.",
+ "date_source": "Game repo git log of Production/Characters/Tomas/face and face-topology-prompts.md, 2026-11-28 (scope decision the same day); engine repo docs/skills/clara-face-topology.md; the queue.",
  "kind": "dead-end",
  "stage": "research",
  "areas": [
@@ -33,8 +33,8 @@
   {
    "fig": [
     "img/faces/tomas/clay-sheet-v1.webp",
-    "Clay face sheet v1: two front views and a three-quarter, no side profile",
-    "<b>Clay face sheet v1.</b> Look at the first two busts: both front views. The side profile is missing."
+    "Face topology sheet v1: two front views and a three-quarter, no side profile",
+    "<b>Face topology sheet v1.</b> Look at the first two busts: both front views. The side profile is missing."
    ]
   },
   "The first topology overlay came back in colour, so the template was changed to a grey wireframe only.",
@@ -58,7 +58,7 @@
     "<b>Tomas, sheet A v1.</b> Frames 2, 3, 4, 7 and 10 were weak and went to a redo."
    ]
   },
-  "The Art Director judge (Iris in the prompt file) gave redo frames on every v2 sheet. The King drifted most in likeness: darker, mottled skin and a narrower face, and his hat dropped on sheet A. On the B sheets the two wink frames closed the same eye. Framing and grid layout were inconsistent, and some labels differed from the ARKit names.",
+  "The Art Director judge (Astrid in the prompt file) gave redo frames on every v2 sheet. The King drifted most in likeness: darker, mottled skin and a narrower face, and his hat dropped on sheet A. On the B sheets the two wink frames closed the same eye. Framing and grid layout were inconsistent, and some labels differed from the ARKit names.",
   {
    "fig": [
     "img/faces/king-calisthenics-b-v2.webp",
@@ -110,7 +110,7 @@
   "A check that depends on one model download needs a second source."
  ],
  "sources": [
-  "engine repo: docs/skills/clay-face-topology.md",
+  "engine repo: docs/skills/clara-face-topology.md",
   "game repo: Production/Prompts/face-topology-prompts.md (FACE-CLAY, FACE-TOPO, FACE CALISTHENICS, IRIS VERDICTS, SCOPE DECISION)",
   "game repo: Production/Characters/Tomas/face/",
   "engine repo: handover/queue/kindling-task-queue.md (the mesh, rig and face tasks)"

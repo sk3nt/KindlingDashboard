@@ -1,6 +1,10 @@
 {
- "commit": "bc6b9c0 2026-11-29 19:02",
+ "commit": "01e4159 2026-11-29 19:10",
  "todo": [
+  {
+   "kind": "decide",
+   "what": "Git history still holds the retired craft names and the retired working title in old commits of all three repos. Removing them needs a history rewrite and force push."
+  },
   {
    "kind": "accept",
    "what": "Accept or send back old finished tasks 41 (facts file v4: episode scope and the hero's secret), 42 (greybox judges loop; best run 5/5), 43 (animator clips and Animator controller)."
@@ -44,12 +48,12 @@
  ],
  "counts": {
   "active": 2,
-  "ready": 25,
+  "ready": 26,
   "blocked": 4,
   "steven": 3,
   "review": 3,
   "done": 37,
   "parked": 3
  },
- "total": 77
+ "total": 78
 }

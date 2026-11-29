@@ -95,7 +95,7 @@ def build_faces():
 <li class="done"><b>Five sheets</b>Six frames each, 30 expressions, one rig base attached.<span class="chip proven">Done</span></li>
 <li class="done"><b>Harness</b>Measure drift, normalise backdrop, scale, skin.<span class="chip proven">Done</span></li>
 <li class="run"><b>Redo edits</b>Single-frame edits for the 6 redo frames, side check.<span class="chip test">Next</span></li>
-<li class="run"><b>Judge</b>Iris judge pass on the whole set.<span class="chip test">Next</span></li>
+<li class="run"><b>Judge</b>Astrid judge pass on the whole set.<span class="chip test">Next</span></li>
 <li class="parked"><b>Blend shapes</b>ARKit 52 on the clay head.<span class="chip parked">Parked</span></li></ol>'''
     body = f'''<h1>Faces and rigging</h1>
 <p class="lede">Can one image generator give us a rig-ready face set, consistent enough to model from? Tomas is the full pipeline test. Ines and the King are archived as learnings. Blend shapes are parked.</p>
@@ -121,8 +121,8 @@ def build_faces():
 <li>Winks and brows worked as single edits for both; the sheet route did not.</li>
 <li>The King has no hat on the rig base. His rig base still needs the backdrop fix.</li>
 <li>Ines rig base needs the backdrop fix too. Both would be re-run only if Tomas passes.</li></ul></div></section>
-<section id="parked"><h2>Parked</h2><ul class="l"><li><b>ARKit 52 blend shapes.</b> Spec in the engine repo: <code>docs/skills/clay-face-topology.md</code>. Open decision: neutral mouth parted or closed.</li><li><b>3D face fitting pilot.</b> Fit a face model to the sheets once the redo frames are in.</li></ul></section>
-<section id="open"><h2>Open items</h2><ol class="l"><li>Run the six redo edits and the half-smile side check.</li><li>Iris judge pass on all 30 frames.</li><li>Best-of-N variance test: how many tries to get a keep.</li><li>Engine step for the harness, so this is not manual.</li><li>Another source for a landmark model.</li></ol><p class="small">The story so far, in the blog: <a href="blog/faces-rig-base-to-harness.html">a rig base, thirty expressions and a harness</a>, and what did not work: <a href="blog/rigging-dead-end.html">rigging a face from generated pictures</a>.</p></section>'''
+<section id="parked"><h2>Parked</h2><ul class="l"><li><b>ARKit 52 blend shapes.</b> Spec in the engine repo: <code>docs/skills/clara-face-topology.md</code>. Open decision: neutral mouth parted or closed.</li><li><b>3D face fitting pilot.</b> Fit a face model to the sheets once the redo frames are in.</li></ul></section>
+<section id="open"><h2>Open items</h2><ol class="l"><li>Run the six redo edits and the half-smile side check.</li><li>Astrid judge pass on all 30 frames.</li><li>Best-of-N variance test: how many tries to get a keep.</li><li>Engine step for the harness, so this is not manual.</li><li>Another source for a landmark model.</li></ol><p class="small">The story so far, in the blog: <a href="blog/faces-rig-base-to-harness.html">a rig base, thirty expressions and a harness</a>, and what did not work: <a href="blog/rigging-dead-end.html">rigging a face from generated pictures</a>.</p></section>'''
     return page("Faces and rigging", "faces", " / Faces and rigging", body, [("test", "The test"), ("pipeline", "Learnings"), ("gallery", "Sheets to review"), ("harness", "Harness"), ("prompts", "Prompts"), ("archive", "Archive"), ("parked", "Parked"), ("open", "Open items")], "Tomas full facial pipeline test")
 
 

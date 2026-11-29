@@ -58,7 +58,7 @@ def faces_winks():
     return ('<div class="pair">'
             + fig(F + "wink-left.webp", "Tomas winking, left side of the picture", "<b>Wink, left side of the picture.</b> Single edit of the close-up.")
             + fig(F + "wink-right.webp", "Tomas winking, right side of the picture", "<b>Wink, right side of the picture.</b> Single edit of the close-up.")
-            + '</div><p class="small">Winks were made as single edits for Tomas, Ines and the King, because on the B sheets frames 4 and 5 closed the same eye (Iris verdicts on the v2 sheets; confirmed on Ines). No written verdict on these two frames in the repo yet.</p>')
+            + '</div><p class="small">Winks were made as single edits for Tomas, Ines and the King, because on the B sheets frames 4 and 5 closed the same eye (Astrid verdicts on the v2 sheets; confirmed on Ines). No written verdict on these two frames in the repo yet.</p>')
 
 
 HARNESS_TABLE = '''<div class="tablewrap"><table class="t"><tr><th>Sheet</th><th>Backdrop distance from base</th><th>Verdict before</th></tr>

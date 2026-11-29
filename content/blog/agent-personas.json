@@ -24,11 +24,10 @@
   "Every craft in the engine's roster is a job a real studio hires for: design, level, look development, character art, animation, prefab building, placement, narrative, and the directors who sign work off. Giving each one a single owner keeps the rule the engine is built on: one writer per layer, so two agents never change the same thing.",
   "A persona is not a separate model. It is a brief: what the craft owns, what it must never touch, the rules it learned, and who judges it. The same underlying assistant can play several of them, as long as the brief and the permissions it runs with are the craft's own.",
   {
-   "h": "From craft names to people",
+   "h": "Human names",
    "id": "names"
   },
-  "On 8 November the crafts got short names, so reports could say who did what in one word: Hearth for the integrator, Flint for design, Flip for the animator, Gait and Pivot for the animation judges. Names on a fire-and-craft theme, as handles for roles rather than people.",
-  "On 25 November Steven asked for human names instead, each starting with the letter of its role: Ingrid the integrator, Wilma the watcher, Daniel for design, Leo for level, Lena for look development, Clara for character art, Alva the animator, Per for the prefab factory, Pia for placement, Nora for narrative. The old craft names were retired.",
+    "Every persona has a human name starting with the letter of its role: Ingrid the integrator, Wilma the watcher, Daniel for design, Leo for level, Lena for look development, Clara for character art, Alva the animator, Per for the prefab factory, Pia for placement, Nora for narrative.",
   {
    "h": "Builders and judges",
    "id": "judges"

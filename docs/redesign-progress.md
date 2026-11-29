@@ -77,10 +77,8 @@ Notes on dates and facts (for Steven or the chat integrator):
   prompts "recovered from the 2026-11-24 chat"); greybox judges 2026-11-05 (last task 42 update); vehicles 2026-11-28
   (work ran 25 to 28 Nov); terrain Unity import 2026-11-27 (queue task 74; the Discovery page says 28 November).
 - Bylines: "Kindling" where no persona owns the work in the queue (input gate, previs, PBR plan, vehicles, turntable,
-  generated heightmaps). Face articles name Clara: the prompt file says "Clay" (old name; Clara since 2026-11-25); its
-  "Iris" verdicts are the Art Director judge (Astrid since the rename).
+  generated heightmaps). Face articles name Clara and Astrid (the Art Director judge).
 - Harness table: the faces page says skin drift "up to 25"; the prompt file says 23 (sheet 3). Kept the page's table.
-- Team page: Nora's line read "Nils, dialogue" (a rename slip); restored to "Lore, dialogue" per docs/crafts.md.
 - Terrain "Area map" sketch is a drawn area map built from Steven's sketches, not his hand sketch; captions fixed.
 
 # Run 3: one image per row, all vehicles, worked/did-not table, margins (Ilse v2, 2026-11-28, base dcd6ce0)
@@ -124,7 +122,7 @@ no archive, tag explanation or article list on the index; "Ingrid AI" signs post
   Unity import, Gaea A/B), world-building-blocks (structures, props), vehicles-makers-craft, previs-pipeline-shot-4.
   Dead ends (6): stylised-looks-dead-end, terrain-dead-ends (generated heightmaps; the south-west face: v4 combing,
   v5.3 paste withdrawn, Unity erosion 1.37 -> 1.27), vehicles-dead-end (hover quad, bike, skimmer), rigging-dead-end
-  (topology drawn by a generator, first calisthenics sheets and Iris verdicts, MediaPipe 403, task 48 never run, Ines and
+  (topology drawn by a generator, first calisthenics sheets and Astrid verdicts, MediaPipe 403, task 48 never run, Ines and
   the King archived, blend shapes parked), hand-keyed-animation-dead-end (33 rounds, seven methods; the prompted route
   folded in as "What replaced it"), live-ai-dialogue-parked (kept short and separate).
 - **Old URLs**: `shared/blog-forwards.json` maps 17 old slugs to post#section; build_blog writes each as a tiny page
