@@ -124,6 +124,22 @@ def main():
     counts = {k: sum(1 for t in tasks if t["k"] == k) for k in ORDER}
     total = len(tasks)
     needs = [t for t in tasks if t["k"] in ("steven", "review")]
+    # Steven's ranked to-do: the "## Steven's to-do" section the chat integrator keeps in the queue (2026-11-29).
+    todo = []
+    m = re.search(r"^## Steven's to-do.*?\n(.*?)(?=^## )", text, re.S | re.M)
+    if m:
+        for line in m.group(1).splitlines():
+            mm = re.match(r"- \[(\w+)\] (.+)", line.strip())
+            if mm:
+                kind, rest = mm.groups()
+                what, why = (rest.split(" Why only Steven: ", 1) + [""])[:2]
+                todo.append((kind, what.strip(), why.strip()))
+    KIND = {"play": "Play", "score": "Score", "rule": "Rule", "create": "Create", "accept": "Accept", "decide": "Decide"}
+    def md(x):
+        x = esc(x)
+        return re.sub(r"`([^`]+)`", r"<code>\1</code>", x)
+    todo_html = "".join(f'<li class="todo"><span class="n">{i}</span><span><b class="tk">{KIND.get(k, k.title())}</b> {md(w)}</span>'
+                        f'<em>Why you: {md(y[:1].upper() + y[1:])}</em></li>' for i, (k, w, y) in enumerate(todo, 1))
     needs_html = "".join(f'<li id="N{t["n"]}"><span class="n">T{t["n"]}</span><span>{esc(t["title"])} {chip(t["k"])}</span><em>{esc(clip(t["status"], 160))}</em></li>' for t in needs)
 
     exp_html = ""
@@ -163,8 +179,9 @@ def main():
     thead = '<thead><tr><th>ID</th><th>Epic</th><th>Task</th><th>State</th><th>Status line</th></tr></thead>'
 
     body = f"""<p class="lede">Snapshot of the Kindling task queue in git, built from queue commit {esc(commit)}. Claude Code's own status edits stay uncommitted on the PC, so rows it is working on can lag here.</p>
-<div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{len(needs)}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
-<section id="needs"><h2>Needs Steven <span class="cnt">{len(needs) + len(OPEN_DECISIONS)}</span></h2><ul class="needs">{needs_html}</ul></section>
+<div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{len(todo)}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
+<section id="needs"><h2>Needs Steven <span class="cnt">{len(todo)}</span></h2><p class="small">Ranked, from the queue's "Steven's to-do" list. Each line says what to do and why only you can.</p><ul class="needs ntodo">{todo_html}</ul>
+<h3 class="nsub">Queue tasks waiting on you <span class="cnt">{len(needs)}</span></h3><ul class="needs">{needs_html}</ul></section>
 <section id="experiments"><h2>Experiments</h2><p class="small">The AAA PBR experiments from the engine's workflow plan (<code>docs/aaa-workflow-plan.md</code>), each with a done test and a spend cap Steven approves. State from the queue. Order: <a href="engine/pipeline.html#order">Pipeline</a>.</p><ul class="exps">{exp_html}</ul></section>
 <section id="build"><h2>Engine build order</h2><p class="small">A step counts as done when its report is in the engine repo's <code>reports/</code>.</p><ol class="steps">{steps_html}</ol></section>
 <section id="standards"><h2>Standards</h2><p class="small">From the workflow plan. Every later asset is judged against them; Steven approves each.</p><div class="tablewrap"><table class="t"><thead><tr><th>#</th><th>Standard</th><th>Owner</th><th>What it fixes</th><th>State</th></tr></thead><tbody>{std_html}</tbody></table></div></section>
@@ -179,7 +196,7 @@ var bs=[].slice.call(document.querySelectorAll('.filters button')),rs=[].slice.c
 bs.forEach(function(b){b.addEventListener('click',function(){var on=b.getAttribute('aria-pressed')!=='true';bs.forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed',on?'true':'false');rs.forEach(function(r){r.hidden=on&&r.dataset.k!==b.dataset.k})})});
 </script>"""
     S.write("dev-dashboard.html", body, scripts=script, do_lift=True)
-    summary = {"commit": commit, "needs": [{"n": t["n"], "title": t["title"], "k": t["k"]} for t in needs],
+    summary = {"commit": commit, "todo": [{"kind": k, "what": w} for k, w, _ in todo], "needs": [{"n": t["n"], "title": t["title"], "k": t["k"]} for t in needs],
                "counts": counts, "total": total}
     (SITE / "shared" / "dev-summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {OUT}: {total} tasks from {QUEUE}")

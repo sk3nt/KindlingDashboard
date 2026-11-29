@@ -914,3 +914,9 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 /* persona portraits replace the letter when img/personas/<name>.webp exists */
 .av.av-img{padding:0;overflow:hidden;background:var(--av)}
 .av.av-img img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+
+/* Steven's ranked to-do on the dev dashboard (2026-11-29) */
+ul.ntodo li{border-left-color:var(--ember)}
+ul.ntodo .tk{display:inline-block;margin-right:6px;padding:0 7px;border-radius:3px;background:var(--slag);color:#fff;font-size:13px}
+ul.ntodo code{font-size:13px;word-break:break-all}
+h3.nsub{margin:28px 0 8px;font-size:18px}

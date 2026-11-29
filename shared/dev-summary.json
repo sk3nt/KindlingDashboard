@@ -1,5 +1,35 @@
 {
- "commit": "518a64d 2026-11-29 16:47",
+ "commit": "bf2973b 2026-11-29 17:04",
+ "todo": [
+  {
+   "kind": "play",
+   "what": "Play the Episode 01 route build `D:\\AIGameDev\\Kindling\\copies\\work\\Builds\\episode01-route-2026-11-29\\KindlingEpisode01.exe` and score Fun and Look (about 10 minutes)."
+  },
+  {
+   "kind": "score",
+   "what": "Watch the world fly-through `reports/75-2026-11-28/flythrough.mp4`, walk `KindlingWorld.exe`, and score Look of the Gaea v54 terrain."
+  },
+  {
+   "kind": "rule",
+   "what": "Roster in CLAUDE.md: add Viktor (vehicle artist, `docs/skills/viktor.md`) and decide Tilda and Theo (proposed judges)."
+  },
+  {
+   "kind": "create",
+   "what": "Generate the 21 persona portraits from `docs/persona-avatar-prompts.md` and drop them in the dashboard repo `img/personas/<name>.webp`."
+  },
+  {
+   "kind": "create",
+   "what": "Environment redos: V9 square without crates, V12 harbour barrel edit, F6 Ringfolk at eye level (game repo `Production/World/README-references.md`)."
+  },
+  {
+   "kind": "accept",
+   "what": "Accept or send back old finished tasks 41 (facts file), 42 (greybox judges), 43 (animator)."
+  },
+  {
+   "kind": "decide",
+   "what": "Old approvals from October: 24 (rendering look spikes), 28 (AI 3D asset bake-off, 5 US dollar cap), 32 (step 10b parkour spec): approve, park or drop. Cost of waiting: none known; they clutter the list."
+  }
+ ],
  "needs": [
   {
    "n": 24,
@@ -44,12 +74,12 @@
  ],
  "counts": {
   "active": 6,
-  "ready": 28,
+  "ready": 29,
   "blocked": 4,
   "steven": 3,
   "review": 5,
-  "done": 23,
+  "done": 24,
   "parked": 3
  },
- "total": 72
+ "total": 74
 }
