@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 r"""Writes the Look development page for vehicles (engine/vehicles.html) through tools/site_lib.py.
   python tools/build_engine_vehicles.py [path-to-game-repo]
-Every generated vehicle image in the game repo's Production/Ideas/Vehicles/ is listed, each craft with all its
+Every generated vehicle image in the game repo's Production/Vehicles/ is listed, each craft with all its
 versions in order, one image per row, each with a caption, the prompt where one exists and a
 "Kept" or "Rejected" marker where the file name says so.
 
 Sources, nothing typed twice:
-  images    Production/Ideas/Vehicles/<file>.png -> img/vehicles/<file lower-case>.webp (1100 px box) and -full.webp
+  images    Production/Vehicles/<file>.png -> img/vehicles/<file lower-case>.webp (1100 px box) and -full.webp
             (the original size). Converted once by this script when the webp is missing (Pillow).
   order     the git commit that added each file (game repo git log). No times are shown on the page.
-  prompts   Production/Design/prompts/vehicle-prompts.md as it stood when the image was made: at the commit that
+  prompts   Production/Prompts/vehicle-prompts.md as it stood when the image was made: at the commit that
             added the image, or at its parent when that commit also rewrote the prompts (the new prompt is for the
             next image). [DESIGN LANGUAGE], [FOUND SETTING] and [REAL COMMON] are filled in from the same version; a
             faction concept made after the SEAT LINE was written gets the SEAT LINE appended, as the file says.
@@ -25,12 +25,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_lib as S  # noqa: E402
 
 E = html.escape
-SRC = GAME / "Production" / "Ideas" / "Vehicles"
-PF = "Production/Design/prompts/vehicle-prompts.md"
+SRC = GAME / "Production" / "Vehicles"
+PATHS = {p.name: p for p in SRC.rglob("*.png")}
+PF = "Production/Prompts/vehicle-prompts.md"
+OLD_PF = "Production/Design/prompts/vehicle-prompts.md"  # path before the 2026-11-29 restructure
+OLD_DIR = "Production/Ideas/Vehicles/"
 TXT = (GAME / PF).read_text(encoding="utf-8")
 IMG = ROOT / "img" / "vehicles"
 FS = "in a woodland clearing south of the river, the village terraces and the castle cliff far behind"
-SKIP = {"a913c44e-image.png": "HoverQuad_Concept_v4-style3.png"}
+SKIP = {"HoverQuad_Concept_v4-style3__copy-a913c44e.png": "HoverQuad_Concept_v4-style3.png"}
 
 # (file, version label, prompt key, caption, marker). Marker: "kept" or "rejected", only where the file name says so.
 FACTION = [
@@ -95,18 +98,19 @@ _AT = {}
 
 def prompts_at(rev):
     if rev not in _AT:
-        _AT[rev] = git("show", f"{rev}:{PF}") or TXT
+        _AT[rev] = git("show", f"{rev}:{PF}") or git("show", f"{rev}:{OLD_PF}") or TXT
     return _AT[rev]
 
 
 def added(name):
     """(commit, 'YYYY-MM-DD HH:MM', touched the prompts file) for the commit that added the image."""
-    out = git("log", "--diff-filter=A", "--format=%h|%ad", "--date=format:%Y-%m-%d %H:%M", "--", f"Production/Ideas/Vehicles/{name}").strip().splitlines()
+    # History: images were added under Production/Ideas/Vehicles/ before the 2026-11-29 restructure.
+    out = git("log", "--diff-filter=A", "--format=%h|%ad", "--date=format:%Y-%m-%d %H:%M", "--", f"{OLD_DIR}{name}").strip().splitlines()
     if not out:
         return None, None, False
     c, d = out[-1].split("|")
     files = git("show", "--name-only", "--format=", c)
-    return c, d, PF in files
+    return c, d, (PF in files or OLD_PF in files)
 
 
 def entry(txt, key):
@@ -156,7 +160,7 @@ def ensure(name):
     if not (IMG / f"{k}.webp").exists() or not (IMG / f"{k}-full.webp").exists():
         from PIL import Image
         IMG.mkdir(parents=True, exist_ok=True)
-        im = Image.open(SRC / name).convert("RGB")
+        im = Image.open(PATHS[name]).convert("RGB")
         full = im.copy()
         if full.width > 2400:
             full.thumbnail((2400, 2400), Image.LANCZOS)
@@ -181,7 +185,7 @@ def version(name, label, key, cap, mark):
     cls = "ver" + (" kept" if mark == "kept" else "") + (" rej" if mark == "rejected" else "")
     return (f'<li class="{cls}" id="i-{k}"><figure><a class="im" href="img/vehicles/{k}-full.webp"><img src="img/vehicles/{k}.webp" alt="{E(label)}: {E(name)}" loading="lazy"></a>'
             f'<figcaption><span class="vh"><b>{E(label)}</b>{chip}</span>{E(cap)}'
-            f'<span class="vf">File: <code>Production/Ideas/Vehicles/{E(name)}</code></span></figcaption></figure>{pr}</li>')
+            f'<span class="vf">File: <code>{E(PATHS[name].relative_to(GAME).as_posix())}</code></span></figcaption></figure>{pr}</li>')
 
 
 def craft(cid, name, sub, vers, not_yet=None):
@@ -192,13 +196,13 @@ def craft(cid, name, sub, vers, not_yet=None):
 
 
 def main():
-    files = sorted(p.name for p in SRC.glob("*.png"))
+    files = sorted(PATHS)
     listed = [v[0] for c in FACTION for v in c[3]] + [v[0] for v in EXPLORE] + [v[0] for c in EARLY for v in c[3]]
     missing = [f for f in files if f not in listed and f not in SKIP]
     if missing:
         sys.exit("vehicle images not listed in VERSIONS: " + ", ".join(missing))
     for f, same in SKIP.items():
-        if (SRC / f).exists() and hashlib.md5((SRC / f).read_bytes()).digest() != hashlib.md5((SRC / same).read_bytes()).digest():
+        if f in PATHS and hashlib.md5(PATHS[f].read_bytes()).digest() != hashlib.md5(PATHS[same].read_bytes()).digest():
             sys.exit(f"{f} is no longer a copy of {same}: look at it and list it")
     n_fac = sum(len(c[3]) for c in FACTION)
     n_early = sum(len(c[3]) for c in EARLY)
@@ -220,7 +224,7 @@ def main():
     body = f'''<!--vehicles:start-->
 <section id="vehicles"><div class="wrap">
   <h2>Look development: vehicles</h2>
-  <p class="lede">The makers' craft: alien vehicles from the makers of Tally, hovering on Ora. Each belongs to a faction: the Hollow, the Deepwood, the Lampwrights, the crown and the Snowline; how the heroes come to ride them is open. The vehicle work so far was done by the integrator; it now passes to Viktor, the proposed vehicle artist. Every generated image is here, {total} in all, each craft with its versions in order. Images in the game repo, <code>Production/Ideas/Vehicles/</code>; prompts in <code>Production/Design/prompts/vehicle-prompts.md</code>.</p>
+  <p class="lede">The makers' craft: alien vehicles from the makers of Tally, hovering on Ora. Each belongs to a faction: the Hollow, the Deepwood, the Lampwrights, the crown and the Snowline; how the heroes come to ride them is open. The vehicle work so far was done by the integrator; it now passes to Viktor, the proposed vehicle artist. Every generated image is here, {total} in all, each craft with its versions in order. Images in the game repo, <code>Production/Vehicles/</code>; prompts in <code>Production/Prompts/vehicle-prompts.md</code>.</p>
   <ul class="vsum">{summary}</ul>
   <p class="small">Order is from the game repo git log (the commit that added each file). The first seven concepts took an hour and a half; from the fresh start to the first kept craft took about 20 hours. A copy of the hover quad v4 image (<code>a913c44e-image.png</code>) is not shown twice.</p>
 </div></section>

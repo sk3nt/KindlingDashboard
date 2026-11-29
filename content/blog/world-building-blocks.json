@@ -95,8 +95,8 @@
   "Missing references are listed as missing, so nobody invents one."
  ],
  "sources": [
-  "game repo: Production/Design/prompts/structure-prompts.md, Production/Design/structure-refs/",
-  "game repo: Production/Design/prompts/prop-prompts.md, props-list.md, prop-refs/",
+  "game repo: Production/Prompts/structure-prompts.md, Production/World/Structures/refs/",
+  "game repo: Production/Prompts/prop-prompts.md, props-list.md, prop-refs/",
   "engine repo: handover/queue/kindling-task-queue.md (decision 2026-11-25; the structures, props and photo tasks)"
  ],
  "see": [

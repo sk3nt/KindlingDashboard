@@ -109,8 +109,8 @@
   "Generators are rented and change every few months. Kindling owns the sheets, standards, gates and ingest, never a particular model."
  ],
  "sources": [
-  "game repo: Production/Design/prompts/character-plates-prompt-pack.md, character-intro-prompts.md, live-action-poster-prompts.md, closeup-prompts.md",
-  "game repo: Production/Design/prompts/turntable-prompts.md, Production/Canon/Turntable/",
+  "game repo: Production/Prompts/character-plates-prompt-pack.md, character-intro-prompts.md, live-action-poster-prompts.md, closeup-prompts.md",
+  "game repo: Production/Prompts/turntable-prompts.md, Production/Characters/King/canon/06-turntable/",
   "engine repo: docs/aaa-workflow-plan.md",
   "engine repo: handover/queue/kindling-task-queue.md (the character pipeline tasks)",
   "game repo: Production/Design/production-targets.md"

@@ -2,7 +2,7 @@
  "title": "Dead end: the hover quad, the hover bike and the skimmer",
  "date": "2026-11-27",
  "seq": 2,
- "date_source": "Game repo git log of Production/Ideas/Vehicles and vehicle-prompts.md, 27 November.",
+ "date_source": "Game repo git log of Production/Vehicles and vehicle-prompts.md, 27 November.",
  "kind": "dead-end",
  "stage": "look-development",
  "areas": [
@@ -84,8 +84,8 @@
   "No human body parts make up a vehicle, and no human vehicle underneath it either."
  ],
  "sources": [
-  "game repo: Production/Design/prompts/vehicle-prompts.md (QB-CONCEPT, SB-CONCEPT, design language v4)",
-  "game repo: git log of Production/Ideas/Vehicles (27 November)"
+  "game repo: Production/Prompts/vehicle-prompts.md (QB-CONCEPT, SB-CONCEPT, design language v4)",
+  "game repo: git log of Production/Vehicles (27 November)"
  ],
  "see": [
   [

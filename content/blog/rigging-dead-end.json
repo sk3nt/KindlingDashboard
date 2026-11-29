@@ -2,7 +2,7 @@
  "title": "Dead end: rigging a face from generated pictures",
  "date": "2026-11-28",
  "seq": 2,
- "date_source": "Game repo git log of Production/Ideas/FaceTopology and face-topology-prompts.md, 2026-11-28 (scope decision the same day); engine repo docs/skills/clay-face-topology.md; the queue.",
+ "date_source": "Game repo git log of Production/Characters/Tomas/face and face-topology-prompts.md, 2026-11-28 (scope decision the same day); engine repo docs/skills/clay-face-topology.md; the queue.",
  "kind": "dead-end",
  "stage": "research",
  "areas": [
@@ -109,8 +109,8 @@
  ],
  "sources": [
   "engine repo: docs/skills/clay-face-topology.md",
-  "game repo: Production/Design/prompts/face-topology-prompts.md (FACE-CLAY, FACE-TOPO, FACE CALISTHENICS, IRIS VERDICTS, SCOPE DECISION)",
-  "game repo: Production/Ideas/FaceTopology/",
+  "game repo: Production/Prompts/face-topology-prompts.md (FACE-CLAY, FACE-TOPO, FACE CALISTHENICS, IRIS VERDICTS, SCOPE DECISION)",
+  "game repo: Production/Characters/Tomas/face/",
   "engine repo: handover/queue/kindling-task-queue.md (the mesh, rig and face tasks)"
  ],
  "see": [

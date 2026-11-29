@@ -77,9 +77,9 @@
   "Keep the importer, drop the result: a tool that passes every check but does not fix the look is not adopted."
  ],
  "sources": [
-  "game repo: Production/Design/world-map/terrain/README.md, terrain/waterfall/README.md",
-  "game repo: Production/Design/prompts/world-aerial-and-height-prompts.md",
-  "game repo: Production/Design/world-map/terrain-pass/README.md (v4, v5.3, v5.4)",
+  "game repo: Production/World/Terrain/terrain/README.md, terrain/waterfall/README.md",
+  "game repo: Production/Prompts/world-aerial-and-height-prompts.md",
+  "game repo: Production/World/Terrain/terrain-pass/README.md (v4, v5.3, v5.4)",
   "engine repo: handover/queue/kindling-task-queue.md (real data, Gaea, the Unity import)"
  ],
  "see": [

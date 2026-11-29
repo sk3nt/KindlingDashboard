@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GAME = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KINDLING_GAME", ROOT.parent / "KindlingDiscovery"))
 E = html.escape
 D = json.loads((ROOT / "shared" / "areas.json").read_text(encoding="utf-8"))
-PR = (GAME / "Production" / "Design" / "prompts" / "face-topology-prompts.md").read_text(encoding="utf-8")
+PR = (GAME / "Production" / "Prompts" / "face-topology-prompts.md").read_text(encoding="utf-8")
 
 
 def pline(start):
@@ -115,7 +115,7 @@ def build_faces():
 <p class="note"><b>What it cannot do</b>It does not judge the expression or the likeness. The neck is cut where the generated frame ended and a small blue fringe can remain near an ear. The landmark check is blocked: the MediaPipe model returned 403 on the cloud and on the PC.</p></section>
 <section id="prompts"><h2>Prompts</h2>
 {pre("Rig base edit (attach the close-up alone)", RIG)}{pre("Sheet header H (sheets 2 to 5)", H)}{pre("Sheet footer F", F)}{pre("Sheet 2 poses", S2_5[0])}{pre("Sheet 3 poses", S2_5[1])}{pre("Sheet 4 poses", S2_5[2])}{pre("Sheet 5 poses (left side of the picture)", S2_5[3])}{pre("Wink, left side of the picture", WL)}{pre("Wink, right side of the picture", WR)}
-<p class="small">Source: Production/Design/prompts/face-topology-prompts.md in the game repo.</p></section>
+<p class="small">Source: Production/Prompts/face-topology-prompts.md in the game repo.</p></section>
 <section id="archive"><h2>Archive: Ines and the King</h2><div class="arch"><p><span class="chip archive">Archive</span> Not carried forward. Kept for what they taught.</p><ul class="l">
 <li>Winks and brows worked as single edits for both; the sheet route did not.</li>
 <li>The King has no hat on the rig base. His rig base still needs the backdrop fix.</li>
@@ -148,7 +148,7 @@ def build_terrain():
 <h3 class="gh">Castle crag, v5.4 against v5.5</h3>{val}</section>
 <section id="validation"><h2>Validation history</h2><p>A separate agent that did not build the terrain checks every version on the exported EXR and tiles, with its own measurements.</p>{hist}<h3>v5.5 checks</h3>{v55}</section>
 <section id="next"><h2>Next</h2><ol class="l"><li>Fly-through mp4, player build, LFS. Steven watches it and scores Look.</li><li>Decide the south-west face: lidar, Gaea Indie or keep.</li><li>Ground materials once spend is approved.</li><li>Streamed 1 km tile for Episode 01 (the streamed tile experiment).</li></ol>
-<p class="small">Source: Production/Design/world-map/terrain-pass/README.md and validation-66 in the game repo; the terrain tasks in the engine queue. The story so far, in the blog: <a href="blog/island-terrain.html">the island terrain, from real elevation data to Unity</a>, and the routes that stopped: <a href="blog/terrain-dead-ends.html">terrain dead ends</a>.</p></section>'''
+<p class="small">Source: Production/World/Terrain/terrain-pass/README.md and validation-66 in the game repo; the terrain tasks in the engine queue. The story so far, in the blog: <a href="blog/island-terrain.html">the island terrain, from real elevation data to Unity</a>, and the routes that stopped: <a href="blog/terrain-dead-ends.html">terrain dead ends</a>.</p></section>'''
     return page("Level and world: terrain", "world", " / Level and world: terrain", body, [("status", "Where it stands"), ("review", "For human review"), ("validation", "Validation history"), ("reference", "Design reference"), ("next", "Next")], "Terrain work in progress and review images")
 
 

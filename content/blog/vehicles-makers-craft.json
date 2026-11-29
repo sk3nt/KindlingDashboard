@@ -2,7 +2,7 @@
  "title": "Vehicles: five alien craft, one for each faction",
  "date": "2026-11-28",
  "seq": 1,
- "date_source": "Game repo git log of Production/Ideas/Vehicles and vehicle-prompts.md: fresh start and exploration 27 November, real batches 28 November.",
+ "date_source": "Game repo git log of Production/Vehicles and vehicle-prompts.md: fresh start and exploration 27 November, real batches 28 November.",
  "kind": "story",
  "stage": "look-development",
  "areas": [
@@ -95,8 +95,8 @@
   "Change one part per edit; keep the picture."
  ],
  "sources": [
-  "game repo: Production/Design/prompts/vehicle-prompts.md",
-  "game repo: git log of Production/Ideas/Vehicles and vehicle-prompts.md, 2026-11-25 to 2026-11-28",
+  "game repo: Production/Prompts/vehicle-prompts.md",
+  "game repo: git log of Production/Vehicles and vehicle-prompts.md, 2026-11-25 to 2026-11-28",
   "engine repo: handover/queue/kindling-task-queue.md (decisions of 25 November); docs/skills/viktor.md"
  ],
  "see": [

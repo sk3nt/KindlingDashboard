@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KINDLING_GAME", ROOT.parent / "KindlingDiscovery"))
-PR = GAME / "Production" / "Design" / "prompts"
+PR = GAME / "Production" / "Prompts"
 
 STEPS = [("concept", "Concept art"), ("plate", "Character plate"), ("intro", "Photoreal intro"), ("poster", "Poster"), ("closeup", "4K close-up"), ("turntable", "Turntable (PBR)"), ("clay", "Turntable (clay)"), ("rigbase", "Rig base")]
 CHARS = [("tomas", "Tomas", "The hero"), ("ines", "Ines", "His twin sister"), ("king", "The King", "Episode 1 boss"), ("tally", "Tally", "The Charge-walker companion")]
@@ -131,7 +131,7 @@ def snip(t, n=150):
 E = html.escape
 from PIL import Image  # noqa: E402  image sizes set each row's frame shape
 
-face = (GAME / "Production" / "Design" / "prompts" / "face-topology-prompts.md").read_text(encoding="utf-8")
+face = (GAME / "Production" / "Prompts" / "face-topology-prompts.md").read_text(encoding="utf-8")
 RIG = face.split("### RIG BASE EDIT", 1)[1].split("\n", 2)[1].strip()
 RIGX = {ln[2:].split(":", 1)[0].strip(): ln for ln in face.split("### RIG BASE EDIT", 1)[1].split("\n## ", 1)[0].splitlines() if ln.startswith("- ")}
 for ch, k in (("tomas", "Tomas"), ("ines", "Ines"), ("king", "King (Steven 2026-11-28")):
@@ -220,7 +220,7 @@ common_html = "".join(
 SECTION = f"""<section id="characters">
   <h2>Look development: characters</h2>
   <p class="lede">Every character goes through the same stages, from concept art to a 4K close-up, then a PBR turntable and its clay render (the input for 3D mesh generation, new and experimental) and a rig base for the face. One row per stage, one column per character. Click an image to open it large; arrow keys step through them. Each prompt opens under its image.</p>
-  <p class="small">On a phone the table scrolls sideways; the stage stays on the left. Sources for each row: the prompt files in <code>Production/Design/prompts/</code> in the game repo, the ledger and the queue.</p>
+  <p class="small">On a phone the table scrolls sideways; the stage stays on the left. Sources for each row: the prompt files in <code>Production/Prompts/</code> in the game repo, the ledger and the queue.</p>
   <div class="ctwrap"><table class="ctab"><thead>{head_row}</thead><tbody>{"".join(body_rows)}</tbody></table></div>
   <h3 class="ch3" id="common">Common prompts</h3>
   <p class="o" id="c-next">Each stage starts from one shared prompt; a character adds only its own description. A new character follows the same rows.</p>
@@ -229,7 +229,7 @@ SECTION = f"""<section id="characters">
   <p class="o">The posters and close-ups were generated at about 843 by 1264 to 1024 by 1536 pixels. The 4K files are a local upscale: they are 4K by size but soft at 100% zoom, and cannot invent detail.</p>
   <ol class="nexts">
     <li><b>Make the Tally close-up.</b> The prompt is written and shown above. The poster prompt was blocked earlier, so it avoids the words "robot" and "visor".</li>
-    <li><b>Run the quality-pass prompt.</b> Attach each poster or close-up in the image generator and ask for an IMAX-quality, HDR-look re-render that keeps the pose, face and props. Then run the 4K and HDR10 pass on the result. The prompt is in <code>Production/Design/prompts/closeup-prompts.md</code>.</li>
+    <li><b>Run the quality-pass prompt.</b> Attach each poster or close-up in the image generator and ask for an IMAX-quality, HDR-look re-render that keeps the pose, face and props. Then run the 4K and HDR10 pass on the result. The prompt is in <code>Production/Prompts/closeup-prompts.md</code>.</li>
     <li><b>Test a generative upscaler on one face.</b> Magnific and Topaz can add real detail where the local pass cannot. Compare both against the local pass at 100% on Tomas's close-up. Both are paid, so the spend cap is Steven's to set.</li>
     <li><b>Test a free local upscaler.</b> Real-ESRGAN is the free option. It is not installed in the workspace yet. Same one-face comparison.</li>
     <li><b>Generate larger originals where the tool allows it.</b> More native pixels beat any upscaler. Check the maximum output size in each generator.</li>

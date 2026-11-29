@@ -6,7 +6,7 @@ Builds two look-development sections of engine.html, laid out like the character
   <!--structures:start--> ... <!--structures:end-->  from prompts/structure-prompts.md
   <!--props:start--> ... <!--props:end-->            from prompts/prop-prompts.md
 Both sit after the environment section. Reference crops are read from the game repo
-(Production/Design/structure-refs, prop-refs) and written as web images to img/structures, img/props.
+(Production/World/Structures/refs, prop-refs) and written as web images to img/structures, img/props.
   python tools/build_engine_assets.py [path-to-game-repo]"""
 import html, os, re, sys
 from pathlib import Path
@@ -14,7 +14,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KINDLING_GAME", ROOT.parent / "KindlingDiscovery"))
-DES = GAME / "Production" / "Design"
+DES = GAME / "Production" / "World"
 E = html.escape
 
 
@@ -35,7 +35,7 @@ def details(label, text, short=None):
 
 
 def build(kind, md, refdir, imgdir, title, lede, anchor):
-    txt = (DES / "prompts" / md).read_text(encoding="utf-8")
+    txt = (GAME / "Production" / "Prompts" / md).read_text(encoding="utf-8")
     common = {k: v for k, v in re.findall(r"^COMMON (SHEET|FILM|REF): (.*)$", txt, re.M)}
     prule = re.search(r"^PHOTO SHEET RULE: (.*)$", txt, re.M)
     prule = prule.group(1) if prule else ""
@@ -78,13 +78,13 @@ def build(kind, md, refdir, imgdir, title, lede, anchor):
     have = sum(1 for _, _, r, _ in items if ".png" in r.split(" (")[0])
     photos = sum(1 for _, _, r, _ in items if r.startswith("photo "))
     return (f'<!--{anchor}:start-->\n<section id="{anchor}"><div class="wrap">\n  <h2>{E(title)}</h2>\n'
-            f'  <p class="lede">{E(lede)} {have} of {len(items)} have a reference crop from our film frames, {photos} a real photo from Wikimedia Commons, and {len(items) - have - photos} still need one generated. Prompts in the game repo, <code>Production/Design/prompts/{md}</code>.</p>\n'
+            f'  <p class="lede">{E(lede)} {have} of {len(items)} have a reference crop from our film frames, {photos} a real photo from Wikimedia Commons, and {len(items) - have - photos} still need one generated. Prompts in the game repo, <code>Production/Prompts/{md}</code>.</p>\n'
             + "".join(rows) + f'\n</div></section>\n<!--{anchor}:end-->')
 
 
-STRUCT = build("structure", "structure-prompts.md", "structure-refs", "structures", "Look development: key structures",
+STRUCT = build("structure", "structure-prompts.md", "Structures/refs", "structures", "Look development: key structures",
                "Each structure runs left to right: a reference crop from our film frames, the production sheet for modelling, then a live-action film still of it in place.", "structures")
-PROPS = build("prop", "prop-prompts.md", "prop-refs", "props", "Look development: props",
+PROPS = build("prop", "prop-prompts.md", "Props/refs", "props", "Look development: props",
               "Each prop runs left to right: a reference crop from our film frames, the production sheet for modelling, then a live-action film still of it in place. No stock game props: no barrels, crates, sacks or chests.", "props")
 CSS = '''/*assets:start*/
 ol.astrip{grid-template-columns:repeat(3,minmax(0,1fr))}

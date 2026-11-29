@@ -3,7 +3,7 @@ r"""Now writes the Engine page(s) for environment (engine/*.html) through tools/
 unused, styles live in shared/site.css (Ilse redesign, 2026-11-28). History:
 Builds the "Look development: environment" section of engine.html between
 <!--environment:start--> and <!--environment:end--> (placed after the characters section).
-Prompts come from the game repo: Production/Design/prompts/environment-prompts.md.
+Prompts come from the game repo: Production/Prompts/environment-prompts.md.
   python tools/build_engine_environment.py [path-to-game-repo]
 Game repo path: argument, KINDLING_GAME env var, or ../KindlingDiscovery.
 Images: img/environment/<id>.webp and <id>-full.webp (opens full size in a new window)."""
@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KINDLING_GAME", ROOT.parent / "KindlingDiscovery"))
-WTXT = (GAME / "Production" / "Design" / "prompts" / "world-map-prompts.md").read_text(encoding="utf-8")
+WTXT = (GAME / "Production" / "Prompts" / "world-map-prompts.md").read_text(encoding="utf-8")
 WMAP = re.findall(r"^(MAP-[A-Z0-9-]+): (.*)$", WTXT, re.M)
 WLAYOUT = re.findall(r"^- ([^:]+): (.*)$", WTXT.split("## The layout I chose", 1)[1].split("## Prompt 1", 1)[0], re.M)
 
@@ -27,7 +27,7 @@ def plain(t):
 
 
 WLAYOUT = [(a, plain(b)) for a, b in WLAYOUT]
-TXT = (GAME / "Production" / "Design" / "prompts" / "environment-prompts.md").read_text(encoding="utf-8")
+TXT = (GAME / "Production" / "Prompts" / "environment-prompts.md").read_text(encoding="utf-8")
 E = html.escape
 IMG = ROOT / "img" / "environment"
 
@@ -103,13 +103,13 @@ SECTION = f'''<!--environment:start-->
   <p class="o">Village prompts attach the empty village square plate; castle prompts attach the castle stairs frame. Each prompt asks to match their photographic look, light, grade and materials, and to use them only for look: no people.</p>
   <ol class="cstrip envref">{refs}</ol>
   <h3 class="ch3">Common prompt</h3>
-  <p class="o">Each location prompt starts from this. The full set is in <code>Production/Design/prompts/environment-prompts.md</code> in the game repo.</p>
+  <p class="o">Each location prompt starts from this. The full set is in <code>Production/Prompts/environment-prompts.md</code> in the game repo.</p>
   <ol class="cprompts">{commons}</ol>
   <h3 class="ch3">Real-world references</h3>
   <p class="o">Places that look like ours, used for ideas only. Prompts describe the feature and never name the place, so the generator does not copy a real landmark.</p>
   <ul class="envrefs">{refhtml}</ul>
   <div class="crow" id="env-world"><h3>World map <small>8 by 8 km, top down</small></h3>
-  <p class="o">The Episode 01 sketch is one square kilometre, the north-east corner. The rest is a proposal for Steven, Leo and Nora. Prompts in <code>Production/Design/prompts/world-map-prompts.md</code>.</p>
+  <p class="o">The Episode 01 sketch is one square kilometre, the north-east corner. The rest is a proposal for Steven, Leo and Nora. Prompts in <code>Production/Prompts/world-map-prompts.md</code>.</p>
   <ul class="envrefs">{"".join(f"<li><b>{E(a)}.</b> {E(b)}</li>" for a, b in WLAYOUT)}</ul>
   <ol class="cstrip envgrid" style="margin-top:12px">{"".join(f'<li class="cc"><div class="cl">{E(k.replace("MAP-", "").replace("-", " ").title())}</div>{image(k.lower(), k)}<details class="pr"><summary><span class="snip">{E(snip(t))}</span><span class="more">Full prompt</span></summary><pre>{E(t)}</pre></details></li>' for k, t in WMAP)}</ol></div>
   <div class="crow"><h3>Village: key locations</h3><ol class="cstrip envgrid">{group(r"V\d")}</ol></div>

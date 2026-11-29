@@ -174,9 +174,9 @@
   "Next: a fly-through, a free-fly player build and Git LFS for the terrain assets."
  ],
  "sources": [
-  "game repo: Production/Design/world-map/terrain-real/README.md, scripts/compose_real_terrain.py",
-  "game repo: Production/Design/world-map/terrain-pass/README.md, validation-66/",
-  "game repo: Production/Design/world-map/gaea-ab/README.md",
+  "game repo: Production/World/Terrain/terrain-real/README.md, scripts/compose_real_terrain.py",
+  "game repo: Production/World/Terrain/terrain-pass/README.md, validation-66/",
+  "game repo: Production/World/Terrain/gaea-ab/README.md",
   "engine repo: handover/queue/kindling-task-queue.md (the terrain tasks: validation, real data, the pass, Gaea, the Unity import, the fly-through)"
  ],
  "see": [

@@ -91,7 +91,7 @@ Kept from dcd6ce0: the 16:9 card covers in img/blog/ and the "<name> AI" bylines
   moved under its image). Exceptions as Steven confirmed: the character table (.ctab) and the blog card grid (.bgrid).
   This overrides the persona's "pairs sit side by side". Before and after: faces sheets now say "Before: as
   generated" above "After: normalised"; terrain hillshades say Before/After (`tools/blocks.py`).
-- **Vehicles** (`tools/build_engine_vehicles.py` rewritten): all 28 images in the game repo's Production/Ideas/Vehicles
+- **Vehicles** (`tools/build_engine_vehicles.py` rewritten): all 28 images in the game repo's Production/Vehicles
   (a913c44e-image.png skipped: byte-identical to HoverQuad v4-style3; the builder stops if that changes or if a new
   file is not listed). Faction craft 19 (Hollow ribbon 3, Deepwood crystal 3, Lampwrights ring 6, crown flower 2,
   Snowline stone-shard 5, v3 Kept), exploration 2, before the fresh start 7 (hover quad 4, v1 Rejected; hover bike 2;

@@ -1,7 +1,7 @@
 r"""Content blocks shown in more than one place: the Faces and rigging area page and its blog article, the terrain area
 page and its blog articles. One copy of each verdict, table and caption, so nothing is typed twice.
-Sources: game repo Production/Design/prompts/face-topology-prompts.md (verdicts, 2026-11-28),
-Production/Design/world-map/terrain-pass/README.md and validation-66/report*.md (terrain), engine queue tasks 66 to 75.
+Sources: game repo Production/Prompts/face-topology-prompts.md (verdicts, 2026-11-28),
+Production/World/Terrain/terrain-pass/README.md and validation-66/report*.md (terrain), engine queue tasks 66 to 75.
 Links are site-root-relative; tools/site_lib.py rewrites them per page and adds the lightbox to every image link."""
 import html
 from pathlib import Path

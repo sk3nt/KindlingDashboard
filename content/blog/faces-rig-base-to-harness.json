@@ -75,9 +75,9 @@
   "Colour distance is CIE Lab: a backdrop limit of 25 is clearly visible; skin's limit is 14."
  ],
  "sources": [
-  "game repo: Production/Design/prompts/face-topology-prompts.md (RIG BASE, CONSISTENCY HARNESS, TOMAS SHEETS 2 TO 5 RESULTS, HIGH-RES SHEETS, SCOPE DECISION)",
+  "game repo: Production/Prompts/face-topology-prompts.md (RIG BASE, CONSISTENCY HARNESS, TOMAS SHEETS 2 TO 5 RESULTS, HIGH-RES SHEETS, SCOPE DECISION)",
   "game repo: Production/Tools/face_sheet_harness.py",
-  "game repo: Production/Ideas/FaceTopology/ (rig bases, sheets, winks, normalized_hi/)"
+  "game repo: Production/Characters/Tomas/face/ (rig bases, sheets, winks, normalized_hi/)"
  ],
  "see": [
   [

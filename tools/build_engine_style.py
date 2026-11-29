@@ -36,7 +36,7 @@ RULES = [
 ]
 import os, sys
 GAME = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KINDLING_GAME", ROOT.parent / "KindlingDiscovery"))
-LTXT = (GAME / "Production" / "Design" / "prompts" / "look-direction-prompts.md").read_text(encoding="utf-8")
+LTXT = (GAME / "Production" / "Prompts" / "look-direction-prompts.md").read_text(encoding="utf-8")
 LCOMMON = re.search(r"^COMMON: (.*)$", LTXT, re.M).group(1)
 LOOKS = [(m.group(1), m.group(2), m.group(3)) for m in re.finditer(r"^([A-D]): ([^.]+)\. (.*)$", LTXT, re.M)]
 _s1 = re.search(r"^S1 \(([^)]*)\): (.*)$", LTXT, re.M)
@@ -105,7 +105,7 @@ SECTION = f'''<!--style:start-->
   <p class="o">Photoreal alone is not a look, so these five signatures carry the identity, whatever the grade.</p>
   <ul class="srules">{signature}</ul>
   <h3 class="ch3">Grade directions: generate, then pick one</h3>
-  <p class="o">Each direction is an image-generator edit of the same village square plate, so they compare like for like. Prompts in the game repo, <code>Production/Design/prompts/look-direction-prompts.md</code>. My recommendation: A as the base grade, with C as the story layer.</p>
+  <p class="o">Each direction is an image-generator edit of the same village square plate, so they compare like for like. Prompts in the game repo, <code>Production/Prompts/look-direction-prompts.md</code>. My recommendation: A as the base grade, with C as the story layer.</p>
   <ol class="cstrip lookdirs">{looks}</ol>
   <h3 class="ch3">Palette</h3>
   <div class="stylehero"><a class="im" href="img/environment/v1-full.webp" target="_blank" rel="noopener" title="Open full size in a new window"><img src="img/environment/v1.webp" alt="The village square at dawn, the palette source" loading="lazy"></a>
