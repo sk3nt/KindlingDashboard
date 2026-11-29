@@ -49,7 +49,8 @@ def pre(title, text):
 WORDS = {"In progress": ("progress", "result"), "Frozen": ("frozen", "work"), "Queued": ("queued", "work"),
          "Open": ("open", "work"), "Done": ("done", "work"), "Next": ("next", "work"), "Parked": ("parked", "result"),
          "Archive": ("archived", "result"), "Keep": ("keep", "verdict"), "Usable": ("usable", "verdict"),
-         "Redo": ("redo", "verdict"), "Check": ("check", "verdict")}
+         "Redo": ("redo", "verdict"), "Check": ("check", "verdict"),
+         "Promising": ("promising", "result"), "Dead end": ("dead", "result")}
 PATHS = {"": "areas/index.html", "faces": "areas/faces.html", "world": "areas/terrain.html"}
 
 
@@ -130,25 +131,27 @@ def build_terrain():
     views, maps, val = B.gal(B.VIEWS), B.gal(B.MAPS), B.gal(B.CRAG)
     hist, v55 = B.TERRAIN_HISTORY, B.TERRAIN_V55
     body = f'''<h1>Level and world: terrain</h1>
-<p class="lede">The 8 by 8 km island terrain. The scripted pass is frozen at v5.5 and imported into Unity. What is left is looking at it, then fixing the south-west face and the textures.</p>
+<p class="lede">The 8 by 8 km island terrain. The scripted tiles are a dead end; the terrain is now built in Gaea from the design blueprint. The v54 slice is in Unity with a fly-through, a player build and its tiles in Git LFS, and Steven has merged it into the game.</p>
 <section id="design"><h2>Design</h2><p>Where the island comes from: the design blueprint the terrain follows, then the aerial concept.</p>{B.terrain_design()}</section>
 <section id="status"><h2>Where it stands</h2>
-<p><span class="chip proven">Frozen</span> v5.5 is the final scripted terrain pass. Unity import works: 64 tiles with identical edges, splat weights sum to 1.</p>
+<p><span class="chip proven">Promising</span> Good enough to build on: Gaea v54 at 1024 (about 7.8 m per cell) is the slice to build on, with a rule-based splat of eight placeholder layers.</p>
 <table class="t"><tr><th>Item</th><th>State</th></tr>
-<tr><td>Terrain v5.5</td><td>Frozen. Chain inputs (264 MB) stay on the PC, not in git.</td></tr>
-<tr><td>Unity import</td><td>Done in the work repo. Terrain Tools erosion runs but does not fix the south-west face, so the v5.5 heights are used.</td></tr>
-<tr><td>Fly-through, player build, Git LFS</td><td><span class="chip test">Queued</span> Aerial mp4 30 to 40 s, a free-fly Windows build, LFS for terrain assets.</td></tr>
-<tr><td>Gaea A/B</td><td>Optional, not run yet: waits on Gaea 2 Community being installed. Free edition caps at 1024 and is non-commercial; Indie licence is $99, Steven's call.</td></tr>
+<tr><td>Gaea graph</td><td>Built from the blueprint's colour masks, v15 to v54. Independent landform reviews: 5, 6, 6, 6.5, 6.5 out of 10 (the scripted tiles scored 4).</td></tr>
+<tr><td>Unity import</td><td>v54 in the work repo: 64 tiles, neighbours set, eight flat-colour placeholder layers. Merged into the game by Steven.</td></tr>
+<tr><td>Fly-through, player build, Git LFS</td><td><span class="chip done">Done</span> 38 s fly-through at 1920 by 1080 (on Steven's PC, not in git), nine stills, a free-fly Windows build at 307.7 frames per second in its smoke test, the 64 tiles in LFS.</td></tr>
+<tr><td>Full resolution, 8192</td><td>Not started: needs a bought Gaea edition, Steven's call. The free edition caps at 1024 and nothing made with it ships.</td></tr>
 <tr><td>Ground materials</td><td>On hold. Textures to come from image tools later; spend needs Steven.</td></tr>
-<tr><td>South-west valley face</td><td><span class="chip warn">Open</span> Needs 2 m lidar or Gaea. The v5.2 combed face stands.</td></tr></table>
-<p class="note needs-steven"><b>Waiting on Steven</b>Look score on the Unity import, spend approval for any paid generation, and a choice on Gaea Indie versus lidar for the south-west face.</p></section>
-<section id="review"><h2>For human review</h2><p>These are the images to judge. Click any image to open it large; arrow keys step through them. The previews are rendered in Blender from the v5.5 export; the Unity fly-through replaces them.</p>
+<tr><td>Scripted tiles, v1 to v5.6</td><td><span class="chip dead">Dead end</span> Kept as history; nothing builds on them.</td></tr></table>
+<p class="note needs-steven"><b>Waiting on Steven</b>Look score on the fly-through and the player build, the Gaea edition for the 8192 build, and spend approval for any paid generation.</p></section>
+<section id="review"><h2>For human review</h2><p>The Gaea v54 slice in Unity, at the review cameras, then the scripted route's images for comparison. Click any image to open it large; arrow keys step through them.</p>
+<h3 class="gh">Gaea v54 in Unity</h3>{B.gal(B.V54)}
+<h3 class="gh">Scripted route, v5.5 (dead end): views</h3>
 <h3 class="gh">Views</h3>{views}
-<h3 class="gh">Maps and masks</h3>{maps}
+<h3 class="gh">Scripted route: maps and masks</h3>{maps}
 <h3 class="gh">Castle crag, v5.4 against v5.5</h3>{val}</section>
-<section id="validation"><h2>Validation history</h2><p>A separate agent that did not build the terrain checks every version on the exported EXR and tiles, with its own measurements.</p>{hist}<h3>v5.5 checks</h3>{v55}</section>
-<section id="next"><h2>Next</h2><ol class="l"><li>Fly-through mp4, player build, LFS. Steven watches it and scores Look.</li><li>Decide the south-west face: lidar, Gaea Indie or keep.</li><li>Ground materials once spend is approved.</li><li>Streamed 1 km tile for Episode 01 (the streamed tile experiment).</li></ol>
-<p class="small">Source: Production/World/Terrain/terrain-pass/README.md and validation-66 in the game repo; the terrain tasks in the engine queue. The story so far, in the blog: <a href="blog/island-terrain.html">the island terrain, from real elevation data to Unity</a>, and the routes that stopped: <a href="blog/terrain-dead-ends.html">terrain dead ends</a>.</p></section>'''
+<section id="validation"><h2>Validation history</h2><p>A separate agent that did not build the terrain checks every version with its own measurements. For Gaea: Pia's reviews in the engine repo, <code>reports/terrain-gaea-v*-review-*.md</code>. For the scripted route, below: the exported EXR and tiles.</p>{hist}<h3>v5.5 checks</h3>{v55}</section>
+<section id="next"><h2>Next</h2><ol class="l"><li>Steven watches the fly-through, runs the player build and scores Look.</li><li>The 8192 build on a bought Gaea edition, with a change guard against the last accepted build.</li><li>Ground materials once spend is approved.</li><li>Streamed 1 km tile for Episode 01 (the streamed tile experiment).</li></ol>
+<p class="small">Source: the engine repo's proposals/terrain-gaea-plan.md, Pia's Gaea reviews and reports/75-2026-11-28.md; Production/World/Terrain/terrain-pass/README.md and validation-66 in the game repo; the terrain tasks in the engine queue. The story so far, in the blog: <a href="blog/island-terrain.html">the island terrain, from real elevation data to a Gaea slice in Unity</a>, and the routes that stopped: <a href="blog/terrain-dead-ends.html">terrain dead ends</a>.</p></section>'''
     return page("Level and world: terrain", "world", " / Level and world: terrain", body, [("status", "Where it stands"), ("review", "For human review"), ("validation", "Validation history"), ("reference", "Design reference"), ("next", "Next")], "Terrain work in progress and review images")
 
 

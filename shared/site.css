@@ -754,3 +754,116 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 .flow.rows li.planned b{color:#E3E6E3}
 .flow.rows .fpl{display:inline-block;font-style:normal;font-weight:700;font-size:12.5px;margin-left:10px;padding:2px 8px;border:1px dashed #AEB7B2;border-radius:3px;color:#C9D0CC;vertical-align:2px}
 @media (max-width:760px){.flow.rows ol{padding:14px 10px}.flow.rows li{grid-template-columns:36px minmax(0,1fr);column-gap:12px}.flow.rows li::before{width:30px;height:30px;font-size:15px}.flow.rows li::after{left:14px;top:30px}.flow.rows li+li::before{left:auto;top:auto;transform:none;border:0}.flow.rows li.planned::before{width:26px;height:26px}}
+
+/* ======================================================================================================
+   Run 6 (2026-11-29): the project's purpose in the blog header with the persona strip, a 3-column cap on the
+   post grid, card videos, post openers, prompt snippets, experiment logs, a marked pain point, the condensed post
+   header, the Engine tab. Inks on #1B2125 / #22292E as in run 2 (fog #AEB7B2 7:1, mustard #E6B54A 8.9:1).
+   ====================================================================================================== */
+/* blog index and tag pages: the grid stops at 3 columns; past that the margins grow */
+.t-dark:not(.t-article) .shell.tree-top{max-width:1480px}
+.t-dark:not(.t-article) .band-in{max-width:1480px}
+.bgrid{grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr))}
+.bmoved{margin:40px 0 0;color:#AEB7B2}
+.bmoved a{margin-left:12px;display:inline-block;padding:8px 0;min-height:24px}
+
+/* header: purpose on the left, the team on the right */
+.band-in:has(.personas){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);column-gap:56px;align-items:start}
+.band-in:has(.personas)>*{grid-column:1}
+.band-in:has(.personas)>.personas{grid-column:2;grid-row:1/span 3;margin-top:8px}
+.band-in:has(.personas) .lede{max-width:68ch;font-size:18px;line-height:1.6}
+.personas{position:relative}
+.personas .pslab{margin:0 0 10px;font-size:14px;color:#AEB7B2}
+.personas ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2px;position:relative}
+.pp{position:static}
+.pbtn{width:44px;height:44px;border:0;padding:0;background:none;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.pbtn .av{width:34px;height:34px;font-size:14px;transition:transform .12s ease}
+.pbtn:hover .av,.pp.is-open .av{transform:scale(1.12)}
+.pbtn:focus-visible{outline:3px solid var(--ember);outline-offset:-2px}
+.pp.is-proposed .av,.pp.is-later .av{background:transparent!important;color:#E3E6E3;box-shadow:inset 0 0 0 2px #AEB7B2;border:1px dashed transparent}
+.pp.is-proposed .av{box-shadow:none;border:2px dashed #AEB7B2}
+.pp.is-new .av{box-shadow:0 0 0 2px #1B2125,0 0 0 4px #8FC6A2}
+.pcard{display:none;position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:30;background:#2C343A;border:1px solid #4A545B;border-radius:6px;padding:14px 16px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:14.5px;line-height:1.45;color:#C9D0CC}
+.pp:hover .pcard,.pp:focus-within .pcard,.pp.is-open .pcard{display:block}
+.pp.quiet .pcard{display:none}
+.pcard p{margin:0 0 6px;max-width:none;font-size:14.5px}
+.pcard .pr1 b{color:#fff;font-size:16px}
+.pcard .pst{font-style:normal;font-size:12px;font-weight:700;margin-left:8px;padding:1px 7px;border:1px dashed #AEB7B2;border-radius:3px;color:#E3E6E3}
+.pcard .pr2{color:#E6B54A;font-weight:600}
+.pcard .pr5{margin:8px 0 2px;color:#fff;font-weight:600}
+.pcard ul{display:block;margin:0 0 8px;padding-left:18px}
+.pcard li{margin:0 0 3px}
+.pcard a{color:#fff;font-size:14px}
+@media (max-width:900px){
+ .band-in:has(.personas){grid-template-columns:minmax(0,1fr)}
+ .band-in:has(.personas)>.personas{grid-column:1;grid-row:auto;margin-top:22px}
+}
+
+/* card covers with video */
+.card .cov{position:relative}
+.card .cov video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s ease;pointer-events:none}
+.card.playing .cov video{opacity:1}
+.card .play{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 7px;border-radius:14px;background:rgba(27,33,37,.82);color:#fff;font-size:13px;font-weight:600}
+.card .play svg{width:14px;height:14px;fill:#F08A4B}
+.card.playing .play{opacity:0}
+@media (prefers-reduced-motion: reduce){.card .cov img,.card .cov video{transition:none}}
+
+/* post opener: what Steven asked for, then why */
+.opener{margin:0 auto 34px;max-width:var(--read,760px)}
+.t-article main .opener p.asked{font-size:21px;line-height:1.55;color:#fff;margin:0 0 12px}
+.t-article main .opener p.why{color:#C9D0CC;margin:0}
+
+/* prompt snippet under a generated image */
+.pblk{max-width:var(--read,760px);margin:8px auto 0;font-size:14.5px}
+.psn>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:6px 0;min-height:32px}
+.psn>summary::-webkit-details-marker{display:none}
+.psn .pl{font-weight:700;color:#E6B54A;font-size:13.5px}
+.psn .pt{color:#AEB7B2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psn .more{color:#fff;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.psn[open] .pt{white-space:normal}
+.psn[open] .more::after{content:" (open)"}
+.psn pre{white-space:pre-wrap;word-break:break-word;font:13.5px/1.6 ui-monospace,Consolas,monospace;background:#1B2125;color:#E3E6E3;border:1px solid rgba(227,230,227,.16);border-radius:4px;padding:12px 14px;margin:6px 0 4px;max-height:420px;overflow:auto}
+.t-article main .pblk p{font-size:14px;line-height:1.5;margin:4px 0 0;color:#AEB7B2;max-width:none}
+.pblk code{font-size:13px;word-break:break-word}
+@media (max-width:560px){.psn>summary{grid-template-columns:auto minmax(0,1fr)}.psn .more{grid-column:1/-1}}
+
+/* experiment log: numbered rounds */
+.rounds{max-width:var(--read,760px);margin:26px auto 30px}
+.rounds ol{list-style:none;margin:0;padding:0;counter-reset:rd}
+.rounds ol>li{counter-increment:rd;position:relative;padding:0 0 26px 58px;margin:0!important;max-width:none!important}
+.rounds ol>li::before{content:counter(rd);position:absolute;left:0;top:0;width:38px;height:38px;border-radius:50%;background:#2C343A;border:2px solid var(--ember);color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center}
+.rounds ol>li::after{content:"";position:absolute;left:19px;top:42px;bottom:4px;width:2px;background:#3A444B}
+.rounds .rt{font-size:19px!important;margin:6px 0 8px!important;color:#fff}
+.t-article main .rounds p{font-size:16.5px;line-height:1.55;margin:0 0 6px;max-width:none}
+.rounds p b{display:inline-block;min-width:7.2em;color:#E6B54A;font-weight:600;font-size:14px}
+.rounds .rfig{margin:12px 0 10px}
+.rounds .rfig img{width:100%;height:auto;display:block}
+.t-article main .rounds .rfig figcaption,.t-article main .rounds .pblk{margin-left:0;margin-right:0}
+.t-article main .rend{display:block;margin:4px 0 0 58px;padding:12px 16px;border-radius:4px;font-size:16.5px;max-width:none}
+.rend.de{background:#3A2A24;border-left:6px solid #E9A68A}
+.rend.go{background:#22332A;border-left:6px solid #8FC6A2}
+.rend b{color:#fff}
+@media (max-width:560px){.rounds ol>li{padding-left:46px}.rounds ol>li::before{width:32px;height:32px;font-size:14px}.rounds ol>li::after{left:16px;top:36px}.t-article main .rend{margin-left:0}.rounds p b{display:block}}
+
+/* a marked box: workflow pain point */
+.callout{max-width:var(--read,760px);margin:34px auto;padding:18px 22px 8px;border:2px solid #E6B54A;border-radius:6px;background:#2A2B24}
+.callout h3{margin:0 0 10px;color:#E6B54A!important;font-size:20px}
+.t-article main .callout p{font-size:17px;max-width:none}
+
+/* inline video in a post */
+.sfig.vid video{display:block;width:100%;max-width:960px;margin:0 auto;aspect-ratio:16/9;background:#000;border-radius:4px}
+
+/* condensed post header */
+.psticky{position:fixed;left:0;right:0;top:var(--sitenav-h,0px);z-index:45;background:#1B2125;border-bottom:1px solid #3A444B;transform:translateY(-120%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
+.psticky.on{transform:none;visibility:visible;transition:transform .18s ease}
+.psi{max-width:calc(var(--read,760px) + 56px);margin:0 auto;display:flex;align-items:center;gap:16px;padding:7px 28px;min-height:52px}
+.pst-x{flex:1;min-width:0}
+.t-article .psticky p{margin:0;max-width:none;font-size:14.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-article .psticky .pst-t{color:#fff;font-weight:600}
+.t-article .psticky .pst-s{color:#AEB7B2;font-size:13.5px}
+.pst-top{flex:none;font-size:14px;color:#fff;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
+@media (max-width:560px){.psi{padding:6px 16px;gap:10px}}
+@media (prefers-reduced-motion: reduce){.psticky,.psticky.on{transition:none}}
+@media print{.psticky{display:none}}
+/* the Blog space has one visible page, so its index and tag pages have no tree: the grid takes the shell, capped */
+.t-dark:not(.t-article) .shell{max-width:1480px;grid-template-columns:minmax(0,1fr)}

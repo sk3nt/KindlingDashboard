@@ -11,6 +11,8 @@
   "techart"
  ],
  "author": "Clara",
+ "asked": "Steven asked me to learn what face topology and blend shapes need, to write a prompt for a picture of the required topology, and to apply it to the face sheets, starting with Tomas.",
+ "objective": "Facial animation is skilled, slow work. We wanted to know whether one image generator can give a set of expressions consistent enough for a character artist to sculpt blend shapes from.",
  "card": "img/blog/faces-rig-base-to-harness.webp",
  "cover": "img/faces/tomas/sheet1-eyes-brows.webp",
  "cover_alt": "Tomas, sheet 1: eyes and brows, normalised",
@@ -32,7 +34,7 @@
   {
    "block": "FACES_SOURCES"
   },
-  "Tomas_RigBase_v1 was accepted. With it attached, the first Tomas sheet held likeness, hair, flat light and a uniform backdrop: \"workflow passes\". Every sheet and edit since attaches the rig base alone, never the golden-hour close-up.",
+  "Tomas_RigBase_v1 was accepted. With it attached, the first Tomas sheet held likeness, hair, flat light and a uniform backdrop: the workflow passed. Every sheet and edit since attaches the rig base alone, never the golden-hour close-up.",
   {
    "h": "Five sheets, thirty frames",
    "id": "sheets"
@@ -62,6 +64,48 @@
    "id": "status"
   },
   "Next: the six redo edits and the half-smile side check, the judge pass on all 30 frames, a best-of-N test of how many tries a keep takes, and the harness as an engine step.",
+  {
+   "h": "Step by step",
+   "id": "log"
+  },
+  {
+   "rounds": {
+    "label": "Faces, round by round",
+    "items": [
+     {
+      "t": "First sheets",
+      "in": "Twelve expressions each for Tomas, Ines and the King, from the golden-hour close-ups.",
+      "out": "Redo frames on every sheet, the King drifting most, both winks closing the same eye.",
+      "next": "A neutral base: hair tied back, flat light."
+     },
+     {
+      "t": "Rig base",
+      "in": "One edit of each approved 4K close-up: neutral expression, hair tied back, flat shadow-free light, mid-grey backdrop.",
+      "out": "Tomas_RigBase_v1 accepted; with it attached alone, the first Tomas sheet held likeness, hair, light and backdrop.",
+      "img": [
+       "img/faces/tomas/rig-base.webp",
+       "Tomas rig base: hair tied back, flat light, grey backdrop"
+      ],
+      "cap": "<b>Tomas rig base v1</b>, accepted.",
+      "next": "Five sheets of six frames."
+     },
+     {
+      "t": "Five sheets, thirty frames",
+      "in": "Symmetric poses on sheets 1 to 4, left-side poses on sheet 5; single-frame edits for winks and single brows.",
+      "out": "The generator tied a squint to a smile; on sheet 5 both brows frowned and both eyes squinted. Sheet 1 v6 fixed a cropped head top with a margin line.",
+      "next": "Sheet 2 came back with a pale backdrop and a smaller face: fix drift after the fact."
+     },
+     {
+      "t": "The harness",
+      "in": "A script that splits each sheet, measures backdrop, skin tone and face size against the rig base, and re-registers every frame.",
+      "out": "All five Tomas sheets normalised; verdicts hold on the full-size originals.",
+      "res": "30 frames: 21 keep, 2 usable, 6 redo, 1 to check."
+     }
+    ],
+    "end": "continue",
+    "note": "Next: the six redo edits, the judge pass on all 30 frames, and the harness as an engine step."
+   }
+  },
   {
    "h": "What it means for a studio of 10 to 20",
    "id": "studio"

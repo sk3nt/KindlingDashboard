@@ -16,7 +16,7 @@ Sources, nothing typed twice:
   captions  the version, from the file name suffix, and what changed, from the prompts file and the commit messages
             (written once, in VERSIONS below).
 a913c44e-image.png is skipped: it is byte-identical to HoverQuad_Concept_v4-style3.png."""
-import hashlib, html, os, re, subprocess, sys
+import hashlib, html, json, os, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -170,9 +170,15 @@ def ensure(name):
     return k
 
 
+PM = {}  # site image -> prompt, written to shared/prompts-vehicles.json for the blog (tools/prompts.py)
+
+
 def version(name, label, key, cap, mark):
     k = ensure(name)
     p, rev, d = prompt_for(name, key)
+    if p:
+        PM[f"img/vehicles/{k}.webp"] = {"text": p, "attach": re.findall(r"\(attach ([^)]*)\)", p),
+                                        "source": f"{PF}, {key}, as the file stood at game repo commit {rev}"}
     chip = ""
     if mark == "kept":
         chip = S.chip("keep", "verdict", "Kept")
@@ -248,6 +254,7 @@ def main():
 </section>
 <!--vehicles:end-->'''
     S.write("engine/vehicles.html", body, do_lift=True)
+    (ROOT / "shared" / "prompts-vehicles.json").write_text(json.dumps({"_about": "Written by tools/build_engine_vehicles.py: the prompt behind each vehicle image, as the prompts file stood when it was made.", "prompts": PM}, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
     print(f"wrote engine/vehicles.html: {total} images ({n_fac} faction craft, {len(EXPLORE)} exploration, {n_early} earlier)")
 
 

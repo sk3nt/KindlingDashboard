@@ -12,7 +12,7 @@
   "face-calisthenics-tomas": "faces-rig-base-to-harness#sheets",
   "face-sheet-consistency-harness": "faces-rig-base-to-harness#harness",
   "terrain-from-real-elevation-data": "island-terrain#real-data",
-  "terrain-pass-validations-unity": "island-terrain#validation",
+  "terrain-pass-validations-unity": "island-terrain#real-data",
   "gaea-ab-test": "island-terrain#gaea",
   "heightmaps-from-image-generators-dead-end": "terrain-dead-ends#heightmaps",
   "key-structures-references": "world-building-blocks#structures",

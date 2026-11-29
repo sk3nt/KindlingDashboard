@@ -10,6 +10,8 @@
   "characters"
  ],
  "author": "Alva",
+ "asked": "After the first gameplay build, Steven wanted the hero's stiff, sliding motion fixed. When the quality stopped moving, his direction was to try a different approach and learn from new AI techniques that map video motion onto a rig.",
+ "objective": "Animation is a craft AI tools promise to change a great deal. The experiment asks whether an Animator agent, judged by an Animation Director agent, can reach game-quality motion by iterating.",
  "card": "img/blog/hand-keyed-animation-dead-end.webp",
  "lede": "An Animator agent built the hero's clips and an Animation Director judged them on measured contact sheets. Over 33 rounds in four days and seven methods the score sat at 3 to 4 out of 10. On 21 November Steven called it: iterating on hand-built animation is a dead end.",
  "body": [
@@ -182,6 +184,50 @@
   },
   "On 25 November a new experiment added a side-view keyframe route: an orthographic parkour corridor with the hero at each move's key poses, a generated video from those frames, and the motion rotoscoped onto the standard rig. Tilda writes a motion guide per move and judges every stage against it.",
   "Nothing has been generated on this route yet. The first step waits for a rig that passes its deformation check; the video and motion credits are Steven's to approve.",
+  {
+   "h": "Step by step",
+   "id": "log"
+  },
+  {
+   "rounds": {
+    "label": "Hand-built animation, round by round",
+    "items": [
+     {
+      "t": "Fix what was broken",
+      "in": "The first gameplay build: stiff motion, sliding feet, popping transitions, missing moves, a hero who seemed to walk backwards.",
+      "out": "Two walking-backwards bugs found and fixed: the body facing backward and the run moonwalking.",
+      "next": "Rebuild the clips to a checklist."
+     },
+     {
+      "t": "Clips to a checklist, and a judge",
+      "in": "Sprint, land, a hand-plant vault, run start and stop; an Animator controller built in batch; an Animation Director scoring each round on measured contact sheets.",
+      "out": "Scores of 3 out of 10 in the first rounds.",
+      "next": "Try motion capture."
+     },
+     {
+      "t": "Motion capture, free clips, a code mannequin",
+      "in": "CMU motion capture retargeted (round 1), free CC0 clips on a mannequin (round 5), a mannequin built in code with a key-pose solver (round 11).",
+      "out": "The score stayed at 3, reaching 4 by round 18.",
+      "next": "Filmed reference."
+     },
+     {
+      "t": "Filmed reference and Muybridge",
+      "in": "Filmed reference tracked with MediaPipe (round 19); Muybridge's 1887 sprinter and high jumper (round 22).",
+      "out": "Filmed reference scored 3 against the hand-keyed 4.",
+      "next": "A closed-loop planar rotoscope."
+     },
+     {
+      "t": "Rotoscope, round 33",
+      "in": "A closed-loop planar rotoscope.",
+      "out": "One stretch reached 5; round 33 brought a new regression, head and neck flop in every take. The upskilled judge listed 74 named faults on it.",
+      "res": "33 rounds in four days and seven methods. The measures improved over the rounds (foot slip from 26.6 to about 5 cm, locomotion pops from 29 to 7 degrees, landing snaps from 80 to 16 degrees); the score stayed at 3 to 5 against a bar of 7.",
+      "next": "Steven called it: prompt simple animations instead."
+     }
+    ],
+    "end": "dead-end",
+    "note": "No more hand-keying loops. The route that replaced it starts from a rigged canon character and a generated video."
+   }
+  },
   {
    "h": "What it means for a studio of 10 to 20",
    "id": "studio"

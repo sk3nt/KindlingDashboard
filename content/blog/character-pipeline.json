@@ -11,6 +11,8 @@
   "techart"
  ],
  "author": "Lena",
+ "asked": "Steven wants every character fully photoreal and physically based, at AAA quality. He asked me to find the chain of image edits that gets a character there from the painted concept art, with the face held all the way.",
+ "objective": "Character art is one of a studio's largest costs. The question is how much of the road from a concept to a reference a modeller can build from an image generator can carry, and where a character artist is still needed.",
  "card": "img/blog/character-pipeline.webp",
  "cover": "img/strip-landscape.webp",
  "cover_alt": "Four rows, one per character: concept art, character plate, photoreal intro, film poster and 4K close-up",
@@ -96,6 +98,53 @@
   "The target is AAA-quality PBR characters and environments, with Unity scaling them down to mobile. The plan lays the pipeline out end to end, each stage's output the next stage's input and nothing moving on without its gate: concept and key art, production sheets, high mesh, game mesh, PBR textures, rig, skin and face, motion, Unity ingest with LODs and tiers, world, placement and the look layer.",
   "Every craft gets a written standard and a judge. Nine standards come first because they block everything downstream: scale, character sheets, the rig, head landmarks, mesh and UV, materials, prop sheets, the world grid and quality tiers. Nine experiments then test the route in order, from the hero's production turnaround to motion keyframe sheets, and most wait on the one before: the mesh bake-off on the turnaround sheets, PBR materials and face shapes on the rig standard, the mobile proof on the materials, the streamed tile and a test phone.",
   "Game-specific numbers (world size, heights, budgets per tier) live with the game in <code>production-targets.md</code>; the plan stays game-agnostic.",
+  {
+   "h": "Step by step",
+   "id": "log"
+  },
+  {
+   "rounds": {
+    "label": "The character chain, round by round",
+    "items": [
+     {
+      "t": "Concept to plate",
+      "in": "The painterly key art and one shared plate prompt: an A-pose in soft, even studio light on mid-grey.",
+      "out": "A model sheet that holds the face; plates exist for Tomas, Ines, the King and Tally.",
+      "next": "Put the character in the world."
+     },
+     {
+      "t": "Intro and poster",
+      "in": "A 16:9 cinematic intro, then a poster: one realism-first generation and at most one single-purpose edit.",
+      "out": "A second-pass test lost realism: neon green spill, flat haze. Some wording tripped guardrails; \"edit this image of the boy\" and \"the same person\" worked.",
+      "next": "A tight close-up as the face reference."
+     },
+     {
+      "t": "4K close-up",
+      "in": "A head-and-shoulders still, upscaled locally to 4K.",
+      "out": "4K by size but soft at 100 percent: sources are only about 840 by 1260 pixels, and a local pass cannot invent detail.",
+      "next": "A turntable for 3D mesh generation."
+     },
+     {
+      "t": "King turntable v1 to v3",
+      "in": "A PBR turntable in A-pose, mouth slightly open.",
+      "out": "v1 had eight views (four are enough); v2 spread arms, fingers and mouth; v3 overshot, and with the plate, intro and close-up attached the figure came out stumpy.",
+      "next": "Attach only the poster for the body and the close-up for the face."
+     },
+     {
+      "t": "King turntable v4 and clay",
+      "in": "The poster and the 4K close-up attached; then a clay edit of the chosen turntable.",
+      "out": "Steven approved v4. The clay shows the form without colour.",
+      "img": [
+       "img/characters/king-clay.webp",
+       "The King's turntable in matte grey clay"
+      ],
+      "cap": "<b>Clay render</b> of the approved turntable."
+     }
+    ],
+    "end": "continue",
+    "note": "Tomas, Ines and Tally still need their turntables; the clay feeds the mesh generation experiment."
+   }
+  },
   {
    "h": "What it means for a studio of 10 to 20",
    "id": "studio"

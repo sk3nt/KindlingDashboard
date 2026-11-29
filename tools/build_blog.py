@@ -2,7 +2,7 @@
 r"""Builds the Kindling Blog from data: blog/index.html (filter chips and the card grid, newest first), one page per
 post (blog/<slug>.html), one page per tag in use (blog/area-<id>.html, blog/stage-<id>.html, blog/kind-<id>.html) and
 one forwarding page per old article URL (shared/blog-forwards.json).
-  python tools/build_blog.py
+  python tools/build_blog.py [game repo] [engine repo]
 Posts are stories, not a dev log (Steven, 2026-11-29): fewer, longer posts told in order (setting, the problem, what
 we tried, the turning points, where it stands, what it means for a studio of 10 to 20), carried by large images, one
 per row, with a short list of key learnings at the end. Every dead end is its own post.
@@ -12,11 +12,22 @@ Inputs (one source each, nothing typed twice):
                              author (a persona on the team page); card (16:9 card cover, one image); cover, cover_alt,
                              cover_caption (the hero image); lede (the finding); body (a list: a string is a paragraph,
                              {"h": heading, "id": anchor} starts a section, {"fig": [src, alt, caption]} one large
-                             image, {"block": name} a shared block from tools/blocks.py, {"chart": {...}} a small
-                             line chart drawn from numbers in the post, {"flow": {...}} a sequence of steps); learnings (short list); sources; see (links).
+                             image ({"fig": [src, alt, caption, prompt spec]}: the optional fourth item names the
+                             prompt, see tools/prompts.py; without it the prompt maps are looked up by src),
+                             {"block": name} a shared block from tools/blocks.py, {"chart": {...}} a small
+                             line chart drawn from numbers in the post, {"flow": {...}} a sequence of steps,
+                             {"video": [mp4, poster, alt, caption]} a muted inline video, {"callout": {...}} a marked box, {"rounds": {...}} the
+                             step-by-step experiment log, see rounds() below); learnings (short list); sources; see (links).
+                             asked: what Steven asked for, in the author's own voice, paraphrased (never a quoted chat
+                             line, never a time); objective: why the task matters to the project's question. Both open
+                             the post, before the cover. video (optional): {"src", "poster"} plays on the card cover.
   shared/areas.json, shared/stages.json, site_lib.KINDS     the three tag families
   shared/blog-forwards.json  old article URL -> post#section that now holds it
-  content/engine/team.html   persona names and crafts for bylines     tools/blocks.py      faces and terrain blocks
+  content/engine/team.html   persona names, roles and scope (bylines and the persona strip on the index)
+  engine repo docs/crafts.md, docs/skills/*.md   craft names and skill notes for the persona cards
+  shared/site.json "purpose" the project's purpose: the blog index subtext (Home uses "purpose_short")
+  tools/blocks.py            faces and terrain blocks          tools/prompts.py      prompts under generated images
+  tools/repo_paths.py        Sources lines show moved game repo files at their current path
 Dates are written as exact dates; shared/blog.js shows them relative ("Yesterday") in the reader's browser, so a
 rebuild reproduces the same bytes on any day. Files in blog/ that this builder did not write are removed."""
 import html, json, re, sys
@@ -25,6 +36,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_lib as S  # noqa: E402
 import blocks as B  # noqa: E402
+import prompts as PR  # noqa: E402
+import repo_paths as R  # noqa: E402
+
+GAME = Path(sys.argv[1]) if len(sys.argv) > 1 else S.ROOT.parent / "KindlingDiscovery"
+ENGINE = Path(sys.argv[2]) if len(sys.argv) > 2 else S.ROOT.parent / "Kindling"
+R.setup(GAME, ENGINE)
+PR.setup(GAME)
 
 ROOT = S.ROOT
 E = html.escape
@@ -51,6 +69,62 @@ def personas():
 
 
 P = personas()
+
+
+def team():
+    """Every persona on the team page, in its order: name, role, scope line, state (proposed, new, later), with the
+    craft name from the engine's docs/crafts.md and the skill notes in docs/skills/*.md that are about that craft."""
+    t = (ROOT / "content/engine/team.html").read_text(encoding="utf-8")
+    crafts = []
+    cm = ENGINE / "docs" / "crafts.md"
+    if cm.exists():
+        for name, craft, kind, owns in re.findall(r"^\| \*\*(\w+)\*\* \| ([^|]+) \| ([^|]+) \| ([^|]+) \|", cm.read_text(encoding="utf-8"), re.M):
+            crafts.append((name, craft.strip(), owns.strip()))
+    skills = []
+    for f in sorted((ENGINE / "docs" / "skills").glob("*.md")) if (ENGINE / "docs" / "skills").exists() else []:
+        title = f.read_text(encoding="utf-8").split("\n", 1)[0].lstrip("# ").strip()
+        skills.append((f.stem, title))
+
+    def words(s):
+        return set(re.findall(r"[a-z]+", s.lower()))
+    out = []
+    for cls, pid, name, role, scope in re.findall(r'<div class="m([^"]*)" id="(p-[a-z]+)"><dt>([^<]+)</dt><dd>([^<]+)<em>([^<]*)</em>', t):
+        state = "later" if "later" in cls else next((w.lower() for w in ("Proposed", "New") if scope.startswith(w + ".")), "")
+        scope = re.sub(r"^(Proposed|New|Later)\.\s*", "", scope)
+        cand = [(len(words(c) - words(role)), n, c, o) for n, c, o in crafts if words(role) <= words(c)]
+        craft = min(cand)[1:] if cand else None
+        notes = []
+        for stem, title in skills:
+            h = craft[0] if craft else None
+            if stem == name.lower() or (h and (stem.startswith(h.lower()) or re.search(rf"\b{h}\b", title))):
+                n = re.sub(r"^[A-Z][a-z]+ \([^)]*\):\s*", "", title)
+                notes.append(n[:1].upper() + n[1:])
+        out.append(dict(id=pid, name=name, role=role.strip(), scope=scope.strip(), state=state,
+                        craft=craft[0] if craft else "", owns=craft[2] if craft else "", skills=notes))
+    return out
+
+
+def persona_strip():
+    """Top right of the blog header: one round avatar per persona; hover, focus or tap shows a small card (name,
+    role, skills). Buttons with labels; Esc closes (shared/blog.js)."""
+    items = []
+    for p in team():
+        st = {"proposed": "Proposed", "new": "New", "later": "Later"}.get(p["state"], "")
+        tag = f'<i class="pst">{st}</i>' if st else ""
+        sk = "".join(f"<li>{E(s)}</li>" for s in p["skills"])
+        lines = [f'<p class="pr1"><b>{E(p["name"])} AI</b>{tag}</p><p class="pr2">{E(p["role"])}</p>']
+        if p["scope"]:
+            lines.append(f'<p class="pr3">{E(p["scope"])}</p>')
+        if p["craft"]:
+            lines.append(f'<p class="pr4">Craft name {E(p["craft"])}' + (f': {E(p["owns"])}' if p["owns"] and p["owns"] != "n/a" else "") + "</p>")
+        if sk:
+            lines.append(f'<p class="pr5">Skill notes</p><ul>{sk}</ul>')
+        label = f'{p["name"]} AI, {p["role"]}' + (f", {st.lower()}" if st else "")
+        items.append(f'<li class="pp{" is-" + p["state"] if p["state"] else ""}"><button type="button" class="pbtn" aria-label="{E(label)}" aria-expanded="false" aria-controls="pc-{p["id"][2:]}">'
+                     f'{avatar(p["name"])}</button><div class="pcard" id="pc-{p["id"][2:]}" role="tooltip">{"".join(lines)}'
+                     f'<a href="engine/team.html#{p["id"]}">On the team page</a></div></li>')
+    return (f'<div class="personas"><p class="pslab" id="pslab">The team of AI persona agents</p>'
+            f'<ul aria-labelledby="pslab">{"".join(items)}</ul></div>')
 
 
 def avatar(name):
@@ -87,9 +161,42 @@ def dead(a):
 
 
 # ---------------------------------------------------------------- post body
-def fig(src, alt, cap):
+def fig(src, alt, cap, spec=None):
+    """One large image; the prompt that made it, where the repos hold it, as a one-line snippet under the caption."""
     return (f'<figure class="sfig"><a class="im" href="{B.full(src)}"><img src="{src}" alt="{E(alt)}" loading="lazy"></a>'
-            f'<figcaption>{cap}</figcaption></figure>')
+            f'<figcaption>{cap}</figcaption>{PR.block(PR.lookup(src, spec))}</figure>')
+
+
+def video(src, poster, alt, cap):
+    """A short clip, muted, with controls; nothing loads until the reader plays it."""
+    return (f'<figure class="sfig vid"><video controls muted playsinline preload="none" poster="{poster}" aria-label="{E(alt)}">'
+            f'<source src="{src}" type="video/mp4"></video><figcaption>{cap}</figcaption></figure>')
+
+
+END = {"dead-end": ("Dead end", "de"), "continue": ("Promising, continue", "go")}
+
+
+def rounds(r):
+    """The experiment log: numbered rounds, each the input or instruction, what happened, the result (an image with
+    its prompt, where there is one) and how the next round changed; it ends in a verdict, dead end or continue.
+    {"label": ..., "items": [{"t": title, "in": ..., "out": ..., "img": [src, alt, spec?], "next": ...}], "end": key, "note": ...}"""
+    lis = []
+    for it in r["items"]:
+        parts = [f'<h3 class="rt">{E(it["t"])}</h3>']
+        for k, lab in (("in", "Input"), ("out", "What happened"), ("res", "Result")):
+            if it.get(k):
+                parts.append(f'<p class="r-{k}"><b>{lab}</b> {it[k]}</p>')
+        if it.get("img"):
+            src, alt = it["img"][0], it["img"][1]
+            spec = it["img"][2] if len(it["img"]) > 2 else None
+            parts.append(f'<figure class="sfig rfig"><a class="im" href="{B.full(src)}"><img src="{src}" alt="{E(alt)}" loading="lazy"></a>'
+                         + (f'<figcaption>{it["cap"]}</figcaption>' if it.get("cap") else "") + f'{PR.block(PR.lookup(src, spec))}</figure>')
+        if it.get("next"):
+            parts.append(f'<p class="r-next"><b>Next</b> {it["next"]}</p>')
+        lis.append(f'<li>{"".join(parts)}</li>')
+    word, cls = END[r["end"]]
+    return (f'<div class="rounds" role="group" aria-label="{E(r["label"])}"><ol>{"".join(lis)}</ol>'
+            f'<p class="rend {cls}"><b>{word}.</b> {r.get("note", "")}</p></div>')
 
 
 def block(name):
@@ -154,6 +261,14 @@ def body_html(a):
             open_ = True
         elif "fig" in x:
             out.append(fig(*x["fig"]))
+        elif "video" in x:
+            out.append(video(*x["video"]))
+        elif "rounds" in x:
+            out.append(rounds(x["rounds"]))
+        elif "callout" in x:  # a clearly marked box, e.g. a workflow pain point: {"id", "title", "body": [paragraphs]}
+            c = x["callout"]
+            out.append(f'<aside class="callout" id="{c["id"]}" aria-labelledby="{c["id"]}-h"><h3 id="{c["id"]}-h">{E(c["title"])}</h3>'
+                       + "".join(f"<p>{q}</p>" for q in c["body"]) + "</aside>")
         elif "block" in x:
             out.append(f'<div class="sblock">{block(x["block"])}</div>')
         elif "chart" in x:
@@ -174,14 +289,16 @@ def article_body(a, i):
     craft, team = P[a["author"]]
     who = "Steven, the creative director, made this call." if a["author"] == "Steven" else CARD_LINE.get(a["author"], f"{craft}, one of the team of AI persona agents.")
     link = f'<a class="team" href="{team}">Team of AI persona agents</a>'
+    assert a.get("asked") and a.get("objective"), f'{a["slug"]}: every post opens with "asked" and "objective"'
+    opener = f'<div class="opener" id="opener"><p class="asked">{a["asked"]}</p><p class="why">{a["objective"]}</p></div>'
     out = [f'<div class="author">{avatar(a["author"])}<div><b>{E(signed(a["author"]))}</b><span>{E(who)}</span></div>{link}</div>',
-           cover_fig(a), f'<p class="finding">{a["lede"]}</p>', body_html(a)]
+           opener, cover_fig(a), f'<p class="finding">{a["lede"]}</p>', body_html(a)]
     lh = "Key learnings"
     out.append(f'<section id="learnings"><h2>{lh}</h2><ul class="l keyl">' + "".join(f"<li>{x}</li>" for x in a["learnings"]) + "</ul></section>")
-    src = "".join(f"<li><code>{E(s)}</code></li>" for s in a.get("sources", []))
+    src = "".join(f"<li><code>{E(R.current(s))}</code></li>" for s in a.get("sources", []))
     see = " ".join(f'<a href="{h}">{E(t)}</a>' for t, h in a.get("see", []))
     out.append(f'<section id="sources"><h2>Sources</h2><ul class="l srcs">{src}</ul>'
-               f'<p class="small">Paths are in the engine repo (KindlingEngine) or the game repo (KindlingDiscovery). {E(a.get("date_source", ""))}</p>'
+               f'<p class="small">Paths are in the engine repo (KindlingEngine) or the game repo (KindlingDiscovery), shown where the file is now. {E(a.get("date_source", ""))}</p>'
                + (f'<p class="small">On this site: {see}</p>' if see else "") + "</section>")
     tags = [(t["path"], t["name"]) for t in TAGS if t["articles"] and a in t["articles"]]
     out.append('<section id="tags"><h2>Tags</h2><ul class="art-tags">' + "".join(f'<li><a href="{p}">{E(n)}</a></li>' for p, n in tags) + "</ul></section>")
@@ -199,14 +316,20 @@ ICON_IMG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" wi
 ICON_TAG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8.6V2.2h6.4l6 6-6.4 6.4z"/><circle cx="5" cy="5.4" r="1.1"/></svg>'
 
 
+ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L13 8z"/></svg>'
+
+
 def card(a, nimg):
     cov = f'<img src="{a["card"]}" alt="" loading="lazy">'
+    if a.get("video"):  # plays muted on hover (shared/blog.js); preload none, so nothing loads until then
+        v = a["video"]
+        cov += f'<video muted loop playsinline preload="none" poster="{v["poster"]}" data-src="{v["src"]}" aria-hidden="true"></video><span class="play">{ICON_PLAY}<span>Video</span></span>'
     areas = ", ".join(f'<a href="blog/area-{x}.html">{E(AREA[x]["name"])}</a>' for x in a["areas"])
     imgs = f'{nimg} image' + ("s" if nimg != 1 else "")
     kind = a.get("kind", "story")
     tags = " ".join(["stage-" + a["stage"], "kind-" + kind] + ["area-" + x for x in a["areas"]])
     de = '<a class="de" href="blog/kind-dead-end.html">Dead end</a>' if dead(a) else ""
-    return (f'<li class="card{" is-dead" if dead(a) else ""}" data-tags="{tags}"><a class="cov" href="{a["path"]}" tabindex="-1" aria-hidden="true">{cov}</a>'
+    return (f'<li class="card{" is-dead" if dead(a) else ""}{" has-video" if a.get("video") else ""}" data-tags="{tags}"><a class="cov" href="{a["path"]}" tabindex="-1" aria-hidden="true">{cov}</a>'
             f'<p class="line"><span>{de}<a href="blog/stage-{a["stage"]}.html">{E(STAGE[a["stage"]]["name"])}</a></span>{tdate(a["date"])}</p>'
             f'<h3><a href="{a["path"]}">{E(a["title"])}</a></h3>{byline(a)}'
             f'<p class="meta">{f"<span>{ICON_IMG}{imgs}</span>" if nimg else ""}<span>{ICON_TAG}<span>{areas}</span></span></p></li>')
@@ -234,12 +357,12 @@ def filters(current=None, live=False):
 
 
 def more():
-    groups = [("Look development", "look"), ("Game dev areas", "areas"), ("How Kindling works", "how")]
-    out = []
-    for g, gid in groups:
-        paths = [p["path"] for p in S.SITE["pages"] if p.get("group") == g and not p.get("hidden")]
-        out.append(f'<h3 class="group-h" id="g-{gid}">{E(g)}</h3>{S.routes("blog/index.html", paths)}')
-    return '<section id="more" class="bmore"><h2>More in the blog</h2><p class="small">The image pages, the game dev areas and how the engine works. Look development comes first: it is what the posts point to most.</p>' + "".join(out) + "</section>"
+    """The old "More in the blog" block moved to the Engine tab (engine/index.html). Its anchors stay here as visible
+    links for readers without scripts; shared/blog.js forwards the hash (shared/site.json blog_moved_anchors)."""
+    names = {"more": "Engine pages", "g-look": "Look development", "g-areas": "Game dev areas", "g-how": "How Kindling works"}
+    mv = {k: v for k, v in S.SITE["blog_moved_anchors"].items() if not k.startswith("_")}
+    links = "".join(f'<a id="{k}" href="{v}">{E(names[k])}</a>' for k, v in mv.items())
+    return f'<p class="bmoved small">Look development, the game dev areas and how Kindling works are on the Engine tab: {links}</p>'
 
 
 def foot(path):
@@ -280,13 +403,18 @@ def main():
               f'<a aria-current="page">{E(a["title"])}</a></nav>')
         kind = '<a class="de" href="blog/kind-dead-end.html">Dead end</a>' if dead(a) else '<a class="st-k" href="blog/kind-story.html">Story</a>'
         band = S.fix_links(a["path"], f'<p class="art-date">{kind}{tdate(a["date"], nice)}</p>')
-        S.write(a["path"], bodies[a["slug"]], crumbs_html=cr, band_extra=band, otp=False, scripts=S.fix_links(a["path"], js), foot=foot(a["path"]))
+        # the condensed header: shown by shared/blog.js once the title has scrolled away (post title, current section, back to top)
+        stick = (f'<div class="psticky" hidden><div class="psi"><div class="pst-x"><p class="pst-t">{E(a["title"])}</p><p class="pst-s"></p></div>'
+                 f'<a class="pst-top" href="#">Back to top</a></div></div>')
+        S.write(a["path"], stick + bodies[a["slug"]], crumbs_html=cr, band_extra=band, otp=False, scripts=S.fix_links(a["path"], js), foot=foot(a["path"]))
         written.add(a["path"])
     nd = sum(1 for a in ARTS if dead(a))
-    body = (f'<p class="lede">Longer stories of how Kindling and Kindling Discovery are being built: what we set out to do, what we tried in order, where it turned and where it stands. {nd} of the {len(ARTS)} posts are dead ends, each with the evidence of why it stopped.</p>'
+    lede = S.SITE["purpose"]  # the project's purpose, so a reader new to Kindling knows what the posts are for
+    body = (f'<p class="lede">{lede}</p>'
             f'{filters(live=True)}<section id="articles"><h2 class="sr">Posts</h2>{grid(ARTS, counts)}<p class="empty" hidden>No post carries this tag yet.</p></section>'
             f'{more()}')
-    S.write("blog/index.html", body, do_lift=True, otp=False, scripts=S.fix_links("blog/index.html", js), foot=foot("blog/index.html"))
+    S.write("blog/index.html", body, do_lift=True, otp=False, band_extra=S.fix_links("blog/index.html", persona_strip()),
+            scripts=S.fix_links("blog/index.html", js), foot=foot("blog/index.html"))
     written.add("blog/index.html")
     for t in TAGS:
         if not t["articles"]:

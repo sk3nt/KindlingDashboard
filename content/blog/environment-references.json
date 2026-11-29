@@ -1,0 +1,411 @@
+{
+ "title": "Photoreal environment references: the walk from the beach to the castle, generated whole",
+ "date": "2026-11-29",
+ "seq": 1,
+ "date_source": "Production/Prompts/environment-prompts.md section 5 and the reference READMEs (29 November); game repo git log of 29 November.",
+ "kind": "story",
+ "stage": "look-development",
+ "areas": [
+  "env",
+  "world",
+  "look"
+ ],
+ "author": "Lena",
+ "asked": "Steven asked me to make new environment references, photoreal like the character posters, because cutting references out of our earlier generated images did not work. They had to be informed by what we already had: the castle with the King, the village with Tomas, the action frames, and each faction's vehicle shots.",
+ "objective": "Environment concept art sets the target for every level artist, prop modeller and lighter. We wanted to know whether an image generator can give a whole place, from the beach to the castle, at the realism of our posters and in our layout, and how much of a concept artist's loop that changes.",
+ "card": "img/blog/environment-references.webp",
+ "cover": "img/environment/refs/k0_dronecanon_v1.webp",
+ "cover_alt": "Drone view over the village square to the castle on its north-east sea cliff, with the beach and the sea",
+ "cover_caption": "<b>K0, the drone canon.</b> A strong canon candidate: the village square below, the castle on the north-east cliff with its winding walled road, the beach and a line of ocean. Judge the road: a little too smooth and symmetrical in its last bends.",
+ "lede": "27 references in one run: the Episode 01 path from the beach to the castle, the village, the castle and five faction lands, each generated whole as a photograph from a written prompt with at most two of our realism posters attached. Most are keepers. Four break a rule we set (stock props, a copied real landmark, the wrong kind of shot), and each has a redo written down.",
+ "body": [
+  {
+   "h": "The setting",
+   "id": "setting"
+  },
+  "Until now, a reference for a building or a prop started as a crop from one of our approved film frames (the world building blocks post). For whole places that stopped working: a crop is only as good as the corner of a frame it came from, and our frames were never shot to show a place.",
+  "So the references are now generated whole. Each prompt describes one place as a still from a live-action film: dawn, natural light, a 35 mm lens, real materials with real wear, no people, no lettering, no fantasy glow. The common text is written once and every prompt adds its own place.",
+  {
+   "h": "Only the photographs are attached",
+   "id": "attachments"
+  },
+  "The first draft of the prompts attached the photoreal intro images and the previs frames as references for layout. Steven corrected it: those images are painted, not photographic, and a painting attached to a photo prompt pulls the result toward a painting. Only the realism posters of Tomas, Ines, the King and Tally are truly photographic, so only they are attached, at most two per prompt, with one line telling the generator to take layout from them and the look from the prompt. For the faction lands, the faction's vehicle real batch is attached instead: the land around the craft is the reference, and the craft is not in the picture.",
+  {
+   "h": "Step by step",
+   "id": "log"
+  },
+  {
+   "rounds": {
+    "label": "Photoreal environment references, round by round",
+    "items": [
+     {
+      "t": "Crops from earlier images",
+      "in": "References cut out of our approved film frames and earlier generated images.",
+      "out": "It did not work for whole places.",
+      "next": "Generate each reference whole, photoreal like the character posters."
+     },
+     {
+      "t": "Prompts, and what to attach",
+      "in": "A first draft that attached the photoreal intro images and the previs frames for layout.",
+      "out": "Those images are painted. Corrected: only the realism posters, at most two, and a line that takes layout from them and the look from the prompt.",
+      "next": "Generate the walk from the beach to the castle, in walking order."
+     },
+     {
+      "t": "The Episode 01 path, B1 to B6",
+      "in": "Six places in walking order, the light rising as the player climbs: blue hour on the beach, dawn not yet in the trees on the woodland path, the sun just rising on the rockface, full sunrise at the top.",
+      "out": "All six kept. B2's background shows the village across the bay, the wrong side for our layout; B4 added morning mist and a scribbled notice; B6 came out with a dusk-pink sky rather than sunrise.",
+      "img": [
+       "img/environment/refs/b1_beach_v1.webp",
+       "A small curved beach at blue hour below a layered limestone rockface, two faintly green tide pools",
+       {
+        "file": "Production/Prompts/environment-prompts.md",
+        "id": "B1"
+       }
+      ],
+      "cap": "<b>B1, the beach at early dawn.</b> Kept. The rockface lit only at the top, a cave gap at its foot, two glowing tide pools. The sea sits to the right, not behind the camera as asked.",
+      "next": "The village, the castle and the faction lands in the same run."
+     },
+     {
+      "t": "The village, V8 to V14",
+      "in": "The square, an alley, the rooftops, the harbour lane, the bridge, the foot of the castle road, and the village from above.",
+      "out": "Five kept. V9 and V12 have a strong look but break the no-stock-props rule: crates, a basket, barrels. V12 v2 still has three barrels and a basket.",
+      "img": [
+       "img/environment/refs/v9_square_v1.webp",
+       "The village square at dawn with a striped market stall, paper lanterns and a stone staircase",
+       {
+        "file": "Production/Prompts/environment-prompts.md",
+        "id": "V9"
+       }
+      ],
+      "cap": "<b>V9, the town square.</b> Strong look; crates and a basket on the stall break the rule. Redo: goods on cloth only.",
+      "next": "Fix V12 as an edit, not a new generation; redo V9 with the no-props line."
+     },
+     {
+      "t": "The castle, C6 to C10",
+      "in": "The castle road, the gate, the ramparts, the courtyard where the fight happens, and the cliff edge.",
+      "out": "All five kept. In C9 the banner emblem is a shield, not the coin mark.",
+      "img": [
+       "img/environment/refs/c7_gate_v1.webp",
+       "An arched castle gatehouse with an open studded gate, raised portcullis and red banners",
+       {
+        "file": "Production/Prompts/environment-prompts.md",
+        "id": "C7"
+       }
+      ],
+      "cap": "<b>C7, the castle gate.</b> Kept: an open studded gate, the portcullis raised, red banners with the gold coin."
+     },
+     {
+      "t": "The faction lands, F1 to F6",
+      "in": "Each faction's land with its vehicle real batch attached for the land around the craft; the Ringfolk with the island aerial for layout only.",
+      "out": "F2's cliff dwellings came out very close to a real landmark, Mesa Verde, and the prompts never copy a real place. F6 rendered the whole island from the attached aerial instead of an eye-level view.",
+      "img": [
+       "img/environment/refs/f2_hollow_v1.webp",
+       "Cliff dwellings in a red-rock mesa face above a forest in morning mist",
+       {
+        "file": "Production/Prompts/environment-prompts.md",
+        "id": "F2"
+       }
+      ],
+      "cap": "<b>F2, the Hollow, v1.</b> Kept for look; the dwellings read as a copy of a real place.",
+      "next": "Redo F2 with dwellings of our own design: round towers and terraces."
+     },
+     {
+      "t": "F2 again, our own towers",
+      "in": "The Hollow redone with dwellings of our own design.",
+      "out": "Round towers with banded patterns and planted terraces: our own design, no longer a copy.",
+      "img": [
+       "img/environment/refs/f2_hollow_v2-own-towers.webp",
+       "Round towers with banded patterns and planted terraces in a red-rock mesa face"
+      ],
+      "cap": "<b>F2, the Hollow, v2.</b> Kept."
+     }
+    ],
+    "end": "continue",
+    "note": "Most references are keepers; Steven moves the ones he chooses into each area's canon folder. The redo list is below."
+   }
+  },
+  {
+   "callout": {
+    "id": "pain",
+    "title": "Workflow pain point: the generator round trip",
+    "body": [
+     "Every image in this post went the long way round. Steven writes each prompt with Claude, pastes it into Gemini (Nano Banana), looks at the results there, then brings the images back to Claude for review and filing. One prompt per paste, results judged by eye, files moved by hand.",
+     "That costs Steven's attention on every image, which is the scarcest thing the project has. It needs to improve: a generator adapter the agent can call directly, results that land in the game repo on their own, and review in one place. It is a candidate for the next tooling experiment, and it is on the ledger of what we tried."
+    ]
+   }
+  },
+  {
+   "h": "The path, beach to castle",
+   "id": "path"
+  },
+  {
+   "fig": [
+    "img/environment/refs/b2_tidepool_v1.webp",
+    "A shallow rock pool with anemones and a faint green glow in the water",
+    "<b>B2, the tide pool.</b> Kept: a barnacled rim, anemones, the glow only in the water. The village and castle across the bay are on the wrong side for our layout, soft enough to ignore.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "B2"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/b3_woodlandpath_v1.webp",
+    "A narrow earth path with roots and needles under oak and pine at the foot of a rockface",
+    "<b>B3, the woodland path.</b> Kept: roots, needles, the rockface on the right, the sea and a headland at the far end.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "B3"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/b4_barricade_a_v1.webp",
+    "A barricade of planks and old doors lashed with rope at the foot of the rockface, a red cloth on top",
+    "<b>B4, the barricade, variant A.</b> Kept. The way over reads on the rock at the right. Morning mist was not asked for, and the notice shows scribble, not legible text. Variant B, a shored-up rockfall, is not generated yet.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "B4"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/b5_rockface_v1.webp",
+    "A rockface seen from below with a fixed rope on iron rings and timber steps in a crack",
+    "<b>B5, the rockface climb.</b> Kept: rope on iron rings, timber steps wedged in the crack, a glowing pool in a hollow halfway up.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "B5"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/b6_thetop_v1.webp",
+    "The castle on its sea cliff seen from the top of the rockface, the village and its square to the right",
+    "<b>B6, the top.</b> Kept: the castle on the sea cliff, the village and square to the right, the path along the cliff top. The sky is dusk-pink rather than sunrise.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "B6"
+    }
+   ]
+  },
+  {
+   "h": "The village",
+   "id": "village"
+  },
+  {
+   "fig": [
+    "img/environment/refs/v8_villagefromabove_v1.webp",
+    "The village from above around an open square, steep steps and smoking chimneys, the castle headland to the left",
+    "<b>V8, the village from above.</b> Kept: an irregular village around an open square, steep steps, smoking chimneys, the castle headland to the left in dawn haze. Low resolution, 1376 px wide: the full-size original is still to download. The castle sits on an island-like headland, not on the edge of the village cliff.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "V8"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/v10_alley_v1.webp",
+    "A narrow alley with a timber beam, a stone passage bridge and hanging magenta and orange cloths",
+    "<b>V10, the alley.</b> Kept: the beam, the passage bridge, magenta and orange cloths, a wall planter, green doors. Exactly the brief.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "V10"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/v11_rooftops_v1.webp",
+    "Terracotta rooftops joined by ropes and a ladder, the square below and the castle ahead",
+    "<b>V11, the rooftops.</b> Kept: ropes, hatches, a ladder, the square below, the castle ahead. The chimney caps repeat a little.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "V11"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/v12_harbourlane_v1.webp",
+    "A lane down to a small stone harbour with barrels and a basket at the side",
+    "<b>V12, the harbour lane, v1.</b> Strong look; barrels and a basket break the rule. v2 kept three barrels and a basket and is otherwise the same image: the fix is an edit, not a new generation.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "V12"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/v13_bridge_v1.webp",
+    "A timber footbridge on stone abutments over a river below the village terraces",
+    "<b>V13, the bridge.</b> Kept: a timber bridge on stone abutments, the terrace wall, the village above. A small TV aerial on one roof is to be painted out.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "V13"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/v14_castleroadfoot_v1.webp",
+    "The last house of the village, a stone gatepost and a road climbing toward the castle on its cliff",
+    "<b>V14, the foot of the castle road.</b> Kept: a gatepost, cobbles turning to an earth road, the castle on its cliff.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "V14"
+    }
+   ]
+  },
+  {
+   "h": "The castle",
+   "id": "castle"
+  },
+  {
+   "fig": [
+    "img/environment/refs/c6_castleroad_v1.webp",
+    "An irregular walled road climbing a grassy slope to the castle, a bent pine and the sea on the right",
+    "<b>C6, the castle road.</b> Kept: an irregular walled road, a bent pine, the sea on the right.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "C6"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/c8_ramparts_v1.webp",
+    "The castle rampart walk with a round tower, potted flowers and a banner above the village and sea",
+    "<b>C8, the ramparts.</b> Kept: a round tower, potted flowers, a banner, the village and the sea below.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "C8"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/c9_courtyard_v1.webp",
+    "A flagstoned castle courtyard with steps to the keep door, a well and a faintly green basin",
+    "<b>C9, the courtyard.</b> Kept: the keep door up steps, a well, the glowing green basin, banners, the sea wall. The banner emblem is a shield, not the coin mark.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "C9"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/c10_cliffedge_v1.webp",
+    "A sheer grey cliff dropping to surf on dark rocks below a low sea wall",
+    "<b>C10, the cliff edge.</b> Kept: a sheer grey cliff, surf on dark rocks, the sea wall in front.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "C10"
+    }
+   ]
+  },
+  {
+   "h": "The faction lands",
+   "id": "lands"
+  },
+  {
+   "fig": [
+    "img/environment/refs/f1_deepwood_v1.webp",
+    "An old oak forest with ferns, a mossy stream, timber platforms and a rope bridge between trunks",
+    "<b>F1, the Deepwood.</b> Kept: old oaks, ferns, a mossy stream, rough timber platforms and a rope bridge between trunks.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "F1"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/f3_lampwrights_v1.webp",
+    "Dark sea cliffs with a rock arch, a ruined lighthouse and wind-bent pines",
+    "<b>F3, the Lampwrights.</b> Kept: cliffs, a rock arch, the ruined lighthouse, wind-bent pines.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "F3"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/f4_snowline_v1.webp",
+    "A mountain pass with switchbacks, a small stone town, a tarn and a gorge",
+    "<b>F4, the Snowline.</b> Kept: the pass with its switchbacks, the stone town, the tarn, the gorge.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "F4"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/f5_crowngate_v1.webp",
+    "A shaft of light through a castle gate across flagstones",
+    "<b>F5, the crown's gate.</b> Kept: a shaft of light through the gate across the flagstones. The black letterbox bars are to be cropped.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "F5"
+    }
+   ]
+  },
+  {
+   "fig": [
+    "img/environment/refs/f6_ringfolk-aerial_v1.webp",
+    "An aerial view of the whole island rendered from the attached layout image",
+    "<b>F6, the Ringfolk: not F6.</b> The generator rendered the whole island from the attached aerial. Useful as a world overview; the eye-level view of the golden hills is still to make.",
+    {
+     "file": "Production/Prompts/environment-prompts.md",
+     "id": "F6"
+    }
+   ]
+  },
+  {
+   "h": "The redo list",
+   "id": "redo"
+  },
+  "<b>V9, the square:</b> redo with goods on cloth only, no crates, baskets or boxes on the stall. <b>V12, the harbour lane:</b> an edit that removes the barrels and the basket. <b>F6, the Ringfolk:</b> redo at eye level on the hills, with the aerial removed or marked as layout only. <b>V8:</b> download the full-size original. Small fixes: paint out the aerial on V13, crop the letterbox on F5, and B4's variant B is still to generate. F2 is done: v2 has towers of our own design.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "From the prompts to the last of 27 images filed took about 45 minutes in the game repo's history. The craft moves into the review: knowing our layout, our rules and our look well enough to catch a copied landmark, a stock barrel or a sky at the wrong hour. The prompts are written once and reused, so a redo is one line. What does not scale yet is the round trip between the prompt and the picture: that is tooling, and it is next."
+ ],
+ "learnings": [
+  "Attach only what is photographic to a photo prompt. Painted references pull the result back toward a painting.",
+  "Generate places whole. A crop is only as good as the corner of a frame it came from.",
+  "Write the rules into every prompt and still check every image: stock props and a real landmark got through anyway.",
+  "An attached layout image can take over: the Ringfolk prompt rendered the whole island instead of an eye-level view.",
+  "The slowest part is no longer the picture but the hand-carried round trip around it."
+ ],
+ "sources": [
+  "game repo: Production/Prompts/environment-prompts.md (section 5)",
+  "game repo: Production/World/README-references.md, Production/World/Episode01Path/README.md",
+  "game repo: Production/World/Episode01Path/explored/, Production/World/Village/explored/, Production/World/Structures/explored/, Production/World/FactionLands/explored/",
+  "game repo: git log of Production/Prompts/environment-prompts.md (29 November: references generated whole; only the realism posters attached)"
+ ],
+ "see": [
+  [
+   "Environment images",
+   "engine/environment.html"
+  ],
+  [
+   "World building blocks",
+   "blog/world-building-blocks.html"
+  ],
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-genroundtrip"
+  ]
+ ]
+}

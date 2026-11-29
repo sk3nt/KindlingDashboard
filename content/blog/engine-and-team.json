@@ -11,6 +11,8 @@
   "world"
  ],
  "author": "Ingrid",
+ "asked": "Steven asked me to build the engine before any game work: a pipeline that drives Unity, budgets, a dashboard, and rules that a team of AI persona agents can work by.",
+ "objective": "Every later experiment runs on this. If the engine can say what ran, what it cost and who judged it, then what we learn about each craft comes from real runs, not from claims.",
  "card": "img/blog/engine-and-team.webp",
  "lede": "Kindling's core was built in nine steps between 25 October and 2 November, each closed on a real end-to-end run. Around it grew the rules a team of AI persona agents works by: a gate before any paid generation, a handover through git, and judges that grade the work so the builder never grades itself.",
  "body": [

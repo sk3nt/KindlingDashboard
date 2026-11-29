@@ -102,10 +102,10 @@
    "id": "world",
    "group": "worlds",
    "name": "Level and world",
-   "scope": "Layout, terrain (frozen v5.5, in Unity) and fly-through captures.",
+   "scope": "Layout, terrain (Gaea v54 slice, in Unity) and fly-through captures.",
    "anchor": "a-world",
    "summary": "The Episode 01 beach was blocked out from a hand sketch. The map is 8 by 8 km, with the first 1 km opened first, in streamed 256 m cells.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Leo (layout), Sven (streaming)</dd><dt>Judges</dt><dd>Greta, Tor</dd><dt>Standard</dt><dd>World grid and streaming</dd><dt>Now</dt><dd>Terrain v5.5 frozen and imported into Unity; fly-through and player build queued. <a href=\"areas/terrain.html\">Level and world: terrain</a></dd><dt>Next</dt><dd><a href=\"#e7\">One streamed 1 km tile</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Leo (layout), Sven (streaming)</dd><dt>Judges</dt><dd>Greta, Tor</dd><dt>Standard</dt><dd>World grid and streaming</dd><dt>Now</dt><dd>Terrain built in Gaea (v54 slice) and in Unity, with a fly-through and a player build. <a href=\"areas/terrain.html\">Level and world: terrain</a></dd><dt>Next</dt><dd><a href=\"#e7\">One streamed 1 km tile</a></dd></dl>",
    "page": "areas/terrain.html"
   },
   {

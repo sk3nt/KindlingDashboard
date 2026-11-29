@@ -50,3 +50,92 @@
   var m = /^#tag-(.+)$/.exec(location.hash);
   apply(m ? m[1] : "");
 })();
+
+/* Run 6 (2026-11-29): persona cards, card videos, the condensed post header, old index anchors. All optional: without
+ * scripts the cards show on hover and focus (CSS), covers stay still images, and the header simply does not appear. */
+(function () {
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Old anchors of the blog index (#more, #g-look, #g-areas, #g-how) moved to the Engine page: forward the hash.
+  if (location.hash) {
+    var old = document.querySelector(".bmoved a[id='" + location.hash.slice(1).replace(/'/g, "") + "']");
+    if (old) location.replace(old.href);
+  }
+
+  // Persona strip: hover or focus shows a card (CSS); a tap or click pins it; Esc closes and returns focus.
+  var pps = [].slice.call(document.querySelectorAll(".personas .pp"));
+  function closeAll(except) {
+    pps.forEach(function (li) {
+      if (li === except) return;
+      li.classList.remove("is-open");
+      li.querySelector(".pbtn").setAttribute("aria-expanded", "false");
+    });
+  }
+  pps.forEach(function (li) {
+    var b = li.querySelector(".pbtn");
+    b.addEventListener("click", function () {
+      var on = !li.classList.contains("is-open");
+      closeAll(li);
+      li.classList.toggle("is-open", on);
+      b.setAttribute("aria-expanded", on ? "true" : "false");
+    });
+  });
+  if (pps.length) {
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      var a = document.activeElement, li = a && a.closest && a.closest(".pp");
+      closeAll();
+      if (li) { li.classList.add("quiet"); li.querySelector(".pbtn").focus(); }
+    });
+    document.addEventListener("focusin", function (e) {
+      pps.forEach(function (li) { if (!li.contains(e.target)) li.classList.remove("quiet"); });
+    });
+    document.addEventListener("click", function (e) { if (!e.target.closest(".personas")) closeAll(); });
+  }
+
+  // Card covers with a video: hovering the cover plays it muted. Nothing loads before that (preload none, src set on
+  // first hover). Touch: a tap opens the post. Reduced motion: never plays.
+  if (!reduce && matchMedia("(hover: hover)").matches) {
+    document.querySelectorAll(".card.has-video .cov").forEach(function (cov) {
+      var v = cov.querySelector("video"), card = cov.closest(".card");
+      cov.addEventListener("mouseenter", function () {
+        if (!v.getAttribute("src")) v.setAttribute("src", v.getAttribute("data-src"));
+        var p = v.play();
+        if (p && p.then) p.then(function () { card.classList.add("playing"); }, function () {});
+        else card.classList.add("playing");
+      });
+      cov.addEventListener("mouseleave", function () {
+        v.pause();
+        try { v.currentTime = 0; } catch (err) {}
+        card.classList.remove("playing");
+      });
+    });
+  }
+
+  // Condensed header on posts: appears once the post title has scrolled away; shows the post title, the section being
+  // read, and a link back to the top. It sits under the site bar, never over it.
+  var bar = document.querySelector(".psticky"), h1 = document.querySelector(".band h1");
+  if (!bar || !h1 || !("IntersectionObserver" in window)) return;
+  var sec = bar.querySelector(".pst-s");
+  bar.hidden = false;
+  new IntersectionObserver(function (es) {
+    var gone = !es[0].isIntersecting && es[0].boundingClientRect.top < 0;
+    bar.classList.toggle("on", gone);
+    bar.setAttribute("aria-hidden", gone ? "false" : "true");
+  }).observe(h1);
+  var heads = [].slice.call(document.querySelectorAll("main section[id] > h2"));
+  function current() {
+    var top = Math.max(bar.getBoundingClientRect().bottom + 24, innerHeight * 0.35), name = "";
+    heads.forEach(function (h) { if (h.getBoundingClientRect().top <= top) name = h.textContent; });
+    sec.textContent = name;
+  }
+  var io = new IntersectionObserver(current, { rootMargin: "0px 0px -60% 0px", threshold: [0, 1] });
+  heads.forEach(function (h) { io.observe(h); });
+  addEventListener("scroll", function () { if (bar.classList.contains("on")) current(); }, { passive: true });
+  bar.querySelector(".pst-top").addEventListener("click", function (e) {
+    e.preventDefault();
+    scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    h1.setAttribute("tabindex", "-1");
+    h1.focus({ preventScroll: true });
+  });
+})();

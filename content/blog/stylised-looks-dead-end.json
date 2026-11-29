@@ -9,6 +9,8 @@
   "look"
  ],
  "author": "Lena",
+ "asked": "Steven wants a look of the game's own, and his direction in the first month was to find a stylised one that survives the trip from a concept image to a real-time 3D scene.",
+ "objective": "Art direction decides everything downstream. If an image generator can find a look quickly, a small studio can explore many looks before it commits to one; the open question is how to know a look will hold in the engine.",
  "card": "img/blog/stylised-looks-dead-end.webp",
  "cover": "img/hero-paperriso.webp",
  "cover_alt": "Paper-Riso cut-paper illustration of the hero standing in surf",
@@ -21,45 +23,66 @@
   },
   "A game's look has to survive the trip from a concept image to a real-time 3D scene. The first month of Kindling Discovery tried three stylised answers.",
   {
-   "h": "Three looks in one day",
+   "h": "Step by step",
    "id": "looks"
   },
-  "The style guide seed of 28 October was comic-book ink and halftone: bold outlines, visible dot shading, slight colour misregistration, warm dusk glow. The same day Steven replaced it with Paper-Riso, a layered cut-paper collage in fluorescent risograph overprint with no black outlines.",
-  "Later that day the Paper-Ink candidates, made in the free Gemini app, were accepted: \"this is good enough\". Paper-Ink meant layered cut paper, torn edges, drop shadows between layers, risograph overprint, speckle and halftone shading, slight off-register ink, and thin dark ink lines on the village and the King but none on the hero.",
   {
-   "fig": [
-    "img/tally-r1.webp",
-    "Early Tally concept: a teal biped in a glowing tide pool",
-    "<b>Early Tally rounds.</b> Chunky, then mannequin-like. Rejected."
-   ]
+   "rounds": {
+    "label": "Three stylised looks, round by round",
+    "items": [
+     {
+      "t": "Comic-book ink",
+      "in": "The style guide seed of 28 October: bold outlines, visible dot shading, slight colour misregistration, warm dusk glow.",
+      "out": "Replaced the same day.",
+      "next": "Paper-Riso."
+     },
+     {
+      "t": "Paper-Riso",
+      "in": "A layered cut-paper collage in fluorescent risograph overprint with no black outlines.",
+      "out": "Replaced later that day.",
+      "next": "A blend: Paper-Ink."
+     },
+     {
+      "t": "Paper-Ink",
+      "in": "Candidates made in the free Gemini app: layered cut paper, torn edges, drop shadows between layers, risograph overprint, speckle and halftone shading, thin dark ink lines on the village and the King but none on the hero.",
+      "out": "Accepted as good enough. Early Tally rounds in the look came out chunky, then mannequin-like.",
+      "img": [
+       "img/tally-r1.webp",
+       "Early Tally rounds in the Paper-Ink look"
+      ],
+      "cap": "<b>Early Tally rounds.</b> Rejected.",
+      "next": "Ask how realistic it is to carry Paper-Ink onto real 3D models."
+     },
+     {
+      "t": "A plan to take it into 3D",
+      "in": "A study of the transfer before any art production.",
+      "out": "One shared screen-space look stack in Unity URP plus banded-toon paper materials; characters as 3D meshes with a toon shader; terraces and houses as 3D slabs. The riskiest parts were named: torn edges on 3D silhouettes and the paper grain.",
+      "res": "Accepted as a plan. The proof scene that would test it was not built.",
+      "next": "The painterly key art arrived."
+     },
+     {
+      "t": "The turn",
+      "in": "The hero's painterly key art, 21 November.",
+      "out": "It became the canon style image for every character. Pushing the King toward it lost what made him work, so his own key art stayed his master.",
+      "img": [
+       "img/concept-tomas.webp",
+       "The painterly key art of the hero with the green lantern"
+      ],
+      "cap": "<b>The painterly key art.</b> Warm dawn, lantern glow, soft edges, no outlines.",
+      "next": "On 25 November the target moved again, to photoreal AAA PBR with a stylised post-process on top."
+     }
+    ],
+    "end": "dead-end",
+    "note": "The stylised looks are superseded; the Paper-Ink documents still need re-baselining for 3D work."
+   }
   },
-  {
-   "h": "A plan to take it into 3D",
-   "id": "transfer"
-  },
-  "A study asked how realistic it was to carry Paper-Ink onto real 3D models before any art production. The answer: one shared screen-space look stack in Unity URP plus banded-toon paper materials; characters as 3D meshes with a toon shader and on-screen paper traits; terraces and houses as 3D slabs, with flat paper cards only for backdrop and framing.",
-  "The highest risks, to be tested first by a proof scene, were torn edges on 3D silhouettes and the paper grain. Steven accepted it as a plan. The proof scene was not built.",
-  {
-   "h": "The turn",
-   "id": "turn"
-  },
-  "On 21 November the hero's painterly key art became the canon style image for every future character.",
-  {
-   "fig": [
-    "img/concept-tomas.webp",
-    "Painterly key art of Tomas holding a green-glowing lantern at dawn",
-    "<b>The painterly key art.</b> The style master. Look at the light: warm dawn, lantern glow, soft edges, no outlines."
-   ]
-  },
-  "Pushing the King's master image toward the hero's key art lost what made him work. His original key art stayed the master.",
   {
    "fig": [
     "img/characters/king-concept.webp",
-    "The King's original concept art",
+    "The King's original key art",
     "<b>The King's original key art.</b> Kept as his master after the restyle toward the hero failed."
    ]
   },
-  "On 25 November the target moved again, to fully photoreal AAA PBR with a stylised post-process on top. The Paper-Ink documents are superseded for 3D work and still need re-baselining.",
   {
    "h": "Why it ended",
    "id": "why"
@@ -78,7 +101,8 @@
  ],
  "sources": [
   "engine repo: handover/queue/kindling-task-queue.md (decisions 2026-10-28, 2026-11-21, 2026-11-25; the 3D transfer study)",
-  "engine repo: reports/task13-2026-10-28.md, docs/paper-ink-3d-transfer.md",
+  "engine repo: reports/task13-2026-10-28.md",
+  "game repo: Production/Design/paper-ink-3d-transfer.md",
   "game repo: Production/Design/style-guide-v4-draft.md"
  ],
  "see": [

@@ -110,6 +110,9 @@ VIEWS = [("view-castle-cliff-from-sea", "Castle from the sea. Judge: does the he
          ("view-west-tarns", "West tarns"),
          ("view-badland-gullies", "Badland gullies"),
          ("view-world-from-south", "Whole island from the south")]
+V54 = [("gaea-v54-view-world-from-south", "The island from the south, Gaea v54 in Unity. Judge the landform; ground colours are placeholders."),
+       ("gaea-v54-view-castle-cliff-from-sea", "Castle cliff from the sea, v54. Judge: coast or drum?"),
+       ("gaea-v54-view-sw-river", "South-west river, v54: the face the scripted route could not fix.")]
 MAPS = [("hillshade-before", "Before: hillshade before the v5.5 pass"), ("hillshade-after", "After: hillshade after the v5.5 pass, castle crag varied, pool one level"),
         ("paths-overview", "Routes and streams over hillshade"), ("splat-world", "Ground materials, whole map"),
         ("splat-episode01-km", "Ground materials, Episode 01 kilometre"), ("vegetation-world", "Tree and cover density, whole map"),

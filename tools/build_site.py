@@ -11,7 +11,7 @@ import site_lib as S
 
 ROOT = S.ROOT
 E = html.escape
-PAGES = ["index.html", "engine.html", "engine/pipeline.html", "engine/team.html", "engine/ledger.html",
+PAGES = ["index.html", "engine/index.html", "engine.html", "engine/pipeline.html", "engine/team.html", "engine/ledger.html",
          "engine/look.html", "engine/previs.html", "discovery/index.html", "thought.html"]
 
 
@@ -30,6 +30,21 @@ def moved_block():
             '<p class="small">This page used to hold every section. Old links such as <code>engine.html#e3</code> forward '
             'to the new page; without scripts, follow the link here.</p>'
             f'<ul class="moved">{"".join(items)}</ul></div></details></section>')
+
+
+GROUPS = [("How Kindling works", "how", "The engine, its pipeline, the team and the ledger of what we tried."),
+          ("Look development", "look", "The image pages: style, characters, environment, structures, props, vehicles and previs."),
+          ("Game dev areas", "areas", "One page per craft of game production: what is proven, what is not, what is next.")]
+
+
+def groups():
+    """The Engine page (engine/index.html): every Engine page by group, ids g-how, g-look, g-areas inside #more
+    (the blog index's old "More in the blog" block moved here; its anchors forward through shared/blog.js)."""
+    out = []
+    for g, gid, line in GROUPS:
+        paths = [p["path"] for p in S.SITE["pages"] if p.get("group") == g and not p.get("hidden")]
+        out.append(f'<section id="g-{gid}"><h2>{E(g)}</h2><p class="small">{E(line)}</p>{S.routes("engine/index.html", paths)}</section>')
+    return '<div id="more">' + "".join(out) + "</div>"
 
 
 def today():
@@ -56,6 +71,8 @@ def expand(path, body):
     body = re.sub(r"\{\{routes:([^}]+)\}\}", lambda m: S.routes(path, m.group(1).split(",")), body)
     body = body.replace("{{moved}}", moved_block() if path == "engine.html" else "")
     body = body.replace("{{today}}", today())
+    body = body.replace("{{groups}}", groups())
+    body = body.replace("{{purpose_short}}", E(S.SITE["purpose_short"]))
     return body
 
 

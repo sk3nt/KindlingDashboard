@@ -10,6 +10,8 @@
   "audio"
  ],
  "author": "Ingrid",
+ "asked": "Steven wanted to know whether the game could have live AI dialogue after all: lines spoken at runtime by a small local language model with a generated voice.",
+ "objective": "Dialogue is where AI could change narrative work the most. Before building anything, we had to know whether runtime dialogue fits this game and its quality bar.",
  "card": "img/blog/live-ai-dialogue-parked.webp",
  "lede": "Runtime dialogue from a small local language model with a Kokoro voice was parked before it was built. All dialogue is scripted ahead by the Narrative agent and shipped as pre-generated audio.",
  "body": [

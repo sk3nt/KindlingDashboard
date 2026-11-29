@@ -10,6 +10,8 @@
   "world"
  ],
  "author": "Per",
+ "asked": "Steven's direction is that every building and prop in the village belongs to our own approved film frames, and that no stock game props appear anywhere.",
+ "objective": "A prefab artist builds the world's pieces. We wanted to know whether references cut from our own generated frames give a modeller what a stock asset pack cannot.",
  "card": "img/blog/world-building-blocks.webp",
  "cover": "img/structures/s-c1.webp",
  "cover_alt": "Gatehouse, reference crop from the King poster",
@@ -96,7 +98,7 @@
  ],
  "sources": [
   "game repo: Production/Prompts/structure-prompts.md, Production/World/Structures/refs/",
-  "game repo: Production/Prompts/prop-prompts.md, props-list.md, prop-refs/",
+  "game repo: Production/Prompts/prop-prompts.md, Production/Design/props-list.md, Production/World/Props/refs/",
   "engine repo: handover/queue/kindling-task-queue.md (decision 2026-11-25; the structures, props and photo tasks)"
  ],
  "see": [

@@ -1,5 +1,7 @@
 {
  "_about": "Sitemap and labels for every page. tools/site_lib.py reads it for the bar, local tree, breadcrumb and moved anchors. One name per thing: nav is the tree label, title the h1 and <title>.",
+ "purpose": "Steven is investigating AI-assisted game development for most of the major roles in a studio of 10 to 20 people, to understand first-hand the opportunities AI could unlock. The method is to run experiments for every craft that game production needs and sort them into dead ends and experiments worth pursuing. Sometimes AI agents can write a complete tech stack for a stage of production; sometimes they rely on off-the-shelf tools such as Unity, Unreal, MetaHuman or Gaea, the terrain generation tool. Kindling is the workflow engine and team of AI persona agents that runs the experiments; Kindling Discovery is the game they are building to test it.",
+ "purpose_short": "Steven is investigating AI-assisted game development for most major roles in a studio of 10 to 20 people. Kindling, a workflow engine and team of AI persona agents, runs an experiment for every craft and sorts them into dead ends and routes worth pursuing; Kindling Discovery is the game it builds to test them.",
  "spaces": [
   {
    "id": "home",
@@ -11,6 +13,12 @@
    "label": "Kindling Blog",
    "path": "blog/index.html",
    "nav": "Blog"
+  },
+  {
+   "id": "works",
+   "label": "Engine",
+   "path": "engine/index.html",
+   "nav": "Engine"
   },
   {
    "id": "dev",
@@ -46,99 +54,15 @@
    "treetop": true
   },
   {
-   "path": "engine/look.html",
-   "space": "engine",
-   "group": "Look development",
-   "title": "Look development",
-   "nav": "Overview",
-   "scope": "The image pages, and how the look moved."
-  },
-  {
-   "path": "engine/style.html",
-   "space": "engine",
-   "group": "Look development",
-   "title": "Style guide",
-   "nav": "Style guide",
-   "scope": "Palette, light, look keys and rules."
-  },
-  {
-   "path": "engine/characters.html",
-   "space": "engine",
-   "group": "Look development",
-   "title": "Character images",
-   "nav": "Character images",
-   "scope": "Seven steps per character, every prompt.",
-   "treetop": true
-  },
-  {
-   "path": "engine/environment.html",
-   "space": "engine",
-   "group": "Look development",
-   "title": "Environment images",
-   "nav": "Environment images",
-   "scope": "World map, village and castle locations."
-  },
-  {
-   "path": "engine/structures.html",
-   "space": "engine",
-   "group": "Look development",
-   "title": "Key structure images",
-   "nav": "Key structure images",
-   "scope": "Structures with references and prompts."
-  },
-  {
-   "path": "engine/props.html",
-   "space": "engine",
-   "group": "Look development",
-   "title": "Prop images",
-   "nav": "Prop images",
-   "scope": "Props with references and prompts."
-  },
-  {
-   "path": "engine/vehicles.html",
-   "space": "engine",
-   "group": "Look development",
-   "title": "Vehicle images",
-   "nav": "Vehicle images",
-   "scope": "Every vehicle image: five faction craft and the early concepts."
-  },
-  {
-   "path": "engine/previs.html",
-   "space": "engine",
-   "group": "Look development",
-   "title": "Previs pipeline",
-   "nav": "Previs pipeline",
-   "scope": "Trailer shot 4: clay and depth guides to keyframes.",
-   "h1id": "previs"
-  },
-  {
-   "path": "areas/index.html",
-   "space": "engine",
-   "group": "Game dev areas",
-   "title": "Game dev areas",
-   "nav": "All areas",
-   "scope": "Every craft: who builds it, who judges it, now and next.",
-   "h1id": "areas"
-  },
-  {
-   "path": "areas/faces.html",
-   "space": "engine",
-   "group": "Game dev areas",
-   "title": "Faces and rigging",
-   "nav": "Faces and rigging",
-   "scope": "Tomas facial pipeline test: 30 expression frames to judge."
-  },
-  {
-   "path": "areas/terrain.html",
-   "space": "engine",
-   "group": "Game dev areas",
-   "title": "Level and world: terrain",
-   "nav": "Level and world: terrain",
-   "scope": "Terrain from real elevation data, views to judge."
+   "path": "engine/index.html",
+   "space": "works",
+   "title": "Engine",
+   "nav": "Engine overview",
+   "scope": "How Kindling works, the pipeline, the team, what we tried and learned, look development and the game dev areas."
   },
   {
    "path": "engine.html",
-   "space": "engine",
+   "space": "works",
    "group": "How Kindling works",
    "title": "How Kindling works",
    "nav": "Overview",
@@ -146,7 +70,7 @@
   },
   {
    "path": "engine/pipeline.html",
-   "space": "engine",
+   "space": "works",
    "group": "How Kindling works",
    "title": "Pipeline",
    "nav": "Pipeline",
@@ -155,7 +79,7 @@
   },
   {
    "path": "engine/team.html",
-   "space": "engine",
+   "space": "works",
    "group": "How Kindling works",
    "title": "Team of AI persona agents",
    "nav": "Team of AI persona agents",
@@ -164,12 +88,103 @@
   },
   {
    "path": "engine/ledger.html",
-   "space": "engine",
+   "space": "works",
    "group": "How Kindling works",
    "title": "What we tried and learned",
    "nav": "What we tried and learned",
    "scope": "What is proven, promising, parked, and the dead ends.",
    "h1id": "ledger"
+  },
+  {
+   "path": "engine/look.html",
+   "space": "works",
+   "group": "Look development",
+   "title": "Look development",
+   "nav": "Overview",
+   "scope": "The image pages, and how the look moved."
+  },
+  {
+   "path": "engine/style.html",
+   "space": "works",
+   "group": "Look development",
+   "title": "Style guide",
+   "nav": "Style guide",
+   "scope": "Palette, light, look keys and rules."
+  },
+  {
+   "path": "engine/characters.html",
+   "space": "works",
+   "group": "Look development",
+   "title": "Character images",
+   "nav": "Character images",
+   "scope": "Seven steps per character, every prompt.",
+   "treetop": true
+  },
+  {
+   "path": "engine/environment.html",
+   "space": "works",
+   "group": "Look development",
+   "title": "Environment images",
+   "nav": "Environment images",
+   "scope": "World map, village and castle locations."
+  },
+  {
+   "path": "engine/structures.html",
+   "space": "works",
+   "group": "Look development",
+   "title": "Key structure images",
+   "nav": "Key structure images",
+   "scope": "Structures with references and prompts."
+  },
+  {
+   "path": "engine/props.html",
+   "space": "works",
+   "group": "Look development",
+   "title": "Prop images",
+   "nav": "Prop images",
+   "scope": "Props with references and prompts."
+  },
+  {
+   "path": "engine/vehicles.html",
+   "space": "works",
+   "group": "Look development",
+   "title": "Vehicle images",
+   "nav": "Vehicle images",
+   "scope": "Every vehicle image: five faction craft and the early concepts."
+  },
+  {
+   "path": "engine/previs.html",
+   "space": "works",
+   "group": "Look development",
+   "title": "Previs pipeline",
+   "nav": "Previs pipeline",
+   "scope": "Trailer shot 4: clay and depth guides to keyframes.",
+   "h1id": "previs"
+  },
+  {
+   "path": "areas/index.html",
+   "space": "works",
+   "group": "Game dev areas",
+   "title": "Game dev areas",
+   "nav": "All areas",
+   "scope": "Every craft: who builds it, who judges it, now and next.",
+   "h1id": "areas"
+  },
+  {
+   "path": "areas/faces.html",
+   "space": "works",
+   "group": "Game dev areas",
+   "title": "Faces and rigging",
+   "nav": "Faces and rigging",
+   "scope": "Tomas facial pipeline test: 30 expression frames to judge."
+  },
+  {
+   "path": "areas/terrain.html",
+   "space": "works",
+   "group": "Game dev areas",
+   "title": "Level and world: terrain",
+   "nav": "Level and world: terrain",
+   "scope": "Terrain from real elevation data, views to judge."
   },
   {
    "path": "dev-dashboard.html",
@@ -248,5 +263,12 @@
    "^team$",
    "engine/team.html"
   ]
- ]
+ ],
+ "blog_moved_anchors": {
+  "_about": "Anchors that left the blog index for the Engine page (2026-11-29). The blog index keeps each id as a visible link; shared/blog.js forwards the hash.",
+  "more": "engine/index.html#more",
+  "g-look": "engine/index.html#g-look",
+  "g-areas": "engine/index.html#g-areas",
+  "g-how": "engine/index.html#g-how"
+ }
 }

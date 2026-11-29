@@ -10,7 +10,7 @@ Prompts are read from the game repo's prompt files (never copied by hand):
 Game repo path: argument, KINDLING_GAME env var, or ../KindlingDiscovery.
 Images: img/characters/<character>-<step>.webp (thumb) and -full.webp (opens in a new window).
 A missing image shows a "Generate" placeholder."""
-import html, os, re, sys
+import html, json, os, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,6 +19,7 @@ PR = GAME / "Production" / "Prompts"
 
 STEPS = [("concept", "Concept art"), ("plate", "Character plate"), ("intro", "Photoreal intro"), ("poster", "Poster"), ("closeup", "4K close-up"), ("turntable", "Turntable (PBR)"), ("clay", "Turntable (clay)"), ("rigbase", "Rig base")]
 CHARS = [("tomas", "Tomas", "The hero"), ("ines", "Ines", "His twin sister"), ("king", "The King", "Episode 1 boss"), ("tally", "Tally", "The Charge-walker companion")]
+CHARS_N = [(c[0], c[1]) for c in CHARS]
 NOTE = {
     ("ines", "concept"): "Prompt not recorded in the repo.",
 }
@@ -242,5 +243,15 @@ import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_lib  # shared page shell; styles live in shared/site.css
 site_lib.write("engine/characters.html", SECTION, do_lift=True, otp=False)
+# The same prompts for the blog: shared/prompts-characters.json, image path -> prompt (tools/prompts.py reads it).
+PFILE = {"concept": "hero-plate-prompt-pack.md", "plate": "character-plates-prompt-pack.md", "intro": "character-intro-prompts.md",
+         "poster": "live-action-poster-prompts.md", "closeup": "closeup-prompts.md", "turntable": "turntable-prompts.md",
+         "clay": "turntable-prompts.md", "rigbase": "face-topology-prompts.md"}
+_pm = {}
+for (ch, st), (full_p, short_p) in sorted(P.items()):
+    if (ROOT / src_of(ch, st)).exists():
+        att = re.findall(r"\(attach ([^)]*)\)", full_p)
+        _pm[src_of(ch, st)] = {"text": full_p, "short": short_p, "attach": att, "source": f"Production/Prompts/{PFILE[st]} ({dict(CHARS_N)[ch]}, {dict(STEPS)[st]})"}
+(ROOT / "shared" / "prompts-characters.json").write_text(json.dumps({"_about": "Written by tools/build_engine_characters.py: the prompt behind each character image on the site.", "prompts": _pm}, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
 print("wrote engine/characters.html:", sum(1 for c in CHARS for st, _ in STEPS if (c[0], st) in P), "prompts;",
       sum(1 for c in CHARS for st, _ in STEPS if (ROOT / src_of(c[0], st)).exists()), "images")

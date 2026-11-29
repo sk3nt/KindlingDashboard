@@ -2,7 +2,12 @@
 r"""Checks the built site (started from docs/attempt1/check_site.py, rewritten for the new shell).
   python tools/check_site.py            links, anchors, images, lightbox and full-size files, navigation, old anchors
   python tools/check_site.py --tree     also the ten tree-test questions with click counts
+  python tools/check_site.py [--tree] [game repo] [engine repo]
 Exit code 1 when anything is broken.
+
+Repo paths: every path shown in a Sources list (ul.srcs) or a "File:" caption must exist in the engine or the game
+repo (tools/repo_paths.py; repos from the arguments, KINDLING_GAME / KINDLING_ENGINE, or ../KindlingDiscovery and
+../Kindling). A missing one fails the check and is listed; if a repo is not there, the check fails closed.
 
 data-space links are resolved the way shared/sitenav.js does with the bar on. Clicks are counted from index.html
 over links a reader can follow: the global bar (on every page), the local tree, breadcrumb and in-page links.
@@ -15,6 +20,9 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import site_lib  # noqa: E402  the sitemap including the blog articles and tag pages it registers
+import repo_paths  # noqa: E402
+_args = [a for a in sys.argv[1:] if not a.startswith("--")]
+repo_paths.setup(*(_args + [None, None])[:2])
 SITE = site_lib.SITE
 IMGX = re.compile(r"\.(webp|png|jpe?g|avif|gif)(#.*)?$", re.I)
 SPACE = {s["id"]: s["path"] for s in SITE["spaces"]}
@@ -145,7 +153,7 @@ for pg, p in parsed.items():
     elif next(x for x in SITE["pages"] if x["path"] == pg).get("notree"):
         if not p.has["crumbs"]:
             errors.append(f"{pg}: article without breadcrumb")
-    elif sum(1 for x in SITE["pages"] if x["space"] == spc) > 1 and not (p.has["tree"] and p.has["current"]):
+    elif sum(1 for x in SITE["pages"] if x["space"] == spc and not x.get("hidden")) > 1 and not (p.has["tree"] and p.has["current"]):
         errors.append(f"{pg}: no local tree with the current page marked")
 
 # Old blog URLs: each file exists, refreshes at once to its post and section, links there too, and the target holds the id.
@@ -167,6 +175,39 @@ for pg, target in FWD.items():
         errors.append(f"forward: {pg} points at a missing post or section {want}")
     else:
         fwd_ok += 1
+
+# Repo paths in Sources lists and "File:" captions exist in the engine or the game repo (fails closed).
+src_n, src_missing = 0, []
+for r, d in repo_paths.REPOS.items():
+    if not d.exists():
+        errors.append(f"sources: the {r} repo is not at {d}; cannot check source paths")
+if all(d.exists() for d in repo_paths.REPOS.values()):
+    import html as _h
+    for pg in pages:
+        txt = (ROOT / pg).read_text(encoding="utf-8")
+        lines = []
+        for ul in re.findall(r'<ul class="l srcs">(.*?)</ul>', txt, re.S):
+            lines += [_h.unescape(re.sub(r"<[^>]+>", "", x)) for x in re.findall(r"<li>(.*?)</li>", ul, re.S)]
+        lines += ["game repo: " + _h.unescape(x) for x in re.findall(r'File: <code>([^<]+)</code>', txt)]
+        for ln in lines:
+            for it, rp, found in repo_paths.resolve(ln):
+                src_n += 1
+                if found is None:
+                    src_missing.append(f"{pg}: {rp or 'either'} repo: {it}")
+for m in sorted(set(src_missing)):
+    errors.append(f"source path missing: {m}")
+
+# Old anchors of the blog index moved to the Engine page: each id is still on the index as a link, its target exists.
+bm = {k: v for k, v in SITE.get("blog_moved_anchors", {}).items() if not k.startswith("_")}
+bm_ok = 0
+for k, v in bm.items():
+    tp, _, fr = v.partition("#")
+    if k not in parsed["blog/index.html"].ids:
+        errors.append(f"blog index lost its old anchor #{k}")
+    elif tp not in parsed or fr not in parsed[tp].ids:
+        errors.append(f"blog index #{k} forwards to {v}, which does not exist")
+    else:
+        bm_ok += 1
 
 # Old anchors on engine.html: each still on the page or forwarded by shared/legacy.js to a page that has it.
 ids = json.loads((ROOT / "shared/legacy-ids.json").read_text(encoding="utf-8"))["ids"]
@@ -208,7 +249,8 @@ for pg in pages:
 
 print(f"{len(pages)} pages, {sum(len(p.links) for p in parsed.values())} links ({ext} external, not checked), "
       f"{sum(len(p.imgs) for p in parsed.values())} images ({sum(getattr(p, 'lb', 0) for p in parsed.values())} in the lightbox), {old_ok}/{len(ids)} old engine.html anchors resolve, "
-      f"max depth {max(dist.values())}, {fwd_ok}/{len(FWD)} old blog URLs forward")
+      f"max depth {max(dist.values())}, {fwd_ok}/{len(FWD)} old blog URLs forward, {bm_ok}/{len(bm)} old blog index anchors forward, "
+      f"{src_n} source paths checked ({len(set(src_missing))} missing)")
 
 if "--tree" in sys.argv:
     Q = json.loads((ROOT / "docs/tree-test.json").read_text(encoding="utf-8"))
