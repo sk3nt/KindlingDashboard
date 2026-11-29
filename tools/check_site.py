@@ -116,7 +116,7 @@ for pg, p in parsed.items():
             errors.append(f"{pg}: missing image {src}")
         if alt is None:
             errors.append(f"{pg}: image without alt {src}")
-        if not anchors:
+        if not anchors and "/img/personas/" not in "/" + src.lstrip("./"):  # persona avatars are icons, not content
             errors.append(f"{pg}: image not linked to full size {src}")
     # Lightbox: every content image (alt text set) sits in a link with data-lb and class "im" whose target is an
     # image file that exists; decorative images (alt="") sit in a link to a page. The page loads shared/lightbox.js.
