@@ -17,7 +17,7 @@ Inputs (one source each, nothing typed twice):
                              {"block": name} a shared block from tools/blocks.py, {"chart": {...}} a small
                              line chart drawn from numbers in the post, {"flow": {...}} a sequence of steps,
                              {"video": [mp4, poster, alt, caption]} a muted inline video, {"callout": {...}} a marked box, {"rounds": {...}} the
-                             step-by-step experiment log, see rounds() below); learnings (short list); sources; see (links).
+                             step-by-step experiment log, see rounds() below); learnings (short list); licences (item, text; the licence or terms each tool, data set or generated asset in the post comes under); sources; see (links).
                              asked: what Steven asked for, in the author's own voice, paraphrased (never a quoted chat
                              line, never a time); objective: why the task matters to the project's question. Both open
                              the post, before the cover. video (optional): {"src", "poster"} plays on the card cover.
@@ -382,6 +382,10 @@ def article_body(a, i):
            opener, cover_fig(a), f'<p class="finding">{a["lede"]}</p>', body_html(a)]
     lh = "Key learnings"
     out.append(f'<section id="learnings"><h2>{lh}</h2><ul class="l keyl">' + "".join(f"<li>{x}</li>" for x in a["learnings"]) + "</ul></section>")
+    lic = a.get("licences", [])
+    if lic:
+        out.append('<section id="licences"><h2>Licences and credits</h2><ul class="l lics">'
+                   + "".join(f"<li><b>{E(t)}.</b> {x}</li>" for t, x in lic) + "</ul></section>")
     src = "".join(f"<li><code>{E(R.current(s))}</code></li>" for s in a.get("sources", []))
     see = " ".join(f'<a href="{h}">{E(t)}</a>' for t, h in a.get("see", []))
     out.append(f'<section id="sources"><h2>Sources</h2><ul class="l srcs">{src}</ul>'

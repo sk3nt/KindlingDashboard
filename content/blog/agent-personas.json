@@ -27,7 +27,7 @@
    "h": "Human names",
    "id": "names"
   },
-    "Every persona has a human name starting with the letter of its role: Ingrid the integrator, Wilma the watcher, Daniel for design, Leo for level, Lena for look development, Clara for character art, Alva the animator, Per for the prefab factory, Pia for placement, Nora for narrative.",
+  "Every persona has a human name starting with the letter of its role: Ingrid the integrator, Wilma the watcher, Daniel for design, Leo for level, Lena for look development, Clara for character art, Alva the animator, Per for the prefab factory, Pia for placement, Nora for narrative.",
   {
    "h": "Builders and judges",
    "id": "judges"
@@ -73,6 +73,12 @@
   [
    "How Kindling works",
    "engine.html"
+  ]
+ ],
+ "licences": [
+  [
+   "Portraits",
+   "The persona portraits are generated images of invented people, made for this site. The team's rule is that the generator's terms on commercial use and training are checked, and the record saved, before output is used in the game."
   ]
  ]
 }

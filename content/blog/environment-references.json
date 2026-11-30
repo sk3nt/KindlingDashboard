@@ -407,5 +407,11 @@
    "What we tried and learned",
    "engine/ledger.html#x-genroundtrip"
   ]
+ ],
+ "licences": [
+  [
+   "Gemini (Nano Banana)",
+   "The reference images were generated in Google's Gemini app under Google's terms. The team's rule is that those terms on commercial use and training are checked, and the record saved, before any output is used in the game; until then the images are reference."
+  ]
  ]
 }

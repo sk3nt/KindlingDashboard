@@ -135,5 +135,11 @@
    "Dead end: the first vehicles",
    "blog/vehicles-dead-end.html"
   ]
+ ],
+ "licences": [
+  [
+   "Generated pictures",
+   "Made with an image generator. The team's rule is that a generator's terms on commercial use and training are checked, and the record saved, before its output is used in the game; until then the pictures are reference."
+  ]
  ]
 }

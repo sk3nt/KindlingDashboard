@@ -118,5 +118,15 @@
    "What we tried and learned",
    "engine/ledger.html#x-looks"
   ]
+ ],
+ "licences": [
+  [
+   "Gemini",
+   "The look candidates were made in the free Gemini app under Google's terms. The team's rule is that those terms on commercial use and training are checked, and the record saved, before output is used in the game."
+  ],
+  [
+   "Unity",
+   "The game runtime, used under Unity's own licence terms."
+  ]
  ]
 }

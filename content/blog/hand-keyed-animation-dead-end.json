@@ -255,5 +255,27 @@
    "Prompted animation",
    "engine/ledger.html#x-prompted-anim"
   ]
+ ],
+ "licences": [
+  [
+   "CMU Motion Capture Database",
+   "Free for all uses, including commercial products; the files may not be resold, even converted. The game credits name the database."
+  ],
+  [
+   "Free CC0 clips",
+   "The clips used on the mannequin are CC0 (public domain dedication): no credit or fee is needed."
+  ],
+  [
+   "MediaPipe",
+   "Open source under the Apache 2.0 licence."
+  ],
+  [
+   "Muybridge, 1887",
+   "Photographs published in 1887 are in the public domain."
+  ],
+  [
+   "Hosted video and motion services",
+   "Their terms on commercial use and on training are read before any clip made with them ships. Some services allow commercial use on paid tiers only."
+  ]
  ]
 }

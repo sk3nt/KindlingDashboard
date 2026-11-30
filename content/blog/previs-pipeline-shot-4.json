@@ -126,5 +126,15 @@
  "video": {
   "src": "img/video/previs-tomas-shot4.mp4",
   "poster": "img/video/previs-tomas-shot4.webp"
- }
+ },
+ "licences": [
+  [
+   "Blender",
+   "Free software under the GNU GPL. The licence covers Blender itself, not the models and renders made with it."
+  ],
+  [
+   "Kling and Luma Ray",
+   "Vendor services. Their terms on commercial use and training are checked before any paid run, and the record is saved; the video step has not run yet."
+  ]
+ ]
 }

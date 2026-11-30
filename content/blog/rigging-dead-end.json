@@ -124,5 +124,23 @@
    "Faces: a rig base, thirty expressions and a harness",
    "blog/faces-rig-base-to-harness.html"
   ]
+ ],
+ "licences": [
+  [
+   "Tripo and Meshy free tiers",
+   "Free-tier output is licensed CC BY 4.0: commercial use is allowed if the service is credited. Free-tier models can also be public. Paid plans give private models and no credit line."
+  ],
+  [
+   "Hunyuan3D",
+   "Tencent's community licence does not apply in the European Union, the United Kingdom or South Korea, so the team does not plan to use it."
+  ],
+  [
+   "MediaPipe",
+   "Open source under the Apache 2.0 licence."
+  ],
+  [
+   "Blender",
+   "Free software under the GNU GPL. The licence covers Blender itself, not the models and renders made with it."
+  ]
  ]
 }

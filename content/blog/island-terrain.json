@@ -280,5 +280,23 @@
    "What we tried and learned",
    "engine/ledger.html#x-terrainpass"
   ]
+ ],
+ "licences": [
+  [
+   "Copernicus DEM (30 m)",
+   "Free to use with a credit. Anything modified from it needs a notice beginning \\u201cproduced using Copernicus WorldDEM-30 \\u00a9 DLR e.V.\\u201d, which goes in the game credits; the full wording is copied from the licence."
+  ],
+  [
+   "Gaea (QuadSpinner)",
+   "The free Community edition is non-commercial and builds at most 1024 px, so nothing made with it ships. The Indie edition ($99, one-off, for studios under $100K revenue) is a purchase for Steven to make."
+  ],
+  [
+   "Unity",
+   "The game runtime, used under Unity's own licence terms."
+  ],
+  [
+   "Blender",
+   "Free software under the GNU GPL. The licence covers Blender itself, not the models and renders made with it."
+  ]
  ]
 }

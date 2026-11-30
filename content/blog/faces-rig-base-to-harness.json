@@ -132,5 +132,11 @@
    "Dead end: rigging a face from generated pictures",
    "blog/rigging-dead-end.html"
   ]
+ ],
+ "licences": [
+  [
+   "Gemini",
+   "The expression sheets are Gemini originals (the captions say so), made under Google's terms. The team's rule is that those terms on commercial use and training are checked, and the record saved, before any output is used in the game."
+  ]
  ]
 }

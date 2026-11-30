@@ -325,5 +325,11 @@
    "Level and world: terrain",
    "areas/terrain.html"
   ]
+ ],
+ "licences": [
+  [
+   "Blender",
+   "Free software under the GNU GPL. The licence covers Blender itself, not the models and renders made with it."
+  ]
  ]
 }

@@ -41,5 +41,19 @@
    "What we tried and learned",
    "engine/ledger.html#x-dialogue"
   ]
+ ],
+ "licences": [
+  [
+   "Llama 3.2 1B",
+   "Meta's Llama 3.2 Community Licence: commercial use is allowed, a separate licence is needed above 700 million monthly users, a copy of the licence must travel with it and \\u201cBuilt with Llama\\u201d must be shown, and Meta's acceptable-use policy applies. It would have shipped inside the game, so these conditions would have applied."
+  ],
+  [
+   "Kokoro (82M voice model)",
+   "Apache 2.0 weights: free to use and ship, including commercially."
+  ],
+  [
+   "Unity",
+   "The game runtime, used under Unity's own licence terms."
+  ]
  ]
 }
