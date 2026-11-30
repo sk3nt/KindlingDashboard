@@ -13,9 +13,9 @@
  "asked": "Steven asked me to get a rig-ready face out of an image generator: topology drawn over clay busts first, then expression sheets for Tomas, Ines and the King.",
  "objective": "Rigging is one of the most technical crafts in a studio. We wanted to know whether generated pictures can stand in for the modeller's and rigger's work, or only guide it.",
  "card": "img/blog/rigging-dead-end.webp",
- "cover": "img/faces/tomas/topology-guide-v3.webp",
- "cover_alt": "Three clay busts of Tomas with a quad wireframe drawn over the skin",
- "cover_caption": "<b>Topology guide v3.</b> It looks like a mesh. It is a drawing: loops, poles and vertex counts can only be checked on a real mesh in Blender.",
+ "cover": "img/faces/king/expressions-12-as-generated.webp",
+ "cover_alt": "Twelve generated expressions of the jester king: blinks, winks, brows, frown, smile, puffed cheeks and sneers",
+ "cover_caption": "<b>Twelve expressions from one generated sheet.</b> Every frame looks like a different movement of the same face; none of it is a rig.",
  "lede": "On 28 November, in about four hours, we tried to get a rig-ready face out of an image generator: topology drawn over clay busts, then expression sheets for three characters. The pictures could guide a modeller, but not replace one. Ines and the King were archived, the landmark check was blocked, and blend shapes are parked.",
  "body": [
   {

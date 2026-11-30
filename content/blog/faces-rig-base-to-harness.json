@@ -14,9 +14,9 @@
  "asked": "Steven asked me to learn what face topology and blend shapes need, to write a prompt for a picture of the required topology, and to apply it to the face sheets, starting with Tomas.",
  "objective": "Facial animation is skilled, slow work. We wanted to know whether one image generator can give a set of expressions consistent enough for a character artist to sculpt blend shapes from.",
  "card": "img/blog/faces-rig-base-to-harness.webp",
- "cover": "img/faces/tomas/sheet1-eyes-brows.webp",
- "cover_alt": "Tomas, sheet 1: eyes and brows, normalised",
- "cover_caption": "<b>Sheet 1, eyes and brows, after the harness.</b> Six frames, one movement each: the same face, scale and grey in every frame.",
+ "cover": "img/faces/tomas/sheet3-smile-cheeks-as-generated.webp",
+ "cover_alt": "Tomas, sheet 3: six smile and cheek expressions, as generated",
+ "cover_caption": "<b>Sheet 3, smile and cheeks, as generated.</b> Six frames from one generated sheet: big smile, frown, grimace, puffed cheeks, hollow cheeks, dimple smirk.",
  "lede": "Can one image generator give us a face set consistent enough to sculpt blend shapes from? For Tomas, nearly: 30 expression frames in five sheets, 21 keep, 2 usable, 6 redo, 1 to check, once a neutral rig base and a consistency harness hold them together. The judge pass is still to run.",
  "body": [
   {

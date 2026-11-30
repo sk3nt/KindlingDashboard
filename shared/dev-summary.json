@@ -1,15 +1,15 @@
 {
- "commit": "e1dd512 2026-11-29 22:35",
+ "commit": "5fe605a 2026-11-30 10:42",
  "todo": [],
  "needs": [],
  "counts": {
   "active": 2,
-  "ready": 31,
+  "ready": 33,
   "blocked": 4,
   "steven": 0,
   "review": 0,
   "done": 40,
   "parked": 3
  },
- "total": 80
+ "total": 82
 }
