@@ -920,3 +920,10 @@ ul.ntodo li{border-left-color:var(--ember)}
 ul.ntodo .tk{display:inline-block;margin-right:6px;padding:0 7px;border-radius:3px;background:var(--slag);color:#fff;font-size:13px}
 ul.ntodo code{font-size:13px;word-break:break-all}
 h3.nsub{margin:28px 0 8px;font-size:18px}
+
+/* the blog owner, introduced under the title */
+.whoami{display:flex;align-items:center;gap:14px;margin:0 0 14px;font-size:17px;line-height:1.45;max-width:68ch}
+.whoami .av{width:56px;height:56px;font-size:22px;flex:none}
+.whoami b{color:#fff;font-weight:600}
+.in-link{display:inline-block;margin-left:6px;white-space:nowrap}
+.pcard .in-link{display:block;margin:8px 0 0}

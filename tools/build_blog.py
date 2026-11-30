@@ -145,7 +145,7 @@ def persona_strip():
     lv = "".join(f"<li>{E(x)}</li>" for x in levers)
     steven = (f'<li class="pp pp-dir"><button type="button" class="pbtn" aria-label="Steven, creative director" aria-expanded="false" '
               f'aria-controls="pc-steven">{avatar("Steven")}</button><div class="pcard" id="pc-steven" role="tooltip"><p class="pr1"><b>Steven</b></p>'
-              f'<p class="pr2">Creative director</p><p class="pr3">{E(line)}</p><p class="pr5">Only Steven</p><ul>{lv}</ul></div></li>')
+              f'<p class="pr2">Creative director</p><p class="pr3">{E(line)}</p><p class="pr5">Only Steven</p><ul>{lv}</ul>{author_link("Steven Kent on LinkedIn")}</div></li>')
     ing = _pitem(by["ingrid"]).replace('<li class="pp', '<li class="pp pp-int', 1) if "ingrid" in by else ""
     chain = (f'<div class="pchain"><div class="pnode"><ul>{steven}</ul><p class="pnl">Steven<br><span>Creative director</span></p></div>'
              f'<p class="parrow" aria-label="directs"><span>directs</span></p>'
@@ -173,6 +173,25 @@ def avatar(name):
 def signed(name):
     """Every post is signed "<name> AI" (Steven, 2026-11-28)."""
     return f"{name} AI"
+
+
+AUTHOR = json.loads((ROOT / "shared" / "author.json").read_text(encoding="utf-8"))
+
+
+def author_link(text="LinkedIn"):
+    """Steven's LinkedIn link, where it is relevant (the intro under the blog title, his card in the team strip)."""
+    u = AUTHOR.get("linkedin", "").strip()
+    if not u:
+        return ""
+    assert u.startswith("https://") and "linkedin.com/" in u, f"shared/author.json linkedin must be a LinkedIn https URL: {u}"
+    return f'<a class="in-link" href="{E(u)}" rel="noopener" target="_blank">{E(text)}</a>'
+
+
+def author_intro():
+    """Under the blog title: who is behind the blog, with his portrait (img/personas/steven.webp) and LinkedIn."""
+    ln = author_link("Steven Kent on LinkedIn")
+    return (f'<span class="whoami">{avatar("Steven")}<span class="who-t"><b>{E(AUTHOR["name"])}</b>, {E(AUTHOR["line"])}'
+            + (f" {ln}" if ln else "") + "</span></span>")
 
 
 def byline(a):
@@ -446,8 +465,12 @@ def main():
                  f'<a class="pst-top" href="#">Back to top</a></div></div>')
         S.write(a["path"], stick + bodies[a["slug"]], crumbs_html=cr, band_extra=band, otp=False, scripts=S.fix_links(a["path"], js), foot=foot(a["path"]))
         written.add(a["path"])
+    if not AUTHOR.get("linkedin", "").strip():
+        print("NOTE: shared/author.json has no linkedin URL; the blog intro shows no link")
+    if not (ROOT / AUTHOR["photo"]).exists():
+        print(f"NOTE: {AUTHOR['photo']} is missing; Steven's avatar is the letter S")
     nd = sum(1 for a in ARTS if dead(a))
-    lede = S.SITE["purpose"]  # the project's purpose, so a reader new to Kindling knows what the posts are for
+    lede = author_intro() + S.SITE["purpose"]  # who is behind it, then the project's purpose for a reader new to Kindling
     body = (f'<p class="lede">{lede}</p>'
             f'{filters(live=True)}<section id="articles"><h2 class="sr">Posts</h2>{grid(ARTS, counts)}<p class="empty" hidden>No post carries this tag yet.</p></section>'
             f'{more()}')
