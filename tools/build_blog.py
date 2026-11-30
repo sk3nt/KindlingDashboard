@@ -184,10 +184,10 @@ def persona_strip():
         + (f'<p class="psub">Judges</p><ul class="pj">{"".join(_pitem(by[k]) for k in j if k in by)}</ul>' if j else "")
         + f'<p class="psub">Builders</p><ul>{"".join(_pitem(by[k]) for k in bl if k in by)}</ul></div>'
         for n, j, bl in groups)
-    mini = "".join(avatar(by[k]["name"]) for _, j, bl in groups for k in j + bl if k in by)
-    return (f'<div class="personas">{chain}<details class="pteam" open><summary><span class="pslab" id="pslab">The team of AI persona agents</span>'
-            f'<span class="pmini" aria-hidden="true">{mini}</span><span class="pmore">Show the team</span></summary>'
-            f'<div class="pgroups" aria-labelledby="pslab">{cols}</div></details></div>')
+    mini = avatar("Steven") + avatar("Ingrid") + "".join(avatar(by[k]["name"]) for _, j, bl in groups for k in j + bl if k in by)
+    return (f'<div class="personas"><details class="pteam" open><summary><span class="pslab" id="pslab">Steven and the team of AI persona agents</span>'
+            f'<span class="pmini" aria-hidden="true">{mini}</span><span class="pmore"></span></summary>'
+            f'{chain}<div class="pgroups" aria-labelledby="pslab">{cols}</div></details></div>')
 
 
 def avatar(name):
