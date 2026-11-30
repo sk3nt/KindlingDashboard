@@ -2,6 +2,6 @@
  "_about": "The blog's owner, introduced under the blog title (tools/build_blog.py) and on his card in the team strip. linkedin is the profile URL; photo is the LinkedIn profile picture saved as a square webp. Both are blank until Steven supplies them: the builder then shows the letter avatar and no link, and says so.",
  "name": "Steven Kent",
  "line": "game and game engine dev since 2003, directs every experiment on this blog and judges the results.",
- "linkedin": "",
+ "linkedin": "https://www.linkedin.com/in/stevenkentconnect/",
  "photo": "img/personas/steven.webp"
 }

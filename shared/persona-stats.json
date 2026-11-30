@@ -1,0 +1,139 @@
+{
+ "ingrid": {
+  "lines": 23893,
+  "added": 23912,
+  "commits": 23,
+  "plans": 27,
+  "files": 158
+ },
+ "wilma": {
+  "lines": 67,
+  "added": 67,
+  "commits": 1,
+  "plans": 0,
+  "files": 1
+ },
+ "daniel": {
+  "lines": 239,
+  "added": 239,
+  "commits": 1,
+  "plans": 0,
+  "files": 4
+ },
+ "leo": {
+  "lines": 4552,
+  "added": 4552,
+  "commits": 3,
+  "plans": 0,
+  "files": 11
+ },
+ "sven": {
+  "lines": 7319,
+  "added": 7332,
+  "commits": 5,
+  "plans": 3,
+  "files": 148
+ },
+ "lena": {
+  "lines": 1288,
+  "added": 1288,
+  "commits": 9,
+  "plans": 2,
+  "files": 12
+ },
+ "clara": {
+  "lines": 1456,
+  "added": 1456,
+  "commits": 7,
+  "plans": 2,
+  "files": 7
+ },
+ "alva": {
+  "lines": 6490,
+  "added": 6492,
+  "commits": 5,
+  "plans": 4,
+  "files": 34
+ },
+ "per": {
+  "lines": 480,
+  "added": 480,
+  "commits": 1,
+  "plans": 0,
+  "files": 2
+ },
+ "pia": {
+  "lines": 0,
+  "added": 0,
+  "commits": 0,
+  "plans": 0,
+  "files": 0
+ },
+ "vera": {
+  "lines": 0,
+  "added": 0,
+  "commits": 0,
+  "plans": 0,
+  "files": 0
+ },
+ "viktor": {
+  "lines": 399,
+  "added": 399,
+  "commits": 4,
+  "plans": 1,
+  "files": 1
+ },
+ "nora": {
+  "lines": 0,
+  "added": 0,
+  "commits": 169,
+  "plans": 15,
+  "files": 0
+ },
+ "axel": {
+  "lines": 0,
+  "added": 0,
+  "commits": 0,
+  "plans": 0,
+  "files": 0
+ },
+ "rasmus": {
+  "lines": 0,
+  "added": 0,
+  "commits": 1,
+  "plans": 2,
+  "files": 0
+ },
+ "greta": {
+  "lines": 753,
+  "added": 753,
+  "commits": 3,
+  "plans": 1,
+  "files": 4,
+  "verdicts": 23
+ },
+ "astrid": {
+  "lines": 0,
+  "added": 0,
+  "commits": 0,
+  "plans": 0,
+  "files": 0,
+  "verdicts": 23
+ },
+ "tor": {
+  "lines": 0,
+  "added": 0,
+  "commits": 1,
+  "plans": 1,
+  "files": 0,
+  "verdicts": 0
+ },
+ "albin": {
+  "lines": 117,
+  "added": 117,
+  "commits": 2,
+  "plans": 2,
+  "files": 1,
+  "verdicts": 0
+ }
+}

@@ -117,6 +117,24 @@ STEVEN_CARD = ("Creative director: the person the team of AI persona agents work
                 "Creative direction: briefs, sketches, scores, feedback"])
 
 
+STATS_P = ROOT / "shared" / "persona-stats.json"
+STATS = json.loads(STATS_P.read_text(encoding="utf-8")) if STATS_P.exists() else {}
+
+
+def scoreboard(name):
+    """Hover-card scoreboard from shared/persona-stats.json (tools/persona_stats.py): lines of code and plans credited
+    to the persona's area, commits touching it, and, for judges, verdicts given. A zero stays a visible zero."""
+    r = STATS.get(name.lower())
+    if not r:
+        return ""
+    cells = [(r["lines"], "lines of code"), (r["plans"], "plans written"), (r["commits"], "commits")]
+    if "verdicts" in r:
+        cells.insert(2, (r["verdicts"], "verdicts given"))
+    li = "".join(f'<li{" class=z" if not n else ""}><b>{n:,}</b><span>{E(t)}</span></li>' for n, t in cells)
+    return (f'<p class="pr5">Scoreboard</p><ul class="score" aria-label="{E(name)} AI contributions">{li}</ul>'
+            '<p class="scnote">Credited by area owned, counted from git and the judges\' result files.</p>')
+
+
 def _pitem(p):
     st = {"proposed": "Proposed", "new": "New", "later": "Later"}.get(p["state"], "")
     tag = f'<i class="pst">{st}</i>' if st else ""
@@ -126,6 +144,7 @@ def _pitem(p):
         lines.append(f'<p class="pr3">{E(p["scope"])}</p>')
     if p["craft"]:
         lines.append(f'<p class="pr4">Craft name {E(p["craft"])}' + (f': {E(p["owns"])}' if p["owns"] and p["owns"] != "n/a" else "") + "</p>")
+    lines.append(scoreboard(p["name"]))
     if sk:
         lines.append(f'<p class="pr5">Skill notes</p><ul>{sk}</ul>')
     label = f'{p["name"]} AI, {p["role"]}' + (f", {st.lower()}" if st else "")

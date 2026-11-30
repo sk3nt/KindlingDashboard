@@ -1,0 +1,23 @@
+{
+ "_about": "Which files each AI persona owns, for the scoreboard on its hover card (tools/persona_stats.py). Paths are prefixes in the engine repo (E:) or the game repo (G:). code = source and asset files, plans = proposals, specs and skill notes. Lines are credited to the owner of the area they sit in, not to a commit author, because every commit in the repos is made by the chat integrator or Steven. An area nobody owns yet has an empty list and shows zero.",
+ "ingrid": {"code": ["E:kindling/budget","E:kindling/pipeline","E:kindling/profiles","E:kindling/reconcile","E:kindling/runner","E:kindling/gate","E:kindling/adapters","E:kindling/sync.py","E:kindling/workrepo.py","E:kindling/automerge.py","E:kindling/project.py","E:kindling/config.py","E:kindling/events.py","E:kindling/smoke.py","E:kindling/steps/reconcile_","E:kindling/steps/work_","E:kindling/steps/build_","E:kindling/steps/smoke_","E:kindling/steps/demo_","E:kindling/steps/install_","E:tools/merge_into_main.py","E:dashboard","E:tests"],
+  "plans": ["E:docs/step","E:docs/budget","E:docs/dashboard","E:docs/generator","E:docs/input","E:docs/integrator","E:docs/contracts","E:docs/aaa","E:docs/environment-workflow","E:docs/episode01","E:docs/game-content","E:docs/crafts","E:proposals/step","E:proposals/profiles","E:proposals/blender-master"]},
+ "wilma": {"code": ["E:kindling/steps/watcher_"], "plans": []},
+ "daniel": {"code": ["E:kindling/design","E:kindling/steps/design_"], "plans": []},
+ "leo": {"code": ["E:kindling/level","E:kindling/steps/level_","G:Production/Levels"], "plans": []},
+ "sven": {"code": ["G:Production/World/Terrain"], "plans": ["E:proposals/terrain"]},
+ "lena": {"code": ["E:kindling/generators","G:Production/Look","G:Production/Prompts"], "plans": ["E:docs/look-dev","E:docs/persona-avatar"]},
+ "clara": {"code": ["E:kindling/blender/build_character.py","E:kindling/blender/build_hero.py","E:kindling/blender/mannequin.py","E:kindling/blender/rigaudit.py","E:kindling/blender/rigcheck.py","E:kindling/blender/controlrig.py","E:kindling/steps/greybox_character.py","G:Production/Characters"], "plans": ["E:docs/character","E:docs/skills/clara"]},
+ "alva": {"code": ["E:kindling/anim","E:kindling/blender/keypose.py","E:kindling/blender/mocap.py","E:kindling/steps/anim_","G:Production/Animation"], "plans": ["E:proposals/animator","E:docs/skills/alva","E:docs/skills/motion","E:docs/rotoscope"]},
+ "per": {"code": ["E:kindling/blender/build_kit.py","E:kindling/blender/build_models.py","G:Production/World/Structures","G:Production/World/Props"], "plans": []},
+ "pia": {"code": [], "plans": []},
+ "vera": {"code": [], "plans": []},
+ "viktor": {"code": ["E:kindling/blender/build_made.py","G:Production/Vehicles"], "plans": ["E:docs/skills/viktor"]},
+ "nora": {"code": [], "plans": ["G:Production/Design"]},
+ "axel": {"code": [], "plans": []},
+ "rasmus": {"code": [], "plans": ["E:docs/skills/rasmus"]},
+ "greta": {"code": ["E:kindling/judges"], "plans": ["E:docs/skills/greta"], "verdicts": "game-design-director"},
+ "astrid": {"code": [], "plans": [], "verdicts": "art-director"},
+ "tor": {"code": [], "plans": ["E:proposals/technical-art"], "verdicts": "technical-director"},
+ "albin": {"code": ["E:kindling/steps/anim_judge.py"], "plans": ["E:proposals/animation-director","E:docs/skills/albin"], "verdicts": "animation-director"}
+}
