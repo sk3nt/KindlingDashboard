@@ -62,6 +62,15 @@
     if (old) location.replace(old.href);
   }
 
+  // Narrow screens: the team folds into one summary row (the details element starts open, so no script means open).
+  var team = document.querySelector(".personas .pteam");
+  if (team) {
+    var mq = matchMedia("(max-width: 980px)");
+    var fold = function () { team.open = !mq.matches; };
+    fold();
+    (mq.addEventListener ? mq.addEventListener("change", fold) : mq.addListener(fold));
+  }
+
   // Persona strip: hover or focus shows a card (CSS); a tap or click pins it; Esc closes and returns focus.
   var pps = [].slice.call(document.querySelectorAll(".personas .pp"));
   function closeAll(except) {

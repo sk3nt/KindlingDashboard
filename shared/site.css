@@ -934,3 +934,46 @@ h3.nsub{margin:28px 0 8px;font-size:18px}
 .pcard .score .z b{color:#8A948F}
 .pcard .scnote{font-size:12px;color:#9AA49F;margin:0 0 8px}
 .pcard ul.clinks{margin:0 0 8px;padding-left:18px}.pcard .clinks a{word-break:break-all;font-size:13px}
+
+/* 2026-11-30: cards open beside their avatar, so the pointer reaches the commit links without crossing other avatars */
+.personas .pp{position:relative}
+.personas .pp .pcard{top:-6px;bottom:auto;left:auto;right:calc(100% + 10px);width:292px;max-height:none}
+.personas .pp .pcard::before{content:"";position:absolute;top:0;bottom:0;right:-14px;width:14px}
+.personas:has(.pp.is-open) .pp:not(.is-open) .pcard{display:none}
+.pcard ul.score{grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:5px}
+.pcard .score li{padding:5px 6px}
+.pcard .score b{font-size:17px}
+.pcard .score span{font-size:11.5px}
+.pcard .pr3{margin-bottom:8px}
+.pcard .scnote{display:none}
+.personas .pteam{margin:0}
+.personas .pteam>summary{list-style:none;cursor:pointer}
+.personas .pteam>summary::-webkit-details-marker{display:none}
+.personas .pteam .pmini,.personas .pteam .pmore{display:none}
+.personas .pteam .pslab{display:block;margin:0 0 10px}
+@media (max-width:980px){
+ .personas .pteam>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 12px;border:1px solid #3A434A;border-radius:8px;background:#222A2F;min-height:48px}
+ .personas .pteam .pslab{margin:0;font-size:14px;color:#fff;font-weight:600}
+ .personas .pteam .pmini{display:flex;padding-left:8px;flex:1 1 100%}
+ .personas .pteam .pmini .av{width:26px;height:26px;margin-left:-8px;box-shadow:0 0 0 2px #222A2F;font-size:12px}
+ .personas .pteam .pmore{display:inline;font-size:13px;color:#E6B54A;margin-left:auto}
+ .personas .pteam[open] .pmore::after{content:"Hide"}
+ .personas .pteam:not([open]) .pmore::after{content:"Show"}
+ .personas .pteam .pmore{font-size:0}
+ .personas .pteam .pmore::after{font-size:13px}
+ .personas .pteam[open] .pmini{display:none}
+ .personas .pteam[open]>summary{margin-bottom:12px}
+ .personas .pp:hover .pcard,.personas .pp:focus-within .pcard{display:none}
+ .personas .pp.is-open .pcard{display:block;position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:72vh;overflow:auto;z-index:60}
+ .personas .pp .pcard::before{display:none}
+}
+@media (max-width:980px){
+ .personas .pteam .pmini{order:2;overflow:hidden;min-width:0;padding-left:8px}
+ .personas .pteam .pslab{order:0}
+ .personas .pteam .pmore{order:1}
+ .personas .pteam>summary{overflow:hidden}
+}
+.personas .pcard ul.clinks{display:block;padding-left:0;margin:0 0 10px}
+.personas .pcard .clinks li{margin:0 0 4px}
+.personas .pcard .clinks a{word-break:normal;overflow-wrap:anywhere;font-size:13.5px;display:inline-block;padding:4px 0}
+.personas .pcard ul.score{display:grid}
