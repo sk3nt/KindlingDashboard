@@ -794,7 +794,7 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 .pcard ul{display:block;margin:0 0 8px;padding-left:18px}
 .pcard li{margin:0 0 3px}
 .pcard a{color:#fff;font-size:14px}
-@media (max-width:900px){
+@media (max-width:1499px){
  .band-in:has(.personas){grid-template-columns:minmax(0,1fr)}
  .band-in:has(.personas)>.personas{grid-column:1;grid-row:auto;margin-top:22px}
 }
@@ -878,7 +878,7 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 .personas .pdir .pglab{margin:0 0 6px}
 .personas .pgroups{position:relative}
 .personas .pgrp ul{position:static}
-@media (max-width:980px){.personas .pdir{align-items:flex-start}.personas .pdir ul{justify-content:flex-start}.personas .pdir .pcard{left:0;right:auto}}
+@media (max-width:1499px){.personas .pdir{align-items:flex-start}.personas .pdir ul{justify-content:flex-start}.personas .pdir .pcard{left:0;right:auto}}
 /* persona groups as columns (Steven, 2026-11-29) */
 .band-in:has(.personas){grid-template-columns:minmax(0,1fr) auto}
 .personas .pgroups{display:flex;gap:14px;align-items:flex-start}
@@ -886,7 +886,7 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 .personas .pgrp .pglab{margin:0 0 8px;text-align:center;line-height:1.2;max-width:76px;min-height:2.4em;display:flex;align-items:flex-end}
 .personas .pgrp ul{flex-direction:column;flex-wrap:nowrap;align-items:center;gap:4px}
 .personas .pgroups .pcard{left:auto;right:0;width:300px}
-@media (max-width:980px){.band-in:has(.personas){grid-template-columns:minmax(0,1fr)}.personas .pgroups{flex-wrap:wrap}.personas .pgroups .pcard{right:auto;left:0}}
+@media (max-width:1499px){.band-in:has(.personas){grid-template-columns:minmax(0,1fr)}.personas .pgroups{flex-wrap:wrap}.personas .pgroups .pcard{right:auto;left:0}}
 /* each persona column double width: two avatars across (Steven, 2026-11-29) */
 .personas .pgroups{gap:22px}
 .personas .pgrp{min-width:104px}
@@ -909,7 +909,7 @@ main.fwd{max-width:640px;margin:60px auto;padding:0 18px;font-size:18px}
 .personas .psub{margin:6px 0 4px;font-size:11.5px;color:#8E9893;text-align:center}
 .personas .pgrp .pglab{color:#fff;font-weight:600}
 .personas ul.pj{padding-bottom:8px;border-bottom:1px dashed #4A545B;margin-bottom:2px}
-@media (max-width:980px){.personas .pchain{justify-content:flex-start}.personas .pdown{text-align:left}.personas .pchain .pcard{right:auto;left:0}}
+@media (max-width:1499px){.personas .pchain{justify-content:flex-start}.personas .pdown{text-align:left}.personas .pchain .pcard{right:auto;left:0}}
 
 /* persona portraits replace the letter when img/personas/<name>.webp exists */
 .av.av-img{padding:0;overflow:hidden;background:var(--av)}
@@ -951,7 +951,7 @@ h3.nsub{margin:28px 0 8px;font-size:18px}
 .personas .pteam>summary::-webkit-details-marker{display:none}
 .personas .pteam .pmini,.personas .pteam .pmore{display:none}
 .personas .pteam .pslab{display:block;margin:0 0 10px}
-@media (max-width:980px){
+@media (max-width:1499px){
  .personas .pteam>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 12px;border:1px solid #3A434A;border-radius:8px;background:#222A2F;min-height:48px}
  .personas .pteam .pslab{margin:0;font-size:14px;color:#fff;font-weight:600}
  .personas .pteam .pmini{display:flex;padding-left:8px;flex:1 1 100%}
@@ -967,7 +967,7 @@ h3.nsub{margin:28px 0 8px;font-size:18px}
  .personas .pp.is-open .pcard{display:block;position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:72vh;overflow:auto;z-index:60}
  .personas .pp .pcard::before{display:none}
 }
-@media (max-width:980px){
+@media (max-width:1499px){
  .personas .pteam .pmini{order:2;overflow:hidden;min-width:0;padding-left:8px}
  .personas .pteam .pslab{order:0}
  .personas .pteam .pmore{order:1}
