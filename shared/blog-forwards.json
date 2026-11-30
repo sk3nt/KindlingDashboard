@@ -6,7 +6,7 @@
   "voice-to-git-handover": "engine-and-team#handover",
   "greybox-judges-level-agent": "engine-and-team#judges",
   "character-pipeline-concept-to-4k": "character-pipeline#chain",
-  "turntable-and-clay-step": "character-pipeline#turntable",
+  "turntable-and-clay-step": "king-turntable-and-clay",
   "aaa-pbr-workflow-plan": "character-pipeline#aaa-plan",
   "rig-base-face-capture-lighting": "faces-rig-base-to-harness#rig-base",
   "face-calisthenics-tomas": "faces-rig-base-to-harness#sheets",

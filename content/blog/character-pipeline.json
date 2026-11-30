@@ -1,8 +1,8 @@
 {
- "title": "Characters: from painted concept art to a 4K close-up, a turntable and clay",
+ "title": "Characters: from painted concept art to a 4K close-up",
  "date": "2026-11-27",
  "seq": 2,
- "date_source": "Game repo git log: 'high res photos and resolution strips' 2026-11-24; turntable 2026-11-27; plan docs/aaa-workflow-plan.md 2026-11-25.",
+ "date_source": "Game repo git log: 'high res photos and resolution strips' 2026-11-24; plan docs/aaa-workflow-plan.md 2026-11-25.",
  "kind": "story",
  "stage": "look-development",
  "areas": [
@@ -17,7 +17,7 @@
  "cover": "img/strip-landscape.webp",
  "cover_alt": "Four rows, one per character: concept art, character plate, photoreal intro, film poster and 4K close-up",
  "cover_caption": "<b>Four characters, five steps each.</b> Read each row left to right: does the face stay the same person from concept art to close-up?",
- "lede": "One chain of image-generator edits takes a character from painted concept art to a clean plate, a photoreal intro, a poster and a 4K close-up. Since 27 November it ends in a PBR turntable and its clay render, the input for 3D mesh generation. The chain holds the face; it cannot invent detail the sources never had.",
+ "lede": "One chain of image-generator edits takes a character from painted concept art to a clean plate, a photoreal intro, a poster and a 4K close-up. The chain holds the face; it cannot invent detail the sources never had. The next step, a turntable and clay for 3D mesh generation, has its own post.",
  "body": [
   {
    "h": "Where it starts",
@@ -53,7 +53,15 @@
     "<b>Photoreal intro.</b> Same face, now in the world: compare the eyes and jaw with the plate."
    ]
   },
-  "The poster is one realism-first generation, then at most one small, single-purpose edit. The close-up is a tight head-and-shoulders still shot like a feature film.",
+  "The poster is one realism-first generation, then at most one small, single-purpose edit. It is the full-body picture: the face, the costume and the proportions in real materials.",
+  {
+   "fig": [
+    "img/characters/tomas-poster.webp",
+    "Photoreal film poster of Tomas, full body",
+    "<b>Poster.</b> Look at the whole figure: realism first, then at most one small fix. It sets the body for what follows."
+   ]
+  },
+  "The close-up is a tight head-and-shoulders still shot like a feature film.",
   {
    "fig": [
     "img/characters/tomas-closeup.webp",
@@ -69,28 +77,6 @@
   "Stacking passes exaggerates every change. A second-pass test lost realism: neon green spill, flat haze.",
   "Some wording trips the generators' guardrails. \"Same photograph\", \"same face\", \"no retouching\", IMAX or robot names led to fraud or third-party content blocks. \"Edit this image of the boy\" and \"the same person\" work. Tally's poster stayed an upscale because the edit route stayed blocked.",
   "And resolution has a floor. The sources are only about 840 by 1260 pixels. The 4K files come from a local pass, not a generation: 4x in two Lanczos steps with light sharpening, a luminance clarity lift, fine film grain, then an HDR10 AVIF. They are 4K by size but soft at 100 percent zoom: the local pass cannot invent detail.",
-  {
-   "h": "A turntable and its clay",
-   "id": "turntable"
-  },
-  "The next step was a high-resolution PBR character turntable: A-pose, mouth slightly open, symmetrical, made to run 3D mesh generation on, plus a clay render of the same turntable.",
-  "The King went through four versions in one day. v1 had eight views; Steven said four are enough. v2 spread the arms, the fingers and the mouth. v3 overshot: mouth too open, hands twisted, arms too far out, and with the plate, intro and close-up attached the figure came out stumpy. v4 attached the realism poster for the body and the 4K close-up for the face. Steven approved it.",
-  {
-   "fig": [
-    "img/characters/king-turntable.webp",
-    "The King, PBR turntable in four views",
-    "<b>PBR turntable v4, approved.</b> Look at the proportions: the poster set the body, the close-up the face."
-   ]
-  },
-  "The clay is an edit of the chosen turntable: every material replaced with matte grey clay, lit like a sculpture review. It shows the form without colour, which is what a mesh generator and a modeller need.",
-  {
-   "fig": [
-    "img/characters/king-clay.webp",
-    "The King's turntable as a matte grey clay render",
-    "<b>Clay render.</b> The same four views in clay: judge the silhouette and the form, not the costume colours."
-   ]
-  },
-  "Only the King has a turntable and clay so far. Tomas, Ines and Tally are still to run.",
   {
    "h": "The plan it feeds",
    "id": "aaa-plan"
@@ -122,27 +108,11 @@
       "t": "4K close-up",
       "in": "A head-and-shoulders still, upscaled locally to 4K.",
       "out": "4K by size but soft at 100 percent: sources are only about 840 by 1260 pixels, and a local pass cannot invent detail.",
-      "next": "A turntable for 3D mesh generation."
-     },
-     {
-      "t": "King turntable v1 to v3",
-      "in": "A PBR turntable in A-pose, mouth slightly open.",
-      "out": "v1 had eight views (four are enough); v2 spread arms, fingers and mouth; v3 overshot, and with the plate, intro and close-up attached the figure came out stumpy.",
-      "next": "Attach only the poster for the body and the close-up for the face."
-     },
-     {
-      "t": "King turntable v4 and clay",
-      "in": "The poster and the 4K close-up attached; then a clay edit of the chosen turntable.",
-      "out": "Steven approved v4. The clay shows the form without colour.",
-      "img": [
-       "img/characters/king-clay.webp",
-       "The King's turntable in matte grey clay"
-      ],
-      "cap": "<b>Clay render</b> of the approved turntable."
+      "next": "A turntable for 3D mesh generation, in its own post."
      }
     ],
     "end": "continue",
-    "note": "Tomas, Ines and Tally still need their turntables; the clay feeds the mesh generation experiment."
+    "note": "Plates, intros and posters exist for Tomas, Ines, the King and Tally; Tally's close-up is still to do."
    }
   },
   {
@@ -153,18 +123,20 @@
  ],
  "learnings": [
   "Lock identity before resolution. Upscaling a face that drifted only makes the drift sharper.",
-  "Inputs decide proportions: the poster sets the body, the close-up the face, the plate is only a fallback for the back of the costume.",
   "Say \"the same person\" and attach the reference; avoid wording that trips guardrails.",
   "Generators are rented and change every few months. Kindling owns the sheets, standards, gates and ingest, never a particular model."
  ],
  "sources": [
   "game repo: Production/Prompts/character-plates-prompt-pack.md, character-intro-prompts.md, live-action-poster-prompts.md, closeup-prompts.md",
-  "game repo: Production/Prompts/turntable-prompts.md, Production/Characters/King/canon/06-turntable/",
   "engine repo: docs/aaa-workflow-plan.md",
   "engine repo: handover/queue/kindling-task-queue.md (the character pipeline tasks)",
   "game repo: Production/Design/production-targets.md"
  ],
  "see": [
+  [
+   "The King's turntable and clay",
+   "blog/king-turntable-and-clay.html"
+  ],
   [
    "Character images",
    "engine/characters.html"
