@@ -365,11 +365,41 @@ def body_html(a):
     return "\n".join(out) + ("</section>" if open_ else "")
 
 
+def _hero(src, alt, cap):
+    return (f'<figure class="hero"><a class="im" href="{B.full(src)}"><img src="{src}" alt="{E(alt)}"></a>'
+            + (f"<figcaption>{cap}</figcaption>" if cap else "") + "</figure>")
+
+
+def _same_picture(x, y):
+    """True when the card is just the cover cropped to 16:9 (so showing both would repeat the picture)."""
+    from PIL import Image
+    import numpy as np
+
+    def v(path):
+        im = Image.open(ROOT / path).convert("L")
+        w, h = im.size
+        if w / h < 16 / 9:
+            nh = int(w * 9 / 16); im = im.crop((0, (h - nh) // 2, w, (h - nh) // 2 + nh))
+        else:
+            nw = int(h * 16 / 9); im = im.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h))
+        return np.asarray(im.resize((32, 18)), float).ravel()
+    return float(np.corrcoef(v(x), v(y))[0, 1]) > 0.95
+
+
 def cover_fig(a):
-    if not a.get("cover"):
-        return ""
-    return (f'<figure class="hero"><a class="im" href="{B.full(a["cover"])}"><img src="{a["cover"]}" alt="{E(a.get("cover_alt", ""))}"></a>'
-            f'<figcaption>{a.get("cover_caption") or E(a.get("cover_alt", ""))}</figcaption></figure>')
+    """The post's title image is always the first picture: the card when there is no separate cover or the cover is
+    another picture (the cover then follows the lede), else the cover with its caption."""
+    cover, card = a.get("cover"), a.get("card")
+    if cover and (cover == card or not card or _same_picture(card, cover)):
+        return _hero(cover, a.get("cover_alt", ""), a.get("cover_caption") or E(a.get("cover_alt", "")))
+    return _hero(card, a["title"], "") if card else ""
+
+
+def cover_after_lede(a):
+    cover, card = a.get("cover"), a.get("card")
+    if cover and card and cover != card and not _same_picture(card, cover):
+        return _hero(cover, a.get("cover_alt", ""), a.get("cover_caption") or E(a.get("cover_alt", "")))
+    return ""
 
 
 def article_body(a, i):
@@ -379,7 +409,7 @@ def article_body(a, i):
     assert a.get("asked") and a.get("objective"), f'{a["slug"]}: every post opens with "asked" and "objective"'
     opener = f'<div class="opener" id="opener"><p class="asked">{a["asked"]}</p><p class="why">{a["objective"]}</p></div>'
     out = [f'<div class="author">{avatar(a["author"])}<div><b>{E(signed(a["author"]))}</b><span>{E(who)}</span></div>{link}</div>',
-           opener, cover_fig(a), f'<p class="finding">{a["lede"]}</p>', body_html(a)]
+           opener, cover_fig(a), f'<p class="finding">{a["lede"]}</p>', cover_after_lede(a), body_html(a)]
     lh = "Key learnings"
     out.append(f'<section id="learnings"><h2>{lh}</h2><ul class="l keyl">' + "".join(f"<li>{x}</li>" for x in a["learnings"]) + "</ul></section>")
     lic = a.get("licences", [])
