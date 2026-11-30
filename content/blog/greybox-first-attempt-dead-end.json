@@ -1,8 +1,8 @@
 {
  "title": "Dead end: a greybox steered by two AI judges",
- "date": "2026-11-29",
- "seq": 2,
- "date_source": "Per-loop summaries and the report in the engine repo (reports/greybox-judges-2026-11-02.md and reports/greybox-judges/, loops of 2 to 6 November); the greybox was retired on 29 November, when Steven asked for a new greybox pass; the queue.",
+ "date": "2026-11-27",
+ "seq": 1,
+ "date_source": "Dated Friday 27 November, when work moved on from the greybox to the real island terrain, ahead of the formal send-back on 29 November. Sources: Per-loop summaries and the report in the engine repo (reports/greybox-judges-2026-11-02.md and reports/greybox-judges/, loops of 2 to 6 November); the queue.",
  "kind": "dead-end",
  "stage": "prototype",
  "areas": [
@@ -16,7 +16,7 @@
  "cover": "img/environment/v0.webp",
  "cover_alt": "Canon concept art of the Episode 01 village: terraces in a river bend, a timber footbridge, the castle on the cliff",
  "cover_caption": "<b>The target.</b> Terraces in a river bend, a timber footbridge, a cliff path up to the castle. Across 23 judged rounds the greybox never got close enough for either judge to give it more than 5 or 6.",
- "lede": "Between 2 and 6 November we ran twelve judge-and-revise loops on a greybox of the Episode 01 beach and village, about five working days in all. In 23 judged rounds the Art Director never scored above 5 and the Game Design Director never above 6, against a target of 8. On 29 November the greybox was retired and a new pass started, on the real terrain.",
+ "lede": "Between 2 and 6 November we ran twelve judge-and-revise loops on a greybox of the Episode 01 beach and village, about five working days in all. In 23 judged rounds the Art Director never scored above 5 and the Game Design Director never above 6, against a target of 8. By 27 November the work had moved to the real island terrain, and on 29 November Steven sent the greybox back for a new pass.",
  "body": [
   {
    "h": "The setting",
@@ -24,6 +24,20 @@
   },
   "Episode 01 opens on a beach, climbs a path past a village on terraces in a river bend, and ends at a castle on a cliff. The painting of that village was the canon. A greybox is the grey blockout of such a place: no art, only the sizes and routes a player can walk.",
   "The layout lived in one text file of 42 typed nodes (path, bridge, house, tower, rock, terrain massing), each with a stable id. A reconciler turned the file into scene objects and applied only what had changed, and a fly-through camera walked the route in the real player build so we could look at it.",
+  {
+   "fig": [
+    "img/blog/greybox-canon-view.webp",
+    "Grey blockout of the village, terraces and castle, seen from the camera placed where the canon painting was painted",
+    "<b>The greybox from the painting's camera.</b> Last judged loop, 6 November: houses and towers as grey blocks, tinted water and sand. Scored 4 for art and 5 for design."
+   ]
+  },
+  {
+   "fig": [
+    "img/blog/greybox-overview.webp",
+    "Overview of the greybox island: a beach strip, a green hill and a grey castle mass above the river",
+    "<b>The whole level from above.</b> Beach on the left, woodland on the right, castle and village on the grey massing behind. The terrain is made up for this layout."
+   ]
+  },
   {
    "h": "The idea",
    "id": "idea"
@@ -171,12 +185,33 @@
    }
   },
   {
+   "fig": [
+    "img/blog/greybox-beach.webp",
+    "Greybox beach with a sand path, rocks and tide pools",
+    "<b>The start.</b> A beach with a path, boulders and tide pools. The judges liked the start and the first climb."
+   ]
+  },
+  {
+   "fig": [
+    "img/blog/greybox-bridge.webp",
+    "A grey footbridge with railings leading to two houses",
+    "<b>The footbridge.</b> It reads as a bridge, but the houses beside it are plain boxes of one size."
+   ]
+  },
+  {
    "h": "Why it was a dead end",
    "id": "why"
   },
   "The judges grade pictures, and the work is geometry. A note such as the street should run between houses becomes a number in a text file, and the reviser changed the number. The result was a ramp. Placing houses along a street is a relative job: each block depends on its neighbours, and a text layout steered by a loop cannot do it.",
   "The signal was not steady enough to climb. Scores sat at 5 and 6 while the requests changed from round to round, and the two judges disagreed about proportions. Hard checks written from Steven's direction held in every round; judge scores did not.",
   "The ground was invented. The layout carried its own terrain massing, made to suit the painting. The island we built later in Gaea has its own coast, headland and slopes, so a greybox made to fit a painting had to be redone on real ground.",
+  {
+   "fig": [
+    "img/blog/greybox-street.webp",
+    "A tan ramp running up the outside of a grey wall, with towers behind",
+    "<b>The \"street\".</b> Every number in the direction file passed, and this is what it built: a ramp up the outside of a wall, not a street between houses."
+   ]
+  },
   {
    "h": "What survives",
    "id": "survives"

@@ -1,23 +1,341 @@
 {
  "_about": "Which files each AI persona owns, for the scoreboard on its hover card (tools/persona_stats.py). Paths are prefixes in the engine repo (E:) or the game repo (G:). code = source and asset files, plans = proposals, specs and skill notes. Lines are credited to the owner of the area they sit in, not to a commit author, because every commit in the repos is made by the chat integrator or Steven. An area nobody owns yet has an empty list and shows zero.",
- "ingrid": {"code": ["E:kindling/budget","E:kindling/pipeline","E:kindling/profiles","E:kindling/reconcile","E:kindling/runner","E:kindling/gate","E:kindling/adapters","E:kindling/sync.py","E:kindling/workrepo.py","E:kindling/automerge.py","E:kindling/project.py","E:kindling/config.py","E:kindling/events.py","E:kindling/smoke.py","E:kindling/steps/reconcile_","E:kindling/steps/work_","E:kindling/steps/build_","E:kindling/steps/smoke_","E:kindling/steps/demo_","E:kindling/steps/install_","E:tools/merge_into_main.py","E:dashboard","E:tests"],
-  "plans": ["E:docs/step","E:docs/budget","E:docs/dashboard","E:docs/generator","E:docs/input","E:docs/integrator","E:docs/contracts","E:docs/aaa","E:docs/environment-workflow","E:docs/episode01","E:docs/game-content","E:docs/crafts","E:proposals/step","E:proposals/profiles","E:proposals/blender-master"]},
- "wilma": {"code": ["E:kindling/steps/watcher_"], "plans": []},
- "daniel": {"code": ["E:kindling/design","E:kindling/steps/design_"], "plans": []},
- "leo": {"code": ["E:kindling/level","E:kindling/steps/level_","G:Production/Levels"], "plans": []},
- "sven": {"code": ["G:Production/World/Terrain"], "plans": ["E:proposals/terrain"]},
- "lena": {"code": ["E:kindling/generators","G:Production/Look","G:Production/Prompts"], "plans": ["E:docs/look-dev","E:docs/persona-avatar"]},
- "clara": {"code": ["E:kindling/blender/build_character.py","E:kindling/blender/build_hero.py","E:kindling/blender/mannequin.py","E:kindling/blender/rigaudit.py","E:kindling/blender/rigcheck.py","E:kindling/blender/controlrig.py","E:kindling/steps/greybox_character.py","G:Production/Characters"], "plans": ["E:docs/character","E:docs/skills/clara"]},
- "alva": {"code": ["E:kindling/anim","E:kindling/blender/keypose.py","E:kindling/blender/mocap.py","E:kindling/steps/anim_","G:Production/Animation"], "plans": ["E:proposals/animator","E:docs/skills/alva","E:docs/skills/motion","E:docs/rotoscope"]},
- "per": {"code": ["E:kindling/blender/build_kit.py","E:kindling/blender/build_models.py","G:Production/World/Structures","G:Production/World/Props"], "plans": []},
- "pia": {"code": [], "plans": []},
- "vera": {"code": [], "plans": []},
- "viktor": {"code": ["E:kindling/blender/build_made.py","G:Production/Vehicles"], "plans": ["E:docs/skills/viktor"]},
- "nora": {"code": [], "plans": ["G:Production/Design"]},
- "axel": {"code": [], "plans": []},
- "rasmus": {"code": [], "plans": ["E:docs/skills/rasmus"]},
- "greta": {"code": ["E:kindling/judges"], "plans": ["E:docs/skills/greta"], "verdicts": "game-design-director"},
- "astrid": {"code": [], "plans": [], "verdicts": "art-director"},
- "tor": {"code": [], "plans": ["E:proposals/technical-art"], "verdicts": "technical-director"},
- "albin": {"code": ["E:kindling/steps/anim_judge.py"], "plans": ["E:proposals/animation-director","E:docs/skills/albin"], "verdicts": "animation-director"}
+ "ingrid": {
+  "code": [
+   "E:kindling/budget",
+   "E:kindling/pipeline",
+   "E:kindling/profiles",
+   "E:kindling/reconcile",
+   "E:kindling/runner",
+   "E:kindling/gate",
+   "E:kindling/adapters",
+   "E:kindling/sync.py",
+   "E:kindling/workrepo.py",
+   "E:kindling/automerge.py",
+   "E:kindling/project.py",
+   "E:kindling/config.py",
+   "E:kindling/events.py",
+   "E:kindling/smoke.py",
+   "E:kindling/steps/reconcile_",
+   "E:kindling/steps/work_",
+   "E:kindling/steps/build_",
+   "E:kindling/steps/smoke_",
+   "E:kindling/steps/demo_",
+   "E:kindling/steps/install_",
+   "E:tools/merge_into_main.py",
+   "E:dashboard",
+   "E:tests"
+  ],
+  "plans": [
+   "E:docs/step",
+   "E:docs/budget",
+   "E:docs/dashboard",
+   "E:docs/generator",
+   "E:docs/input",
+   "E:docs/integrator",
+   "E:docs/contracts",
+   "E:docs/aaa",
+   "E:docs/environment-workflow",
+   "E:docs/episode01",
+   "E:docs/game-content",
+   "E:docs/crafts",
+   "E:proposals/step",
+   "E:proposals/profiles",
+   "E:proposals/blender-master"
+  ],
+  "does": "Runs the machinery: the job queue, budgets, rules, merges and the dashboard. Coordinates every other agent.",
+  "links": [
+   [
+    "E",
+    "kindling/pipeline"
+   ],
+   [
+    "E",
+    "kindling/budget"
+   ],
+   [
+    "E",
+    "dashboard"
+   ]
+  ]
+ },
+ "wilma": {
+  "code": [
+   "E:kindling/steps/watcher_"
+  ],
+  "plans": [],
+  "does": "Reads the logs every hour, finds why jobs stalled, and tells Steven only when he must act.",
+  "links": [
+   [
+    "E",
+    "kindling/steps/watcher_propose.py"
+   ]
+  ]
+ },
+ "daniel": {
+  "code": [
+   "E:kindling/design",
+   "E:kindling/steps/design_"
+  ],
+  "plans": [],
+  "does": "Designs how the game plays: movement, timings and the bot that plays it to test it.",
+  "links": [
+   [
+    "E",
+    "kindling/design"
+   ]
+  ]
+ },
+ "leo": {
+  "code": [
+   "E:kindling/level",
+   "E:kindling/steps/level_",
+   "G:Production/Levels"
+  ],
+  "plans": [],
+  "does": "Lays out levels: where paths, bridges, buildings and landmarks go, and fly-through checks of them.",
+  "links": [
+   [
+    "E",
+    "kindling/level"
+   ],
+   [
+    "G",
+    "Production/Levels"
+   ]
+  ]
+ },
+ "sven": {
+  "code": [
+   "G:Production/World/Terrain"
+  ],
+  "plans": [
+   "E:proposals/terrain"
+  ],
+  "does": "Builds the world's terrain and streams it into the game in cells.",
+  "links": [
+   [
+    "G",
+    "Production/World/Terrain"
+   ]
+  ]
+ },
+ "lena": {
+  "code": [
+   "E:kindling/generators",
+   "G:Production/Look",
+   "G:Production/Prompts"
+  ],
+  "plans": [
+   "E:docs/look-dev",
+   "E:docs/persona-avatar"
+  ],
+  "does": "Sets the look: concept direction, the briefs for assets and the prompts for image generators.",
+  "links": [
+   [
+    "E",
+    "kindling/generators"
+   ],
+   [
+    "G",
+    "Production/Look"
+   ]
+  ]
+ },
+ "clara": {
+  "code": [
+   "E:kindling/blender/build_character.py",
+   "E:kindling/blender/build_hero.py",
+   "E:kindling/blender/mannequin.py",
+   "E:kindling/blender/rigaudit.py",
+   "E:kindling/blender/rigcheck.py",
+   "E:kindling/blender/controlrig.py",
+   "E:kindling/steps/greybox_character.py",
+   "G:Production/Characters"
+  ],
+  "plans": [
+   "E:docs/character",
+   "E:docs/skills/clara"
+  ],
+  "does": "Makes the characters: models, faces, rigs and skinning.",
+  "links": [
+   [
+    "E",
+    "kindling/blender"
+   ],
+   [
+    "G",
+    "Production/Characters"
+   ]
+  ]
+ },
+ "alva": {
+  "code": [
+   "E:kindling/anim",
+   "E:kindling/blender/keypose.py",
+   "E:kindling/blender/mocap.py",
+   "E:kindling/steps/anim_",
+   "G:Production/Animation"
+  ],
+  "plans": [
+   "E:proposals/animator",
+   "E:docs/skills/alva",
+   "E:docs/skills/motion",
+   "E:docs/rotoscope"
+  ],
+  "does": "Animates the characters: keys the clips and the transitions between them.",
+  "links": [
+   [
+    "E",
+    "kindling/anim"
+   ],
+   [
+    "G",
+    "Production/Animation"
+   ]
+  ]
+ },
+ "per": {
+  "code": [
+   "E:kindling/blender/build_kit.py",
+   "E:kindling/blender/build_models.py",
+   "G:Production/World/Structures",
+   "G:Production/World/Props"
+  ],
+  "plans": [],
+  "does": "Builds the buildings, landmarks and props as ready-to-place pieces.",
+  "links": [
+   [
+    "E",
+    "kindling/blender/build_kit.py"
+   ],
+   [
+    "G",
+    "Production/World/Structures"
+   ]
+  ]
+ },
+ "pia": {
+  "code": [],
+  "plans": [],
+  "does": "Places those pieces in the world, on the layout's anchor points. Not started yet.",
+  "links": []
+ },
+ "vera": {
+  "code": [],
+  "plans": [],
+  "does": "Makes the effects: glow, water, dust and fire. Not started yet.",
+  "links": []
+ },
+ "viktor": {
+  "code": [
+   "E:kindling/blender/build_made.py",
+   "G:Production/Vehicles"
+  ],
+  "plans": [
+   "E:docs/skills/viktor"
+  ],
+  "does": "Designs the vehicles, one family per faction.",
+  "links": [
+   [
+    "E",
+    "kindling/blender/build_made.py"
+   ],
+   [
+    "G",
+    "Production/Vehicles"
+   ]
+  ]
+ },
+ "nora": {
+  "code": [],
+  "plans": [
+   "G:Production/Design"
+  ],
+  "does": "Writes the story: lore, dialogue and how the story reaches the player.",
+  "links": [
+   [
+    "G",
+    "Production/Design"
+   ]
+  ]
+ },
+ "axel": {
+  "code": [],
+  "plans": [],
+  "does": "Will make sound and music. Parked for now.",
+  "links": []
+ },
+ "rasmus": {
+  "code": [],
+  "plans": [
+   "E:docs/skills/rasmus"
+  ],
+  "does": "Proposed: would build the terrain and world rendering.",
+  "links": [
+   [
+    "E",
+    "docs/skills/rasmus.md"
+   ]
+  ]
+ },
+ "greta": {
+  "code": [
+   "E:kindling/judges"
+  ],
+  "plans": [
+   "E:docs/skills/greta"
+  ],
+  "verdicts": "game-design-director",
+  "does": "Judge of the design: scores fun, mechanics and pacing, and sends change requests back.",
+  "links": [
+   [
+    "E",
+    "kindling/judges"
+   ]
+  ]
+ },
+ "astrid": {
+  "code": [],
+  "plans": [],
+  "verdicts": "art-director",
+  "does": "Judge of the look: scores composition, silhouette and readability against the canon art.",
+  "links": [
+   [
+    "E",
+    "reports/greybox-judges"
+   ]
+  ]
+ },
+ "tor": {
+  "code": [],
+  "plans": [
+   "E:proposals/technical-art"
+  ],
+  "verdicts": "technical-director",
+  "does": "Judge of build health: performance, build health and whether the nightly rebuild reproduces.",
+  "links": [
+   [
+    "E",
+    "proposals/technical-art-director.md"
+   ]
+  ]
+ },
+ "albin": {
+  "code": [
+   "E:kindling/steps/anim_judge.py"
+  ],
+  "plans": [
+   "E:proposals/animation-director",
+   "E:docs/skills/albin"
+  ],
+  "verdicts": "animation-director",
+  "does": "Judge of movement: scores how characters move against the motion style sheet.",
+  "links": [
+   [
+    "E",
+    "docs/skills/albin.md"
+   ]
+  ]
+ }
 }

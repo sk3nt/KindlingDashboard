@@ -111,8 +111,7 @@ GROUPS = [  # Steven, 2026-11-29: by area, the area's judges above its builders;
     ("Story and sound", ["nils"], ["nora", "axel"]),
     ("Build health", ["tor"], ["wilma"]),
 ]
-STEVEN_CARD = ("Creative director: the person the team of AI persona agents works for. Sets the direction, briefs, "
-               "sketches and scores; plays the build every morning and scores Fun and Look.",
+STEVEN_CARD = ("Directs the whole team: sets the creative direction, and plays the latest build every morning to score how fun it is and how good it looks.",
                ["Merges the agents' work into the game", "Approves every spend", "Changes the rules and permission profiles",
                 "Creative direction: briefs, sketches, scores, feedback"])
 
@@ -135,18 +134,28 @@ def scoreboard(name):
             '<p class="scnote">Credited by area owned, counted from git and the judges\' result files.</p>')
 
 
+REPOS = {"E": "https://github.com/sk3nt/KindlingEngine/commits/main/", "G": "https://github.com/sk3nt/KindlingDiscovery/commits/main/"}
+OWNS = json.loads((ROOT / "shared" / "persona-owns.json").read_text(encoding="utf-8"))
+
+
+def commit_links(name):
+    """Links to each area's commit history on GitHub (shared/persona-owns.json "links": [repo, path])."""
+    ls = OWNS.get(name.lower(), {}).get("links", [])
+    if not ls:
+        return ""
+    li = "".join(f'<li><a href="{REPOS[r]}{E(path)}" rel="noopener" target="_blank">{E(path)}</a></li>' for r, path in ls)
+    return f'<p class="pr5">Commits on GitHub</p><ul class="clinks">{li}</ul>'
+
+
 def _pitem(p):
     st = {"proposed": "Proposed", "new": "New", "later": "Later"}.get(p["state"], "")
     tag = f'<i class="pst">{st}</i>' if st else ""
-    sk = "".join(f"<li>{E(s)}</li>" for s in p["skills"])
+    does = OWNS.get(p["name"].lower(), {}).get("does") or p["scope"]
     lines = [f'<p class="pr1"><b>{E(p["name"])} AI</b>{tag}</p><p class="pr2">{E(p["role"])}</p>']
-    if p["scope"]:
-        lines.append(f'<p class="pr3">{E(p["scope"])}</p>')
-    if p["craft"]:
-        lines.append(f'<p class="pr4">Craft name {E(p["craft"])}' + (f': {E(p["owns"])}' if p["owns"] and p["owns"] != "n/a" else "") + "</p>")
+    if does:
+        lines.append(f'<p class="pr3">{E(does)}</p>')
     lines.append(scoreboard(p["name"]))
-    if sk:
-        lines.append(f'<p class="pr5">Skill notes</p><ul>{sk}</ul>')
+    lines.append(commit_links(p["name"]))
     label = f'{p["name"]} AI, {p["role"]}' + (f", {st.lower()}" if st else "")
     return (f'<li class="pp{" is-" + p["state"] if p["state"] else ""}"><button type="button" class="pbtn" aria-label="{E(label)}" aria-expanded="false" aria-controls="pc-{p["id"][2:]}">'
             f'{avatar(p["name"])}</button><div class="pcard" id="pc-{p["id"][2:]}" role="tooltip">{"".join(lines)}'
