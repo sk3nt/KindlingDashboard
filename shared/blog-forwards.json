@@ -17,6 +17,7 @@
   "heightmaps-from-image-generators-dead-end": "terrain-dead-ends#heightmaps",
   "key-structures-references": "world-building-blocks#structures",
   "props-no-stock-game-props": "world-building-blocks#props",
-  "prompted-animation-route": "hand-keyed-animation-dead-end#next"
+  "prompted-animation-route": "hand-keyed-animation-dead-end#next",
+  "agent-personas": "engine-and-team#team"
  }
 }

@@ -1,8 +1,8 @@
 {
  "title": "Building the engine and its team of AI persona agents",
- "date": "2026-11-25",
- "seq": 1,
- "date_source": "Step reports 2026-10-25 to 2026-11-02; input gate accepted 2026-10-31; greybox judges (last update 2026-11-05); handover moved to git on 2026-11-25.",
+ "date": "2026-11-29",
+ "seq": 3,
+ "date_source": "Step reports 2026-10-25 to 2026-11-02; input gate accepted 2026-10-31; greybox judges (last update 2026-11-05); handover moved to git on 2026-11-25. Team: Craft names: engine docs/crafts.md (2026-11-08). Human names: engine queue decision of 2026-11-25. Viktor: docs/skills/viktor.md (2026-11-29). Avatar prompts: docs/persona-avatar-prompts.md (2026-11-29).",
  "kind": "story",
  "stage": "tooling",
  "areas": [
@@ -11,10 +11,10 @@
   "world"
  ],
  "author": "Ingrid",
- "asked": "Steven asked me to build the engine before any game work: a pipeline that drives Unity, budgets, a dashboard, and rules that a team of AI persona agents can work by.",
+ "asked": "Steven asked me to build the engine before any game work: a pipeline that drives Unity, budgets, a dashboard, and rules that a team of AI persona agents can work by, and then to write up the team itself.",
  "objective": "Every later experiment runs on this. If the engine can say what ran, what it cost and who judged it, then what we learn about each craft comes from real runs, not from claims.",
  "card": "img/blog/engine-and-team.webp",
- "lede": "Kindling's core was built in nine steps between 25 October and 2 November, each closed on a real end-to-end run. Around it grew the rules a team of AI persona agents works by: a gate before any paid generation, a handover through git, and judges that grade the work so the builder never grades itself.",
+ "lede": "Kindling's core was built in nine steps between 25 October and 2 November, each closed on a real end-to-end run. Around it grew the rules a team of AI persona agents works by: a gate before any paid generation, a handover through git, and judges that grade the work so the builder never grades itself. The team is one owner per craft, with independent judges above the builders and one line of direction: Steven, then me, then the agents.",
  "body": [
   {
    "h": "The setting",
@@ -108,9 +108,27 @@
   "Pushes are narrow. The chat integrator pushes only <code>handover/</code> and <code>docs/</code> in the engine repo, <code>Production/</code> in the game repo, and this website's repo. Claude Code pushes only its own queue notes and status fields, one commit per task update.",
   "The move had one loose end: the input gate still read its queue from Google Drive, so a fix was queued.",
   {
+   "h": "The team: one owner per craft",
+   "id": "team"
+  },
+  "The engine runs its work through AI persona agents, one per craft of a small studio: design, level, look development, character art, animation, prefab building, placement, narrative, and the directors who sign work off. A single owner per craft keeps the rule the engine is built on: one writer per layer, so two agents never change the same thing.",
+  "A persona is not a separate model. It is a brief: what the craft owns, what it must never touch, the rules it learned, and who judges it. The same underlying assistant can play several of them, as long as the brief and the permissions it runs with are the craft's own.",
+  "They began as short craft names and became people. Every persona has a human name starting with the letter of its role: Ingrid the integrator, Wilma the watcher, Daniel for design, Leo for level, Lena for look development, Clara for character art, Alva the animator, Per for the prefab factory, Pia for placement, Nora for narrative.",
+  {
+   "fig": [
+    "img/blog/agent-personas.webp",
+    "The team panel: Steven and Ingrid at the top, then the agents in columns by area, judges above builders",
+    "<b>Who directs whom.</b> Steven directs me, the integrator; I direct the agents. In every area the judges sit above the builders whose work they check."
+   ]
+  },
+  "The team grows with the work. New personas appear when a craft turns out to need its own owner. Sven took world streaming and Vera VFX when the terrain and Ora glow work began. Viktor, the vehicle artist, arrived on 29 November: the vehicle work had been done by me as integrator, and it now passes to him, inside Lena's look rules and judged by Astrid. Ilse, the web and information designer, builds this site; she works on the website, not the game, so she is not on the game team page.",
+  "Steven is the creative director. He sets the direction, gives briefs, sketches and scores, plays the build every morning and scores Fun and Look. A few levers are his alone: spending money, changing the rules and the permission profiles, and creative direction. I am the integrator: I take his direction, keep the rules and the contracts between agents, run the queue and the dashboard, and hand work to the agents. The agents work in their own lanes and their judges check them.",
+  "Each persona has a face, so twenty names stay recognisable: one shared style for the whole cast, a head-and-shoulders portrait in the persona's colour on this site, and one object in hand that says what they do (Lena a painter's palette, Clara a clay head, Alva a posed wooden mannequin, Vera a jar of glowing Ora, Viktor a model hover-craft, Astrid a jeweller's loupe, Tor a stopwatch and a spanner). Steven keeps his own photo.",
+  {
    "h": "Judges, not self-assessment",
    "id": "judges"
   },
+  "Builders make things and write them into their own layer. Judges are adversarial and read-only: they never fix work and never approve a gate; they score it, fail it with a reason, and report to Steven beside his own scores. Greta judges game design, Astrid the overall look, Tor build health and performance, Albin how characters move. Some judges are still proposals: Tilda for technical animation, Theo for technical art and budgets. Nils, the narrative judge, comes later. On the site each area's judges sit above the builders they check.",
   "The brief: the design and art directors grade the greybox on how well it matches the canon concept art of the village, with an iterative loop to raise their scores.",
   {
    "fig": [
@@ -189,7 +207,10 @@
   "Spend after the gate, not before. Generators are rented: the engine owns the tickets, gates and ingest, not the models.",
   "One place to read, one fast-forward pull at session start. If a pull is not a fast-forward, stop and ask; never stash, reset or force.",
   "The creative director's calls become hard checks the loop cannot argue with. Canon wins over sketches and briefs; every conflict is logged for him.",
-  "Fail closed: missing input stops with one clear reason, and a blocked step is a result, not a silence."
+  "Fail closed: missing input stops with one clear reason, and a blocked step is a result, not a silence.",
+  "One owner per craft, and an independent judge for it, carries over from studios to agents.",
+  "Show the chain of direction: creative director, integrator, agents, judges above builders.",
+  "Add a persona when a craft needs its own owner, not before."
  ],
  "sources": [
   "engine repo: reports/step1-2026-10-25.md to reports/step9-2026-11-02.md",
@@ -197,7 +218,12 @@
   "engine repo: handover/queue/kindling-task-queue.md (the input gate, greybox judge, handover and dashboard tasks; decisions of 25 November)",
   "engine repo: reports/input-gate-2026-10-28.md, reports/art-director-2026-10-28.md",
   "engine repo: docs/input-quality-gate-spec.md",
-  "engine repo: reports/greybox-judges-2026-11-02.md, reports/step10a-2026-11-02.md"
+  "engine repo: reports/greybox-judges-2026-11-02.md, reports/step10a-2026-11-02.md",
+  "engine repo: docs/crafts.md (craft names, owners)",
+  "engine repo: handover/queue/kindling-task-queue.md (human names decision, 25 November)",
+  "engine repo: CLAUDE.md (roster, judges, Steven-only levers)",
+  "engine repo: docs/skills/viktor.md",
+  "engine repo: docs/persona-avatar-prompts.md"
  ],
  "see": [
   [
@@ -221,6 +247,10 @@
   [
    "Unity",
    "The game runtime, used under Unity's own licence terms."
+  ],
+  [
+   "Portraits",
+   "The persona portraits are generated images of invented people, made for this site. The team's rule is that the generator's terms on commercial use and training are checked, and the record saved, before output is used in the game."
   ]
  ]
 }
