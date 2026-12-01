@@ -87,15 +87,32 @@ def classify(status, body):
 ORDER = ["active", "ready", "blocked", "steven", "review", "done", "parked"]
 
 
+def read_queue_text():
+    """The whole queue as one text. Since engine task 94 (2026-12-01) the queue is one file per task:
+    handover/queue/header.md plus tasks/<id>.md in order.txt order (kindling-task-queue.md is a generated index);
+    before that it was the single file."""
+    qdir = QUEUE.parent
+    order = qdir / "order.txt"
+    if order.is_file() and (qdir / "header.md").is_file():
+        ids = [x.strip() for x in order.read_text(encoding="utf-8").splitlines() if x.strip()]
+        parts = [(qdir / "header.md").read_text(encoding="utf-8")]
+        parts += [(qdir / "tasks" / f"{i}.md").read_text(encoding="utf-8") for i in ids]
+        return "".join(parts)
+    return QUEUE.read_text(encoding="utf-8")
+
+
 def parse_queue(text):
     tasks = []
-    for m in re.finditer(r"^### (\d+)\. (.+?)\n(.*?)(?=^### |\Z)", text, re.S | re.M):
-        n, title, body = int(m.group(1)), m.group(2).strip(), m.group(3)
+    # a task id is a number, or a number and a letter where a number was used twice (92a, 92b; engine task 94)
+    for m in re.finditer(r"^### (\d+[a-z]?)\. (.+?)\n(.*?)(?=^### |\Z)", text, re.S | re.M):
+        raw, title, body = m.group(1), m.group(2).strip(), m.group(3)
+        num = int(re.match(r"\d+", raw).group(0))
+        n = num if raw.isdigit() else raw
         st = re.search(r"^- Status: (.*)$", body, re.M)
         status = st.group(1).strip() if st else ""
         ep = re.search(r"^- Epic: (.*)$", body, re.M)
-        epic = ep.group(1).strip() if ep else EPIC_OF.get(n, "Unsorted")
-        tasks.append({"n": n, "title": title, "status": status, "epic": epic, "k": classify(status, body)})
+        epic = ep.group(1).strip() if ep else EPIC_OF.get(num, "Unsorted")
+        tasks.append({"n": n, "num": num, "title": title, "status": status, "epic": epic, "k": classify(status, body)})
     dec = re.findall(r"^- (?:\*\*)?(?:2026-\d\d-\d\d|[A-Z][^.]*\(Steven, chat 2026-\d\d-\d\d\)).*$", text, re.M)
     return tasks, dec[-6:]
 
@@ -111,7 +128,7 @@ def esc(s):
 def main():
     sys.path.insert(0, str(SITE / "tools"))
     import site_lib as S
-    text = QUEUE.read_text(encoding="utf-8")
+    text = read_queue_text()
     tasks, decisions = parse_queue(text)
     by_n = {t["n"]: t for t in tasks}
     try:
@@ -170,7 +187,7 @@ def main():
     pm = re.search(r"^Priority order[^:\n]*: ([\d, ]+)$", text, re.M)
     prio = [int(x) for x in re.findall(r"\d+", pm.group(1))] if pm else []
     rank = {n: i for i, n in enumerate(prio)}
-    open_tasks.sort(key=lambda t: (rank.get(t["n"], 999), ["active", "ready", "blocked", "parked"].index(t["k"]), t["n"]))
+    open_tasks.sort(key=lambda t: (rank.get(t["num"], 999), ["active", "ready", "blocked", "parked"].index(t["k"]), t["num"], str(t["n"])))
     filters = "".join(f'<button type="button" data-k="{k}" aria-pressed="false">{chip(k)} <b>{counts[k]}</b></button>' for k in ("active", "ready", "blocked", "parked") if counts[k])
     rows = "".join(row(t) for t in open_tasks)
     done_tasks = [t for t in tasks if t["k"] == "done"]
