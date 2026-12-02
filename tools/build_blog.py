@@ -188,6 +188,19 @@ def persona_strip():
             f'{chain}<div class="pgroups" aria-labelledby="pslab">{cols}</div></details></div>')
 
 
+def licence_note():
+    """Collapsible footnote under the blog index: every licence named in any post, once each (first wording wins)."""
+    seen = {}
+    for a in ARTS:
+        for t, x in a.get("licences", []):
+            seen.setdefault(t, x)
+    items = "".join(f"<li><b>{E(t)}.</b> {x}</li>" for t, x in sorted(seen.items(), key=lambda kv: kv[0].lower()))
+    return (f'<details class="licnote"><summary>Licences and credits</summary>'
+            f'<p class="small">What each tool, data set and generated asset in these posts is used under. The same list sits at the end of each post it applies to. '
+            f'The team\'s rule: a generator\'s terms on commercial use and training are checked, and the record saved, before its output is used in the game.</p>'
+            f'<ul class="l lics">{items}</ul></details>')
+
+
 def avatar(name):
     """A portrait from img/personas/<name>.webp when it exists (prompts: engine docs/persona-avatar-prompts.md),
     else the coloured letter."""
@@ -535,7 +548,7 @@ def main():
     lede = author_intro() + S.SITE["purpose"]  # who is behind it, then the project's purpose for a reader new to Kindling
     body = (f'<p class="lede">{lede}</p>'
             f'{filters(live=True)}<section id="articles"><h2 class="sr">Posts</h2>{grid(ARTS, counts)}<p class="empty" hidden>No post carries this tag yet.</p></section>'
-            f'{more()}')
+            f'{more()}{licence_note()}')
     S.write("blog/index.html", body, do_lift=True, otp=False, band_extra=S.fix_links("blog/index.html", persona_strip()),
             scripts=S.fix_links("blog/index.html", js), foot=foot("blog/index.html"))
     written.add("blog/index.html")

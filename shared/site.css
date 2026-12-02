@@ -998,3 +998,11 @@ h3.nsub{margin:28px 0 8px;font-size:18px}
 .personas .pn-s .pnl b{font-size:17px}
 .personas .pchain .pcard{left:50%;right:auto;transform:translateX(-50%)}
 @media (max-width:1499px){.personas .pchain{justify-content:center}.personas .pchain .pcard{left:50%;right:auto}}
+
+/* 2026-12-02: collapsible licence footnote under the blog index */
+.licnote{margin:40px 0 0;padding:14px 0 0;border-top:1px solid #3A434A;font-size:14.5px;line-height:1.5;max-width:80ch}
+.licnote summary{cursor:pointer;color:#C9D0CC;font-weight:600}
+.licnote summary:focus-visible{outline:2px solid #E6B54A;outline-offset:3px}
+.licnote ul.lics{margin:10px 0 0;padding-left:18px}
+.licnote li{margin:0 0 8px;color:#C9D0CC}
+.licnote li b{color:#fff}
