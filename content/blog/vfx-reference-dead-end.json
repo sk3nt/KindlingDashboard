@@ -1,8 +1,8 @@
 {
- "title": "Dead end: the glow that kept turning into a lantern",
+ "title": "Dead end: VFX Graph effects built from blobs, and the turn to generated textures",
  "date": "2026-12-01",
  "seq": 1,
- "date_source": "Game repo: Production/Prompts/vfx-target-prompts.md and vfx-targets/ (1 December); task queue 91 and 92b.",
+ "date_source": "Engine reports 91 and 92 (1 December) and their captures; game repo Production/Prompts/vfx-gym-prompts.md, vfx-target-prompts.md and vfx-targets/.",
  "kind": "dead-end",
  "stage": "look-development",
  "areas": [
@@ -10,95 +10,139 @@
   "techart"
  ],
  "author": "Lena",
- "asked": "Steven asked for a high quality reference picture of one Ora glow, to be built as a single VFX Graph effect in a gym scene and judged against the picture.",
- "objective": "A build can only match its target, so a wrong target gives a wrong effect that passes. The question is whether an image generator can make an effect-only reference, and what the prompt has to say and not say.",
+ "asked": "Steven asked for twelve effects, each one a VFX Graph asset built by Vera in a gym of numbered slabs, and each matched to a reference picture of how it should look.",
+ "objective": "Effects are where a game looks cheap or expensive. The question is whether an agent driving VFX Graph can reach a quality bar with no authored textures, or whether the look has to come from textures first.",
  "card": "img/blog/vfx-reference-dead-end.webp",
- "cover": "img/blog/vfx-reference-cover.webp",
- "cover_alt": "Tide-pool charge: a soft green glow, the picture the Ora glow colour was taken from",
- "cover_caption": "<b>The tide-pool charge.</b> One of the pictures that held its colour. Steven preferred its softer green over the first lime, and the Ora green changed to match.",
- "lede": "The generator drew a lantern, then a glass bubble, then a hard-edged disc, and on a grey background it faded to nothing. It took a day to find what to leave out of the prompt, and one pixel measurement to see that the centres were washed out.",
+ "cover": "img/blog/vfx-prototype-hit-impact.webp",
+ "cover_alt": "A real high-speed spark photograph on the left and the VFX Graph hit impact on the right: a glowing spiky star with no streaking sparks, debris or smoke",
+ "cover_caption": "<b>Target on the left, prototype on the right.</b> The reference has streaking sparks, flying chips and a puff of smoke. The prototype is a spiky star around a glow.",
+ "lede": "The effects matched their numbers and still looked like programmer art: soft blobs, dots and flat rings, with no trails and nothing that looked lit. Steven stopped building and turned to generating the textures the effects were missing.",
  "body": [
   {
    "h": "The setting",
    "id": "setting"
   },
-  "The effect is a small ball of Ora light: a hot white core with a coloured halo. The plan was one clean picture on a plain background, then a VFX Graph effect built to match it, in a gym of numbered slabs with five light states.",
-  "The first prompts used the words a person would use: ball, orb, lantern.",
+  "The look is photoreal and physically based, so the effects have to look like real light, sparks, smoke and water. Before building anything we made twelve reference pictures, one effect each, so that Vera had something to match and Astrid something to judge against.",
+  "Getting those pictures was its own small fight. The generator drew a lantern around a ball of light, then a glass bubble, then a hard-edged disc, and a grey background washed everything out. Dropping the object nouns, describing light seen through thin mist and going back to a black void fixed it. It is in the prompt file as lessons.",
   {
    "h": "What we tried, round by round",
    "id": "tried"
   },
   {
    "rounds": {
-    "label": "The reference picture, round by round",
+    "label": "The effects, round by round",
     "items": [
      {
-      "t": "Round 1: the effect-only prompt",
-      "in": "A floating ball of Ora light, three views, on a plain background.",
-      "out": "A lantern prop, then a glass bubble wrapped around the burst.",
-      "res": "Rejected.",
-      "next": "Take the object nouns out."
+      "t": "Round 1: the Ora glow, matched by numbers",
+      "in": "One effect, fx-01, with the gradients made in VFX Graph and no hand-made texture. Vera fitted its soft layers to the radial brightness measured on the target.",
+      "out": "It matched the profile. Astrid judged it a fail: the outer halo went olive instead of keeping its colour.",
+      "res": "Not accepted.",
+      "next": "Build the other eleven and judge them side by side."
      },
      {
-      "t": "Round 2: no object nouns",
-      "in": "No ball, orb, lantern or fist-size. Only light seen through air.",
-      "out": "A flat disc with a hard edge.",
-      "res": "Rejected.",
-      "next": "Describe what a camera sees, and drop the outline words."
+      "t": "Round 2: all twelve effects",
+      "in": "Twelve VFX Graph assets, each on its own slab, built from soft quads and spawned particles.",
+      "out": "Blobs, dots and flat rings. The sparks were a scatter of points, the dust a handful of grains, the smoke a soft grey cloud, the water a spiral of speckles.",
+      "img": [
+       "img/blog/vfx-prototypes-first-twelve.webp",
+       "The twelve effects as first built, on a grey void: soft glows, scattered dots, a flat ring and grey blobs"
+      ],
+      "cap": "<b>The first twelve.</b> Each effect alone on a grey void. The glow reads; almost nothing else does.",
+      "next": "Put each one beside its target."
      },
      {
-      "t": "Round 3: a mid-grey background",
-      "in": "Steven asked for a gamma-corrected mid-grey background so the glow reads against a neutral.",
-      "out": "Faded in the first round and washed out in the next two. A second generator did no better.",
-      "res": "Dead end. Steven called it: revert to black.",
-      "next": "Back to a black void."
-     },
-     {
-      "t": "Round 4: light through thin night mist",
-      "in": "A point of light seen through thin night mist, long exposure, on black. No ring, halo or bokeh.",
-      "out": "The hard edge was gone. The glow had no outline because mist has none.",
-      "res": "Kept.",
-      "next": "Check the colour by measuring it."
-     },
-     {
-      "t": "Round 5: the pale centres",
-      "in": "Re-rolls of two targets, asking for the core exposed just below clipping.",
-      "out": "The whole inner glow bleached. Measured 60 px out from the core, saturation was 0.17 in one picture and 0.09 in the other.",
-      "res": "Shape kept, colour taken from elsewhere.",
-      "next": "Shape and falloff from those two, colour from the tide-pool charge and the burst."
+      "t": "Round 3: side by side with the targets",
+      "in": "Each effect captured alone on black, next to its reference picture.",
+      "out": "The hit impact was a spiky star with no streaks, chips or smoke. The hearth smoke was two soft grey columns, where the reference has curling, lit wisps and sparks that fly with the draught.",
+      "img": [
+       "img/blog/vfx-prototype-hearth-smoke.webp",
+       "Reference photograph of hearth smoke and embers on the left, and the VFX Graph hearth smoke on the right: two blurred grey columns and a glow"
+      ],
+      "cap": "<b>Hearth smoke, target left.</b> The prototype has a glow and soft columns. It has no curl, no light on the smoke and no sparks following the air.",
+      "res": "Quality not going anywhere.",
+      "next": "Steven stopped it and changed the route."
      }
     ],
     "end": "dead-end",
-    "note": "Five rounds, one of them a pure dead end. Twelve usable targets came out of it, and Steven called them good enough."
+    "note": "The effects were measured and tuned for cost, and they met their budgets. They still did not look like the targets, and tuning was not going to close that."
    }
   },
   {
    "h": "Why it ended",
    "id": "why"
   },
-  "The generator follows words, and it follows the wrong ones just as well. Every object noun gave it something solid to draw, and every outline word gave it an outline. The grey background was a different failure: the pictures looked plausible and were wrong, and no wording fixed it.",
-  "The pale centres were the quietest. At a glance the black pictures looked right. Only the pixel values showed that the inner glow had lost its colour, so from then on colour was checked by measurement and not by eye.",
+  "Steven's reading was simple. The effects were made of primitive shapes: soft quads, spawned dots, a flat ring. There were no trails and no authored methods behind the look, no streaking spark sprites, no lit smoke flipbooks, no ribbons. The brief had asked for gradients made in VFX Graph with no hand-made texture, so a soft round falloff was the only shape the effects had to work with.",
+  "Matching a number is not matching a look. fx-01 fitted its radial profile closely and still failed Astrid's colour check, and the other eleven only showed the gap more clearly. Vera had already flagged what was missing: caustics, flipbooks and the slab's material maps all needed a texture tool.",
+  {
+   "h": "The turn: generate the textures",
+   "id": "turn"
+  },
+  "So the route changed. Instead of tuning the graphs, we generate the pieces the graphs were missing as texture sheets: a 4 by 4 sheet of variants per effect, on pure black so that brightness becomes opacity and the graph tints it. Sparks, smoke puffs, wisps, dust, foam, droplets, ripples, light shafts, hit flashes and glints, plus a seamless mist noise and a sheet of debris on white.",
+  {
+   "rounds": {
+    "label": "The first texture sheets",
+    "items": [
+     {
+      "t": "Spark streaks",
+      "in": "Sixteen motion-blur streaks, hot head and tapering tail, on black.",
+      "out": "Clean and usable straight away. This is the piece the hit impact was missing.",
+      "img": [
+       "img/blog/vfx-texture-sheet-sparks.webp",
+       "A 4 by 4 sheet of white spark streaks with bright heads and tapering tails on a black background"
+      ],
+      "cap": "<b>Spark streaks.</b> Sixteen variants, ready for a graph to tint and stretch.",
+      "res": "Usable."
+     },
+     {
+      "t": "Smoke wisps",
+      "in": "Sixteen thin curling ribbons of smoke on black.",
+      "out": "Convincing curls with soft ends, the thing the hearth smoke lacked.",
+      "img": [
+       "img/blog/vfx-texture-sheet-wisps.webp",
+       "A 4 by 4 sheet of thin white smoke wisps curling on a black background"
+      ],
+      "cap": "<b>Smoke wisps.</b> Some cells repeat; the curls are real.",
+      "res": "Usable."
+     },
+     {
+      "t": "The rest of the batch",
+      "in": "Ten more sheets and a seamless noise.",
+      "out": "Foam, motes and debris came back usable. Smoke puffs, dust, droplets, light shafts, ripples and hit flashes each had problems, and the mist noise was not seamless: its edges differed about three times more than its interior.",
+      "res": "Mixed: four usable, one failed, the rest need fixes."
+     }
+    ],
+    "end": "continue",
+    "note": "Per the no-drawing rule, a texture that fails is rebuilt in a proper tool, not re-rolled. The generator's terms are checked before anything ships."
+   }
+  },
   {
    "h": "What it means for a studio of 10 to 20",
    "id": "studio"
   },
-  "Reference pictures from a generator are cheap, and the cost is in what they teach the build. Write the lessons next to the prompts, measure what you can, and split the job when one picture cannot do both shape and colour. The twelve targets and the lessons now sit with the effects, so the next effect starts from them."
+  "An agent can drive an effects graph and hit a cost budget, but the look of an effect lives in its textures and its motion methods. Decide where the textures come from before building the graphs, put the target beside the first effect and not the twelfth, and measure seams and colour by number. A generated sheet costs minutes; a graph tuned against the wrong inputs costs a day."
  ],
  "learnings": [
-  "Black void, not grey: light needs darkness to read, and no generator made a clean grey.",
-  "No object nouns and no outline words. Describe light as seen through air, and the picture stops growing a lantern or a ring.",
-  "Measure the colour. The pale centres passed a look and failed a pixel check.",
-  "Take shape from one picture and colour from another when one render cannot do both."
+  "Matching a measured number is not matching a look. fx-01 fitted its radial profile and still failed the colour check.",
+  "Effects made only of soft quads and dots read as programmer art. Sparks, smoke and water need authored textures, trails or flipbooks.",
+  "A brief that rules out textures rules out the look. Say where the textures come from before the graphs are built.",
+  "Put the target beside the first effect, not the twelfth.",
+  "Generated sheets are cheap, but check seams and colour by measurement, and the generator's terms before shipping."
  ],
  "sources": [
+  "engine: reports/91-2026-12-01.md",
+  "engine: reports/92-2026-12-01/",
+  "game repo: Production/Prompts/vfx-gym-prompts.md",
   "game repo: Production/Prompts/vfx-target-prompts.md",
-  "game repo: Production/Prompts/vfx-targets/README.md",
-  "game repo: Production/Prompts/vfx-gym-prompts.md"
+  "game repo: Production/Prompts/vfx-targets/README.md"
  ],
  "licences": [
   [
    "Generated pictures",
-   "Made with an image generator. The team's rule is that a generator's terms on commercial use and training are checked, and the record saved, before its output is used in the game; until then the pictures are reference."
+   "The reference pictures and texture sheets were made with an image generator. The team's rule is that a generator's terms on commercial use and training are checked, and the record saved, before its output is used in the game; until then they are reference and test textures."
+  ],
+  [
+   "Screenshots",
+   "Captured from the team's own Unity VFX gym. The left half of each side-by-side is a generated reference picture."
   ]
  ]
 }
