@@ -1,0 +1,104 @@
+{
+ "title": "Dead end: the glow that kept turning into a lantern",
+ "date": "2026-12-01",
+ "seq": 1,
+ "date_source": "Game repo: Production/Prompts/vfx-target-prompts.md and vfx-targets/ (1 December); task queue 91 and 92b.",
+ "kind": "dead-end",
+ "stage": "look-development",
+ "areas": [
+  "look",
+  "techart"
+ ],
+ "author": "Lena",
+ "asked": "Steven asked for a high quality reference picture of one Ora glow, to be built as a single VFX Graph effect in a gym scene and judged against the picture.",
+ "objective": "A build can only match its target, so a wrong target gives a wrong effect that passes. The question is whether an image generator can make an effect-only reference, and what the prompt has to say and not say.",
+ "card": "img/blog/vfx-reference-dead-end.webp",
+ "cover": "img/blog/vfx-reference-cover.webp",
+ "cover_alt": "Tide-pool charge: a soft green glow, the picture the Ora glow colour was taken from",
+ "cover_caption": "<b>The tide-pool charge.</b> One of the pictures that held its colour. Steven preferred its softer green over the first lime, and the Ora green changed to match.",
+ "lede": "The generator drew a lantern, then a glass bubble, then a hard-edged disc, and on a grey background it faded to nothing. It took a day to find what to leave out of the prompt, and one pixel measurement to see that the centres were washed out.",
+ "body": [
+  {
+   "h": "The setting",
+   "id": "setting"
+  },
+  "The effect is a small ball of Ora light: a hot white core with a coloured halo. The plan was one clean picture on a plain background, then a VFX Graph effect built to match it, in a gym of numbered slabs with five light states.",
+  "The first prompts used the words a person would use: ball, orb, lantern.",
+  {
+   "h": "What we tried, round by round",
+   "id": "tried"
+  },
+  {
+   "rounds": {
+    "label": "The reference picture, round by round",
+    "items": [
+     {
+      "t": "Round 1: the effect-only prompt",
+      "in": "A floating ball of Ora light, three views, on a plain background.",
+      "out": "A lantern prop, then a glass bubble wrapped around the burst.",
+      "res": "Rejected.",
+      "next": "Take the object nouns out."
+     },
+     {
+      "t": "Round 2: no object nouns",
+      "in": "No ball, orb, lantern or fist-size. Only light seen through air.",
+      "out": "A flat disc with a hard edge.",
+      "res": "Rejected.",
+      "next": "Describe what a camera sees, and drop the outline words."
+     },
+     {
+      "t": "Round 3: a mid-grey background",
+      "in": "Steven asked for a gamma-corrected mid-grey background so the glow reads against a neutral.",
+      "out": "Faded in the first round and washed out in the next two. A second generator did no better.",
+      "res": "Dead end. Steven called it: revert to black.",
+      "next": "Back to a black void."
+     },
+     {
+      "t": "Round 4: light through thin night mist",
+      "in": "A point of light seen through thin night mist, long exposure, on black. No ring, halo or bokeh.",
+      "out": "The hard edge was gone. The glow had no outline because mist has none.",
+      "res": "Kept.",
+      "next": "Check the colour by measuring it."
+     },
+     {
+      "t": "Round 5: the pale centres",
+      "in": "Re-rolls of two targets, asking for the core exposed just below clipping.",
+      "out": "The whole inner glow bleached. Measured 60 px out from the core, saturation was 0.17 in one picture and 0.09 in the other.",
+      "res": "Shape kept, colour taken from elsewhere.",
+      "next": "Shape and falloff from those two, colour from the tide-pool charge and the burst."
+     }
+    ],
+    "end": "dead-end",
+    "note": "Five rounds, one of them a pure dead end. Twelve usable targets came out of it, and Steven called them good enough."
+   }
+  },
+  {
+   "h": "Why it ended",
+   "id": "why"
+  },
+  "The generator follows words, and it follows the wrong ones just as well. Every object noun gave it something solid to draw, and every outline word gave it an outline. The grey background was a different failure: the pictures looked plausible and were wrong, and no wording fixed it.",
+  "The pale centres were the quietest. At a glance the black pictures looked right. Only the pixel values showed that the inner glow had lost its colour, so from then on colour was checked by measurement and not by eye.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "Reference pictures from a generator are cheap, and the cost is in what they teach the build. Write the lessons next to the prompts, measure what you can, and split the job when one picture cannot do both shape and colour. The twelve targets and the lessons now sit with the effects, so the next effect starts from them."
+ ],
+ "learnings": [
+  "Black void, not grey: light needs darkness to read, and no generator made a clean grey.",
+  "No object nouns and no outline words. Describe light as seen through air, and the picture stops growing a lantern or a ring.",
+  "Measure the colour. The pale centres passed a look and failed a pixel check.",
+  "Take shape from one picture and colour from another when one render cannot do both."
+ ],
+ "sources": [
+  "game repo: Production/Prompts/vfx-target-prompts.md",
+  "game repo: Production/Prompts/vfx-targets/README.md",
+  "game repo: Production/Prompts/vfx-gym-prompts.md"
+ ],
+ "licences": [
+  [
+   "Generated pictures",
+   "Made with an image generator. The team's rule is that a generator's terms on commercial use and training are checked, and the record saved, before its output is used in the game; until then the pictures are reference."
+  ]
+ ]
+}
