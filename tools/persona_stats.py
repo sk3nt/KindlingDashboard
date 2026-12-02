@@ -6,7 +6,8 @@
 Counts come from git history and the judges' own result files, credited by area (shared/persona-owns.json):
   lines    lines added in files the persona owns that are still present (git numstat, added minus removed, files today)
   added    lines added over time in those files, deletions ignored
-  commits  commits touching the persona's files
+  commits  commits that touched the persona's files as they exist today (git log --follow per file, so moved files keep their
+           history and deleted or moved-out paths are not credited)
   plans    plan files (proposals, specs, skill notes) the persona owns that exist today
   verdicts judge scores given, from the greybox judge rounds in the engine repo (judges only)
 Nothing is estimated: a number that cannot be read is left out, and the card shows a dash.
@@ -41,6 +42,7 @@ def main():
     for name, o in own.items():
         code = [s[2:] for s in o["code"] if s[:2] in ("E:", "G:")]
         row = {"lines": 0, "added": 0, "commits": 0, "plans": 0, "files": 0}
+        commit_ids = set()
         for k in ("E", "G"):
             pre = [s[2:] for s in o["code"] if s.startswith(k + ":")]
             live = [f for f in files[k] if owned(pre, f) and Path(f).suffix in TEXT_EXT]
@@ -54,14 +56,14 @@ def main():
             row["plans"] += sum(1 for f in files[k] if owned(pp, f) and Path(f).suffix in PLAN_EXT)
             for c in hist[k]:
                 lines = c.splitlines()[1:]
-                hit = False
                 for ln in lines:
                     p = ln.split("\t")
-                    if len(p) == 3 and (owned(pre, p[2]) and Path(p[2]).suffix in TEXT_EXT or owned(pp, p[2])):
-                        hit = True
-                        if owned(pre, p[2]) and p[0].isdigit():
-                            row["added"] += int(p[0])
-                row["commits"] += hit
+                    if len(p) == 3 and owned(pre, p[2]) and p[0].isdigit() and Path(p[2]).suffix in TEXT_EXT:
+                        row["added"] += int(p[0])
+            plans_live = [f for f in files[k] if owned(pp, f) and Path(f).suffix in PLAN_EXT]
+            for f in live + plans_live:
+                commit_ids.update((k, h) for h in git(SRC[k], "log", "--format=%H", "--follow", "--", f).split())
+        row["commits"] = len(commit_ids)
         if o.get("verdicts"):
             n = 0
             for f in (SRC["E"] / "reports" / "greybox-judges").glob("gl-*/round-*/judgements.json"):

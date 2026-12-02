@@ -224,7 +224,7 @@
  "vera": {
   "code": [],
   "plans": [],
-  "does": "Makes the effects: glow, water, dust and fire. Not started yet.",
+  "does": "Makes the effects: glow, water, dust and fire, as VFX Graph assets in a test gym. The first twelve are built; they are not merged into the game yet.",
   "links": []
  },
  "viktor": {
@@ -248,9 +248,14 @@
   ]
  },
  "nora": {
-  "code": [],
+  "code": [
+   "G:Production/Design/facts.toml"
+  ],
   "plans": [
-   "G:Production/Design"
+   "G:Production/Design/episode01-outline",
+   "G:Production/Design/episode01-tutorial-path-brief",
+   "G:Production/Design/factions",
+   "G:Production/Design/task41-facts-episode-scope-and-secrets"
   ],
   "does": "Writes the story: lore, dialogue and how the story reaches the player.",
   "links": [

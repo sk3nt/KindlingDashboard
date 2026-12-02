@@ -2,7 +2,7 @@
  "ingrid": {
   "lines": 23940,
   "added": 23959,
-  "commits": 24,
+  "commits": 26,
   "plans": 27,
   "files": 159
  },
@@ -30,7 +30,7 @@
  "sven": {
   "lines": 7319,
   "added": 7332,
-  "commits": 5,
+  "commits": 26,
   "plans": 3,
   "files": 148
  },
@@ -44,7 +44,7 @@
  "clara": {
   "lines": 1456,
   "added": 1456,
-  "commits": 7,
+  "commits": 8,
   "plans": 2,
   "files": 7
  },
@@ -86,8 +86,8 @@
  "nora": {
   "lines": 0,
   "added": 0,
-  "commits": 169,
-  "plans": 15,
+  "commits": 16,
+  "plans": 4,
   "files": 0
  },
  "axel": {
@@ -100,7 +100,7 @@
  "rasmus": {
   "lines": 0,
   "added": 0,
-  "commits": 1,
+  "commits": 2,
   "plans": 2,
   "files": 0
  },

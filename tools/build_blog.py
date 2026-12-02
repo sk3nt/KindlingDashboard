@@ -175,10 +175,13 @@ def persona_strip():
               f'aria-controls="pc-steven">{avatar("Steven")}</button><div class="pcard" id="pc-steven" role="tooltip"><p class="pr1"><b>Steven</b></p>'
               f'<p class="pr2">Creative director</p><p class="pr3">{E(line)}</p><p class="pr5">Only Steven</p><ul>{lv}</ul>{author_link("Steven Kent on LinkedIn")}</div></li>')
     ing = _pitem(by["ingrid"]).replace('<li class="pp', '<li class="pp pp-int', 1) if "ingrid" in by else ""
-    chain = (f'<div class="pchain"><div class="pnode"><ul>{steven}</ul><p class="pnl">Steven<br><span>Creative director</span></p></div>'
-             f'<p class="parrow" aria-label="directs"><span>directs</span></p>'
-             f'<div class="pnode"><ul>{ing}</ul><p class="pnl">Ingrid AI<br><span>Integrator</span></p></div></div>'
-             f'<p class="pdown"><span>Ingrid directs the team of AI persona agents</span></p>')
+    chain = (f'<div class="pchain"><div class="pnode"><ul>{steven}</ul><p class="pnl"><b>Steven</b><span>Creative director</span>'
+             f'<em>Decides the direction, the spending and the rules</em></p></div>'
+             f'<div class="parrow" aria-label="Steven directs Ingrid AI, and Ingrid AI reports back to Steven"><p class="pa-d"><span>directs</span></p>'
+             f'<p class="pa-r"><span>reports back</span></p></div>'
+             f'<div class="pnode"><ul>{ing}</ul><p class="pnl"><b>Ingrid AI</b><span>Integrator</span>'
+             f'<em>Turns his calls into tasks and runs the team</em></p></div></div>'
+             f'<p class="pdown"><span>Ingrid AI directs the team of AI persona agents</span></p>')
     cols = "".join(
         f'<div class="pgrp"><p class="pglab">{E(n)}</p>'
         + (f'<p class="psub">Judges</p><ul class="pj">{"".join(_pitem(by[k]) for k in j if k in by)}</ul>' if j else "")
