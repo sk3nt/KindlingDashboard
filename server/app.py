@@ -14,7 +14,7 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import dev, engine_ops, morning, queuewrite
+from . import branches, dev, engine_ops, morning, queuewrite
 from .sources import Blocked, Engine
 from .steven_token import HEADER, Gate, default_path
 
@@ -87,6 +87,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/engine":
                 q = urllib.parse.parse_qs(url.query)
                 return self.api(lambda: self.ops.build((q.get("job") or [""])[0].strip()))
+            if path == "/api/branches":  # read-only on every repo (engine task 98)
+                q = urllib.parse.parse_qs(url.query)
+                return self.api(lambda: self.br.build(fresh=(q.get("fresh") or [""])[0] == "1"))
             if path == "/api/levers":  # whether Steven-only writes are on (never the token itself)
                 return self.send_json({"on": not self.gate.off_reason, "reason": self.gate.off_reason, "header": HEADER})
             if path == "/api/stream":
@@ -232,7 +235,8 @@ def make_server(engine: pathlib.Path, port: int, game: pathlib.Path | None = Non
         sys.path.insert(0, str(code))
     gate = Gate(token_file or default_path(), [eng.root, SITE] + ([eng.game] if eng.game else []), code)
     ops = engine_ops.Ops(eng, code, autostart=runner)
-    handler = type("BoundHandler", (Handler,), {"eng": eng, "gate": gate, "ops": ops})
+    br = branches.Branches(eng)
+    handler = type("BoundHandler", (Handler,), {"eng": eng, "gate": gate, "ops": ops, "br": br})
     srv = ThreadingHTTPServer((HOST, port), handler)
     srv.daemon_threads = True
     return srv

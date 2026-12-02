@@ -5,3 +5,14 @@
 judges = ["Greta", "Astrid", "Tor", "Albin", "Tilda", "Theo"]
 # Steven's Fun and Look scores belong to this game's events.
 game = "forager"
+
+[branches]
+# Section 4, Branches and merges (engine task 98). Thresholds in Tor's terms (KindlingEngine docs/skills/tor.md).
+train_pattern = "merge-train"        # a branch whose name holds this is a merge train (a stack of branches)
+stale_days = 3                       # an unmerged branch with no commit for longer than this (config/branch_check.toml: unmerged_days)
+big_bang_commits = 50                # a merge of more commits than this is "big-bang"
+backup_hours = 24                    # the newest work-repo bundle older than this
+kindling_author = "Kindling"         # the only author the work repo's commits should have (workrepo.commit_job)
+settings_paths = ["ProjectSettings/", "Assets/Settings/"]   # uncommitted changes here in copies/work are settings drift
+window_days = 10                     # how far back the lane diagram draws
+dry_run = true                       # run tools/merge_into_main.py's dry run (no flags: no lock, writes nothing) in the background

@@ -35,3 +35,43 @@ a.play{font-weight:700}
 ul.needs .n code{font-size:.78rem;white-space:nowrap}
 .logs{max-height:520px;overflow:auto}
 select{font:inherit;padding:4px 6px}
+/* Section 4, Branches and merges (engine task 98) */
+.who{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;margin-right:8px}
+.who i{display:inline-block;width:11px;height:11px;border-radius:50%}
+.legend{margin:2px 0 10px}
+.warn{color:var(--rust)}
+.lanewrap{overflow-x:auto;background:#fff;border:1px solid var(--ash-2);padding:4px 0}
+svg.lanes{width:100%;min-width:820px;height:auto;display:block;font:12.5px "Archivo",system-ui,sans-serif}
+svg.lanes .grid{stroke:var(--ash-2);stroke-width:1}
+svg.lanes .ax{fill:var(--slag-soft);font-size:11.5px}
+svg.lanes .lb{fill:var(--slag)}
+svg.lanes .rt{fill:var(--slag-soft);font-variant-numeric:tabular-nums}
+svg.lanes .trunk{stroke:var(--slag);stroke-width:3;stroke-linecap:round}
+svg.lanes .tc{fill:var(--slag);stroke:#fff;stroke-width:1.5}
+svg.lanes .bc{stroke:#fff;stroke-width:1.5}
+svg.lanes .fork{fill:none;stroke-width:1.5;opacity:.7}
+svg.lanes .lane.merged .lb{fill:var(--slag-soft)}
+svg.lanes .lane:hover .lb{font-weight:700}
+.trains{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.train{background:#fff;border:1px solid var(--ash-2);padding:10px 14px}
+.train h3{margin:0 0 4px;font-size:1rem}
+.stack{display:flex;flex-direction:column;gap:2px;margin:8px 0}
+.blk{border-left:8px solid var(--c,#9AA3A8);background:var(--chalk);padding:3px 8px;font-size:14px}
+.blk.fix{border-left-color:var(--slag-soft);font-style:italic}
+.blk.carried{border-left:8px double var(--slate);background:var(--ash)}
+.blk.base{border-left-color:var(--slag);background:var(--slag);color:var(--ash)}
+.blk .moved{color:var(--rust);font-size:12.5px}
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.person{background:#fff;border:1px solid var(--ash-2);border-top:5px solid var(--c);padding:8px 12px}
+.person h3{margin:0 0 4px;font-size:1.05rem}
+.person ul{margin:0;padding-left:18px}.person li{margin:4px 0;font-size:15px}
+.lockline{margin:0 0 4px;font-size:14.5px}
+ul.checks{list-style:none;padding-left:0}ul.checks li{margin:3px 0}
+.yes{color:var(--moss)}.no{color:var(--rust)}
+.bytask{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px 18px;font-size:14.5px}
+.bytask div{display:flex;align-items:center;gap:6px}.bytask div span:first-child{min-width:4.5em}
+ul.flags{list-style:none;padding-left:0}
+ul.flags li{border-left:4px solid var(--slate);background:#fff;padding:6px 10px;margin:6px 0}
+ul.flags li.warn{border-left-color:var(--rust);color:inherit}
+ol.guide li{margin:3px 0}
+svg.lanes .into{fill:none;stroke-width:1.5;stroke-dasharray:3 3}
