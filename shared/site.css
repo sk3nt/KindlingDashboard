@@ -991,3 +991,10 @@ h3.nsub{margin:28px 0 8px;font-size:18px}
  .band-in:has(.personas)>.personas{order:9;margin-top:6px;margin-bottom:6px}
  .personas .pchain{margin-bottom:6px}
 }
+
+/* 2026-12-02: Steven and Ingrid centred, name and role only; Steven slightly larger */
+.personas .pchain{justify-content:center;align-items:flex-end;gap:28px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #3A434A}
+.personas .pn-s .av{width:58px;height:58px;font-size:23px}
+.personas .pn-s .pnl b{font-size:17px}
+.personas .pchain .pcard{left:50%;right:auto;transform:translateX(-50%)}
+@media (max-width:1499px){.personas .pchain{justify-content:center}.personas .pchain .pcard{left:50%;right:auto}}
