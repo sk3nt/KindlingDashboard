@@ -19,3 +19,17 @@ dialog#detail .x{float:right;font-size:1.4rem;background:none;border:0;cursor:po
 .flash{animation:flash 2s ease-out}
 @keyframes flash{from{background:var(--mustard)}to{background:transparent}}
 .placeholder{padding:16px;border:1px dashed var(--ash-2)}
+.lede-s{color:var(--slag-soft);margin:0 0 8px}
+.levers{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;background:var(--chalk);border-left:4px solid var(--mustard);margin:6px 0 14px}
+.levers input{font:inherit;padding:4px 6px;min-width:16ch}
+.scoreform{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.scoreform input{font:inherit;padding:4px 6px;width:5em}
+.scoreform .wide input{width:min(40ch,70vw)}
+.acc{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.acc input{font:inherit;padding:3px 6px;flex:1 1 20ch;min-width:0}
+button{font:inherit;cursor:pointer;padding:4px 10px;border:1px solid var(--slag-soft);background:#fff;border-radius:2px}
+button[type=submit],[data-acc=accept],#seen{background:var(--slag);color:var(--ash);border-color:var(--slag)}
+.said .no{color:var(--rust)}.said .yes{color:var(--moss)}
+.bar{display:inline-block;height:8px;width:calc(var(--v) * 6px);background:var(--ember);vertical-align:middle}
+a.play{font-weight:700}
+ul.needs .n code{font-size:.78rem;white-space:nowrap}

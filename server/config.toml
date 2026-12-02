@@ -1,0 +1,7 @@
+# Dashboard v2 settings that are data, not code (spec: game-agnostic). Engine paths come from the command line.
+
+[morning]
+# The judges whose verdict lines the morning review shows, in this order (CLAUDE.md roster in KindlingEngine).
+judges = ["Greta", "Astrid", "Tor", "Albin", "Tilda", "Theo"]
+# Steven's Fun and Look scores belong to this game's events.
+game = "forager"

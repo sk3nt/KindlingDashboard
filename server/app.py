@@ -14,8 +14,9 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import dev
+from . import dev, morning, queuewrite
 from .sources import Blocked, Engine
+from .steven_token import HEADER, Gate, default_path
 
 HOST = "127.0.0.1"  # never change (spec hard constraint)
 HERE = pathlib.Path(__file__).resolve().parent
@@ -81,11 +82,94 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api(lambda: dev.build(self.eng))
             if path.startswith("/api/task/"):
                 return self.api(lambda: dev.task_detail(self.eng, urllib.parse.unquote(path[len("/api/task/"):])))
+            if path == "/api/morning":
+                return self.api(lambda: morning.build(self.eng))
+            if path == "/api/levers":  # whether Steven-only writes are on (never the token itself)
+                return self.send_json({"on": not self.gate.off_reason, "reason": self.gate.off_reason, "header": HEADER})
             if path == "/api/stream":
                 return self.stream()
             self.send_error(HTTPStatus.NOT_FOUND)
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    # Steven-only writes -------------------------------------------------------------------------------------
+    def do_POST(self):
+        path = urllib.parse.urlsplit(self.path).path
+        routes = {"/api/morning/score": self.w_score, "/api/morning/accept": self.w_accept, "/api/morning/seen": self.w_seen}
+        fn = routes.get(path)
+        if not fn:
+            return self.send_json({"refused": "no such action"}, HTTPStatus.NOT_FOUND)
+        if self.headers.get("Origin") not in (None, f"http://{HOST}:{self.server.server_port}"):
+            return self.send_json({"refused": "refused: request from another site"}, HTTPStatus.FORBIDDEN)
+        why = self.gate.check(self.headers.get(HEADER))
+        if why:
+            return self.send_json({"refused": why}, HTTPStatus.FORBIDDEN)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}") if n <= 65536 else None
+            if not isinstance(body, dict):
+                raise ValueError("body must be a JSON object")
+        except ValueError as e:
+            return self.send_json({"refused": f"bad request: {e}"}, HTTPStatus.BAD_REQUEST)
+        try:
+            self.send_json(fn(body))
+        except queuewrite.Refused as r:
+            self.send_json({"refused": r.reason}, r.status)
+        except Blocked as b:
+            self.send_json({"refused": f"{b.source}: {b.reason}"}, HTTPStatus.CONFLICT)
+        except Exception as e:
+            traceback.print_exc()
+            self.send_json({"refused": f"{type(e).__name__}: {e}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def emit(self, type_, payload, **kw):
+        from kindling import events  # the engine's one event envelope (validates, refuses secrets, locks the file)
+        game = morning.config().get("morning", {}).get("game", "kindling")
+        return events.emit(type_, path=self.eng.p("logs/events.jsonl"), game=kw.pop("game", game), project="main",
+                           stream="dashboard", payload=payload, **kw)
+
+    def w_score(self, b):
+        vals = {}
+        for k in ("fun", "look"):
+            v = b.get(k)
+            if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 10:
+                raise queuewrite.Refused(400, f"{k} must be a whole number from 1 to 10")
+            vals[k] = v
+        note = str(b.get("note") or "").strip()[:1000]
+        ev = self.eng.events()
+        win = morning.window(ev.value["events"])
+        e = self.emit("score.recorded", {"source": "steven", **vals, "note": note, "night_start": win["start"].isoformat()})
+        return {"ok": True, "event_id": e["event_id"], "written": "logs/events.jsonl score.recorded"}
+
+    def w_accept(self, b):
+        kind, iid, decision = b.get("kind"), str(b.get("id") or ""), b.get("decision")
+        note = str(b.get("note") or "")
+        if decision not in ("accept", "send_back"):
+            raise queuewrite.Refused(400, "decision must be accept or send_back")
+        out = {"ok": True}
+        if kind == "task":
+            fn = queuewrite.accept if decision == "accept" else queuewrite.send_back
+            out["queue"] = fn(self.eng, iid, str(b.get("expect_status") or ""), note)
+            game = "kindling"
+        elif kind == "step":
+            if decision == "send_back" and not note.strip():
+                raise queuewrite.Refused(400, "say what to change: a send-back needs a note")
+            prev = [e for e in self.eng.events().value["events"] if e.get("type") == "step.status" and str((e.get("payload") or {}).get("step_no")) == iid]
+            if not prev or prev[-1]["payload"].get("state") != "awaiting_acceptance":
+                raise queuewrite.Refused(409, f"step {iid} is not awaiting acceptance")
+            p = prev[-1]["payload"]
+            st = self.emit("step.status", {"step_no": iid, "name": p.get("name"), "evidence_path": p.get("evidence_path"),
+                                           "state": "accepted" if decision == "accept" else "in_progress"}, game="kindling")
+            out["step_event"] = st["event_id"]
+            game = "kindling"
+        else:
+            raise queuewrite.Refused(400, "kind must be task or step")
+        e = self.emit("acceptance.recorded", {"item": f"{kind} {iid}", "decision": decision, "note": note.strip()[:1000], "by": "steven"}, game=game)
+        out["event_id"] = e["event_id"]
+        return out
+
+    def w_seen(self, b):
+        e = self.emit("report.seen", {"seen_at": __import__("datetime").datetime.now().astimezone().isoformat()})
+        return {"ok": True, "event_id": e["event_id"]}
 
     def api(self, fn):
         try:
@@ -132,9 +216,17 @@ class Handler(BaseHTTPRequestHandler):
         return out
 
 
-def make_server(engine: pathlib.Path, port: int, game: pathlib.Path | None = None) -> ThreadingHTTPServer:
+def make_server(engine: pathlib.Path, port: int, game: pathlib.Path | None = None, code: pathlib.Path | None = None,
+                token_file: pathlib.Path | None = None) -> ThreadingHTTPServer:
+    """engine: where the data is read and written; code: the engine checkout whose kindling package the server calls
+    (events, profiles, runner, work repo), normally the same folder."""
+    import sys
     eng = Engine(engine, game)
-    handler = type("BoundHandler", (Handler,), {"eng": eng})
+    code = (code or engine).resolve()
+    if str(code) not in sys.path:
+        sys.path.insert(0, str(code))
+    gate = Gate(token_file or default_path(), [eng.root, SITE] + ([eng.game] if eng.game else []), code)
+    handler = type("BoundHandler", (Handler,), {"eng": eng, "gate": gate})
     srv = ThreadingHTTPServer((HOST, port), handler)
     srv.daemon_threads = True
     return srv

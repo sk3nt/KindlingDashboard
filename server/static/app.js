@@ -109,9 +109,111 @@ function openTask(id) {
   });
 }
 
+/* ---------- Steven's levers: token kept for this browser session only ---------- */
+var LEVERS = null;
+function token() { try { return sessionStorage.getItem("kindling-steven-token") || ""; } catch (e) { return ""; } }
+function setToken(v) { try { sessionStorage.setItem("kindling-steven-token", v); } catch (e) {} }
+function leverBox() {
+  if (LEVERS && !LEVERS.on) return blocked({source: "levers", reason: LEVERS.reason}, "Steven-only writes");
+  return '<div class="levers"><label>Steven token (this browser session only) <input type="password" id="tok" autocomplete="off" value="' + E(token()) + '"></label>' +
+    '<span class="small">Kept in this tab until you close it; checked by the server on every click.</span></div>';
+}
+function post(url, body) {
+  var t = (document.getElementById("tok") || {}).value || token();
+  if (t) setToken(t);
+  var h = {"Content-Type": "application/json"};
+  if (t) h[LEVERS ? LEVERS.header : "X-Kindling-Steven-Token"] = t;
+  return fetch(url, {method: "POST", headers: h, body: JSON.stringify(body)}).then(function (r) { return r.json(); });
+}
+function said(el, r) {
+  el.innerHTML = r.refused ? '<b class="no">' + E(r.refused) + "</b>" : '<b class="yes">Saved.</b> ' + E(r.queue ? r.queue.line + " (" + r.queue.file + ")" : (r.written || "event " + r.event_id));
+}
+
+/* ---------- Section 2: Morning review ---------- */
+function renderMorning(d) {
+  var el = document.getElementById("tab-morning");
+  if (d.blocked) { el.innerHTML = blocked(d, "Morning review"); return; }
+  var h = '<p class="lede-s">Last night means ' + E(d.window.why) + ": " + E(d.window.start.replace("T", " ")) + " to " + E(d.window.end.replace("T", " ")) + ".</p>";
+  h += section("nightbuild", "Last night's build", d.night, function (n) {
+    var c = n.commits, s = '<div class="tablewrap"><table class="t"><tbody>' + ["main", "main-snapshot", "kindling/work"].map(function (k) {
+      var v = c[k]; return "<tr><th>" + E(k) + "</th><td>" + (v && v.blocked ? blocked(v, k) : "<code>" + E((v || "").slice(0, 7)) + "</code> " + E((v || "").slice(8))) + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+    var b = n.build;
+    if (b.blocked) return s + blocked(b, "Build");
+    s += "<h3>Player build " + E(b.id) + " " + chip(b.status === "passed" ? "proven" : "dead", "result", "Build " + b.status) + " " + chip(b.smoke === "pass" ? "proven" : "dead", "result", "Smoke " + b.smoke) + "</h3>";
+    if (!b.fresh) s += '<div class="blocked-tile"><b>No build last night.</b> The latest build is from ' + E((b.started_at || "?").slice(0, 16).replace("T", " ")) + " (work commit " + E(b.work_commit) + ").</div>";
+    s += '<p class="small">' + b.checks.map(E).join("; ") + "</p>";
+    if (b.folder) s += '<p><a class="play" href="file:///' + E(b.folder.replace(/\\/g, "/")) + '">Play: open the build folder</a> <button type="button" class="copy" data-copy="' + E(b.folder) + '">Copy path</button> <span class="small">The dashboard never launches the game; start the player from the folder.</span></p>';
+    return s;
+  });
+  h += section("changes", "What changed overnight", d.changes, function (x) {
+    if (!x.items.length) return '<p class="small">No commits on kindling/work in this window.</p>';
+    return '<ul class="needs">' + x.items.map(function (c) {
+      return '<li><span class="n"><code>' + E(c.commit) + "</code></span><span>" + E(c.subject) + "</span><em>" + E(c.at.slice(0, 16).replace("T", " ")) +
+        (c.job ? "; job " + E(c.job) : "; no job id") + (c.evidence.length ? "; evidence " + c.evidence.map(function (f) { return "<code>" + E(f) + "</code>"; }).join(", ") : "; no evidence file found") + "</em></li>";
+    }).join("") + "</ul>";
+  }, d.changes.blocked ? null : d.changes.items.length);
+  h += section("judges", "Judges", d.judges, function (j) {
+    return '<div class="tablewrap"><table class="t"><thead><tr><th>Judge</th><th>Score</th><th>Verdict</th><th>Report</th></tr></thead><tbody>' + j.items.map(function (x) {
+      if (!x.latest) return "<tr><td>" + E(x.judge) + '</td><td>–</td><td colspan="2"><span class="small">No verdict in this window.</span></td></tr>';
+      return "<tr><td><b>" + E(x.judge) + '</b></td><td class="num"><b>' + x.latest.score + "</b>/10" + (x.earlier.length ? '<br><span class="small">before: ' + x.earlier.join(", ") + "</span>" : "") +
+        "</td><td>" + E(x.latest.line) + "</td><td><code>" + E(x.latest.report) + "</code></td></tr>";
+    }).join("") + "</tbody></table></div>";
+  });
+  h += section("blockedsteps", "Blocked steps and escalations", d.stuck, function (x) {
+    if (!x.items.length) return '<p class="small">Nothing blocked or escalated in this window.</p>';
+    return '<ul class="needs">' + x.items.map(function (b) { return '<li><span class="n">' + E(b.kind) + "</span><span>" + E(b.what || "") + "</span><em>" + E(b.reason) + "</em></li>"; }).join("") + "</ul>";
+  }, d.stuck.blocked ? null : d.stuck.items.length);
+  h += '<section id="levers"><h2>Your scores and acceptances</h2>' + leverBox();
+  h += section("score", "Score last night", d.scores, function (s) {
+    var cur = s.this_night;
+    return (cur ? '<p class="small">Scored for this night: Fun ' + cur.fun + ", Look " + cur.look + (cur.note ? ", “" + E(cur.note) + "”" : "") + ". A new score adds another.</p>" : "") +
+      '<form id="scoreform" class="scoreform"><label>Fun <input type="number" name="fun" min="1" max="10" required></label><label>Look <input type="number" name="look" min="1" max="10" required></label>' +
+      '<label class="wide">Note <input type="text" name="note" maxlength="1000"></label><button type="submit">Save score</button> <span class="said"></span></form>';
+  });
+  h += section("accept", "Accept or send back", d.accept, function (a) {
+    if (!a.items.length) return '<p class="small">Nothing is waiting for your acceptance.</p>';
+    return '<ul class="needs accept">' + a.items.map(function (x, i) {
+      if (x.kind === "blocked") return "<li>" + blocked(x, "Queue") + "</li>";
+      return '<li data-i="' + i + '"><span class="n">' + (x.kind === "task" ? '<a href="#morning" data-task="' + E(x.id) + '">T' + E(x.id) + "</a>" : "Step " + E(x.id)) + "</span><span>" + E(x.title) + (x.evidence ? " <code>" + E(x.evidence) + "</code>" : "") +
+        "</span><em>" + code(x.status) + '</em><div class="acc"><input type="text" placeholder="Note (needed to send back)" maxlength="400"><button type="button" data-acc="accept">Accept</button><button type="button" data-acc="send_back">Send back</button> <span class="said"></span></div></li>';
+    }).join("") + "</ul>";
+  }, d.accept.blocked ? null : d.accept.items.length);
+  h += '<p><button type="button" id="seen">Done reviewing</button> <span class="small">Starts the next night\'s window from now.</span> <span class="said" id="seen-said"></span></p></section>';
+  h += section("trend", "Trend", d.scores, function (s) {
+    if (!s.trend.length) return '<p class="small">No scores yet. Each score you save adds a night here, with what that night cost.</p>';
+    return '<div class="tablewrap"><table class="t"><thead><tr><th>Night of</th><th>Fun</th><th>Look</th><th>Spend that night</th><th>Fun per $</th><th>Look per $</th><th>Note</th></tr></thead><tbody>' + s.trend.slice().reverse().map(function (t) {
+      return "<tr><td>" + E(t.night) + '</td><td class="num">' + bar(t.fun) + '</td><td class="num">' + bar(t.look) + '</td><td class="num">$' + t.cost_usd.toFixed(2) + '</td><td class="num">' + (t.fun_per_usd == null ? "– ($0)" : t.fun_per_usd) + '</td><td class="num">' + (t.look_per_usd == null ? "– ($0)" : t.look_per_usd) + "</td><td>" + E(t.note) + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+  });
+  el.innerHTML = h;
+  MORNING = d;
+}
+var MORNING = null;
+function bar(v) { return '<span class="bar" style="--v:' + (v || 0) + '"></span> ' + E(v); }
+
+document.addEventListener("submit", function (ev) {
+  if (ev.target.id !== "scoreform") return;
+  ev.preventDefault();
+  var f = ev.target, out = f.querySelector(".said");
+  post("/api/morning/score", {fun: parseInt(f.fun.value, 10), look: parseInt(f.look.value, 10), note: f.note.value}).then(function (r) { said(out, r); if (!r.refused) load("morning"); });
+});
+document.addEventListener("click", function (ev) {
+  var b = ev.target.closest("[data-acc]");
+  if (b) {
+    var li = b.closest("li"), x = MORNING.accept.items[+li.dataset.i], out = li.querySelector(".said");
+    post("/api/morning/accept", {kind: x.kind, id: x.id, decision: b.dataset.acc, note: li.querySelector("input").value, expect_status: x.status})
+      .then(function (r) { said(out, r); if (!r.refused) setTimeout(function () { load("morning"); }, 1500); });
+    return;
+  }
+  if (ev.target.id === "seen") { post("/api/morning/seen", {}).then(function (r) { said(document.getElementById("seen-said"), r); }); return; }
+  var c = ev.target.closest("[data-copy]");
+  if (c && navigator.clipboard) navigator.clipboard.writeText(c.dataset.copy);
+});
+
 /* ---------- tabs, live updates ---------- */
 TABS.dev = {url: "/api/dev", render: renderDev, sources: ["queue", "events", "config", "reports"]};
-TABS.morning = {placeholder: "Morning review is part 2 of task 59: built after part 1's evidence passes."};
+TABS.morning = {url: "/api/morning", render: renderMorning, sources: ["queue", "events", "reports"]};
 TABS.engine = {placeholder: "Track and run the engine is part 3 of task 59: built after part 2."};
 
 function current() { var h = location.hash.replace("#", ""); return TABS[h] ? h : "dev"; }
@@ -141,11 +243,14 @@ document.addEventListener("click", function (ev) {
 });
 window.addEventListener("hashchange", function () { if (TABS[location.hash.slice(1)]) show(); });
 
+getJSON("/api/levers").then(function (l) { LEVERS = l; }).catch(function () {});
 getJSON("/shared/status.json").then(function (s) { STATUS = s; }).catch(function () { STATUS = {}; }).then(function () {
   show().then(function () { stamp("Live from the local engine repo. Updated " + new Date().toLocaleTimeString() + "."); });
   var es = new EventSource("/api/stream");
   es.addEventListener("change", function (m) {
     var changed = JSON.parse(m.data), name = current(), t = TABS[name];
+    var typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#tab-" + name + " input");
+    if (typing) { stamp("Live. " + changed.join(", ") + " changed; not redrawn while you type (reload to see it)."); return; }
     if (t.sources && t.sources.some(function (s) { return changed.indexOf(s) >= 0; })) {
       load(name).then(function () {
         stamp("Live. " + changed.join(", ") + " changed; updated " + new Date().toLocaleTimeString() + ".");

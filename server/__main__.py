@@ -20,8 +20,12 @@ def main() -> None:
     ap.add_argument("--engine", default=os.environ.get("KINDLING_ENGINE", str(near)))
     ap.add_argument("--game", default=os.environ.get("KINDLING_GAME", r"D:\UnityProjects\KindlingDiscovery"))
     ap.add_argument("--port", type=int, default=int(os.environ.get("KINDLING_DASHBOARD_PORT", "8751")))
+    ap.add_argument("--code", default=None, help="engine checkout whose kindling package to call (default: --engine)")
+    ap.add_argument("--token-file", default=None, help=r"Steven's token file (default %%LOCALAPPDATA%%\Kindling\stevo-token)")
     a = ap.parse_args()
-    srv = make_server(pathlib.Path(a.engine), a.port, pathlib.Path(a.game))
+    srv = make_server(pathlib.Path(a.engine), a.port, pathlib.Path(a.game), pathlib.Path(a.code) if a.code else None,
+                      pathlib.Path(a.token_file) if a.token_file else None)
+    print("Steven-only writes:", "ON" if not srv.RequestHandlerClass.gate.off_reason else "OFF (" + srv.RequestHandlerClass.gate.off_reason + ")", flush=True)
     print(f"Kindling dashboard v2 on http://{HOST}:{a.port}/  (engine {pathlib.Path(a.engine).resolve()})", flush=True)
     try:
         srv.serve_forever()
