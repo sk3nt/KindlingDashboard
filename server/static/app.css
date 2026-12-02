@@ -1,0 +1,21 @@
+/* Dashboard v2: only what shared/site.css (the site's one stylesheet) does not already draw. */
+.tabs{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 4px}
+.tabs a{color:inherit;text-decoration:none;font-weight:600;padding:4px 0;border-bottom:3px solid transparent}
+.tabs a[aria-current="page"]{border-bottom-color:var(--ember)}
+#live.stale{color:var(--rust)}
+.blocked-tile{border:2px dashed var(--rust);padding:12px 16px;margin:8px 0;background:var(--chalk)}
+.blocked-tile b{color:var(--rust)}
+.counts.seven{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.statebar{display:flex;height:12px;margin:10px 0 18px;border-radius:2px;overflow:hidden;background:var(--ash-2)}
+.statebar span{display:block;height:100%}
+.statebar .k-active{background:var(--ember)}.statebar .k-ready{background:var(--steel)}.statebar .k-blocked{background:var(--slate)}
+.statebar .k-steven{background:var(--mustard)}.statebar .k-review{background:#7A5C99}.statebar .k-done{background:var(--moss)}.statebar .k-parked{background:var(--ash-2)}
+[data-prov]{cursor:help}
+table.t tbody tr.clk{cursor:pointer}
+table.t tbody tr.clk:hover{background:var(--chalk)}
+dialog#detail{max-width:min(860px,94vw);width:100%;border:1px solid var(--ash-2);padding:20px 24px}
+dialog#detail pre{white-space:pre-wrap;font-size:.86rem;line-height:1.45}
+dialog#detail .x{float:right;font-size:1.4rem;background:none;border:0;cursor:pointer}
+.flash{animation:flash 2s ease-out}
+@keyframes flash{from{background:var(--mustard)}to{background:transparent}}
+.placeholder{padding:16px;border:1px dashed var(--ash-2)}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kindling dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared/site.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main-content">Skip to content</a>
+<header class="band"><div class="band-in">
+<nav class="crumbs" aria-label="Breadcrumb"><span>Kindling</span></nav>
+<h1>Dashboard</h1>
+<nav class="tabs" aria-label="Sections">
+<a href="#dev" data-tab="dev">Track development</a>
+<a href="#morning" data-tab="morning">Morning review</a>
+<a href="#engine" data-tab="engine">Track and run the engine</a>
+</nav>
+<p class="lede" id="live">Connecting…</p>
+</div><div class="seam" aria-hidden="true"></div></header>
+<div class="shell"><main id="main-content">
+<div id="tab-dev" class="tab"></div>
+<div id="tab-morning" class="tab" hidden></div>
+<div id="tab-engine" class="tab" hidden></div>
+</main></div>
+<dialog id="detail"><form method="dialog"><button class="x" aria-label="Close">×</button></form><div id="detail-body"></div></dialog>
+</body></html>

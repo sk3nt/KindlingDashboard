@@ -6,7 +6,20 @@ Local path: `D:\AIGameDev\KindlingDashboard`, next to `D:\AIGameDev\Kindling` (K
 
 - `tools/build_dev_dashboard.py` rebuilds `dev-dashboard.html` from the engine's task queue (`../Kindling/handover/queue/kindling-task-queue.md` by default).
 - `discovery/` is a presentation copy of the game bible. The game repo stays the source of truth; agents never read lore from here.
-- Dashboard v2 (queue task 59 in KindlingEngine, spec `docs/dashboard-v2-spec.md`) is built here: a small local server for track development, morning review, and track and run the engine.
+- Dashboard v2 (queue task 59 in KindlingEngine, spec `docs/dashboard-v2-spec.md`) is built here: a small local server for track development, morning review, and track and run the engine. See "Dashboard v2" below.
+
+## Dashboard v2 (live, local)
+
+Start it from this folder with one command, then open http://127.0.0.1:8751/ :
+
+```
+python -m server
+```
+
+- Python 3.11+ standard library only (no install). Binds 127.0.0.1 only; nothing is published.
+- Reads the engine repo live (default `..\Kindling`, or `--engine <path>` / `KINDLING_ENGINE`): the LOCAL task queue (single file or the split `header.md` + `tasks/<id>.md` layout), `logs/events.jsonl`, `reports/`, `config/`. Open pages update by Server-Sent Events within about a second of a file change.
+- A source that is missing or unreadable shows as a named blocked tile with its reason, never as zero. Hover a heading or number to see the file it came from, when it changed and when it was read.
+- Options: `--port` (default 8751), `--game <game repo>`.
 
 ## Navigation and publishing
 
