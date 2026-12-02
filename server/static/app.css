@@ -33,3 +33,5 @@ button[type=submit],[data-acc=accept],#seen{background:var(--slag);color:var(--a
 .bar{display:inline-block;height:8px;width:calc(var(--v) * 6px);background:var(--ember);vertical-align:middle}
 a.play{font-weight:700}
 ul.needs .n code{font-size:.78rem;white-space:nowrap}
+.logs{max-height:520px;overflow:auto}
+select{font:inherit;padding:4px 6px}

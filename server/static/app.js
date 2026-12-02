@@ -214,7 +214,98 @@ document.addEventListener("click", function (ev) {
 /* ---------- tabs, live updates ---------- */
 TABS.dev = {url: "/api/dev", render: renderDev, sources: ["queue", "events", "config", "reports"]};
 TABS.morning = {url: "/api/morning", render: renderMorning, sources: ["queue", "events", "reports"]};
-TABS.engine = {placeholder: "Track and run the engine is part 3 of task 59: built after part 2."};
+TABS.engine = {url: "/api/engine", render: renderEngine, sources: ["events", "spend", "config"]};
+
+/* ---------- Section 3: Track and run the engine ---------- */
+var JOBFILTER = "";
+function money(v) { return v == null ? "–" : "$" + Number(v).toFixed(2); }
+function jobRow(j) {
+  var act = j.state === "error" ? '<button type="button" data-job="retry" data-id="' + E(j.job_id) + '">Retry</button>' :
+    (["queued", "held", "running"].indexOf(j.state) >= 0 ? '<button type="button" data-job="cancel" data-id="' + E(j.job_id) + '">Cancel</button>' : "");
+  var st = {running: "active", queued: "ready", held: "steven", ok: "done", error: "blocked", cancelled: "parked"}[j.state] || "blocked";
+  return '<tr><td><code>' + E((j.job_id || "").slice(0, 8)) + "</code></td><td>" + E(j.step) + '<br><span class="small">' + E(j.step_version || "") + "</span></td><td>" + chip(st, "work", j.state) +
+    (j.hold_reason || j.reason ? '<br><span class="small">' + E(j.hold_reason || j.reason) + "</span>" : "") + "</td><td>" + E(j.model || "–") + '</td><td class="num">' +
+    (j.tokens_in == null ? "–" : E(j.tokens_in + " / " + j.tokens_out)) + '</td><td class="num">' + money(j.cost_usd) + (j.estimate_usd != null ? '<br><span class="small">est ' + money(j.estimate_usd) + "</span>" : "") +
+    "</td><td>" + act + ' <a href="#engine" data-filter="' + E(j.job_id) + '">log</a></td></tr>';
+}
+function renderEngine(d) {
+  var el = document.getElementById("tab-engine"), h = "";
+  h += section("jobs", "Jobs per lane", d.jobs, function (j) {
+    var r = j.runner, s = '<p class="small">Runner: ' + (r.running ? "running in this server" + (r.last_error ? "; last error: " + E(r.last_error) : "") : E(r.note)) + ".</p>";
+    var head = '<thead><tr><th>Job</th><th>Step, version</th><th>State</th><th>Model</th><th>Tokens in / out</th><th>Cost</th><th></th></tr></thead>';
+    Object.keys(j.lanes).forEach(function (l) {
+      var x = j.lanes[l];
+      s += "<h3>" + E(l) + ' <span class="cnt">' + x.active.length + " running or queued</span></h3>" +
+        (x.active.length ? '<div class="tablewrap"><table class="t">' + head + "<tbody>" + x.active.map(jobRow).join("") + "</tbody></table></div>" : '<p class="small">Nothing running or queued.</p>') +
+        (x.recent.length ? '<details><summary class="small">Recent in ' + E(l) + " (" + x.recent.length + ')</summary><div class="tablewrap"><table class="t">' + head + "<tbody>" + x.recent.map(jobRow).join("") + "</tbody></table></div></details>" : "");
+    });
+    return s;
+  });
+  h += section("spend", "Spend", d.spend, function (s) {
+    var t = '<div class="tablewrap"><table class="t"><thead><tr><th>Game</th><th>Today</th><th>To date</th><th>Reserved</th><th>Ceiling</th><th>Warn at</th><th>Per-run caps</th></tr></thead><tbody>' + s.games.map(function (g) {
+      if (g.blocked) return '<tr><td>' + E(g.game) + '</td><td colspan="6">' + blocked(g, "Ledger") + "</td></tr>";
+      var caps = g.per_run_cap_usd ? Object.keys(g.per_run_cap_usd).map(function (k) { return k + " $" + g.per_run_cap_usd[k]; }).join(", ") : "–";
+      return "<tr><td><b>" + E(g.game) + '</b></td><td class="num">' + money(g.spent_today_usd) + '</td><td class="num">' + money(g.spent_total_usd) + '</td><td class="num">' + money(g.reserved_usd) +
+        '</td><td class="num">' + (g.ceiling_usd ? money(g.ceiling_usd) : "not set") + '</td><td class="num">' + (g.warn_usd ? money(g.warn_usd) : "not set") + "</td><td>" + E(caps) + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+    t += "<h3>Held runs</h3>" + (s.held_jobs.length ? '<ul class="needs">' + s.held_jobs.map(function (j) { return '<li><span class="n"><code>' + E(j.job_id.slice(0, 8)) + "</code></span><span>" + E(j.step) + " (" + E(j.lane) + ")</span><em>" + E(j.kind) + ": " + E(j.reason) + "</em></li>"; }).join("") + "</ul>" : '<p class="small">No held runs.</p>');
+    if (s.budget_holds.length) t += '<p class="small">Latest budget holds: ' + s.budget_holds.map(function (b) { return E(b.ts.slice(0, 10) + " " + b.reason); }).join("; ") + "</p>";
+    return t;
+  });
+  h += '<section id="actions"><h2>Actions (Steven only)</h2>' + leverBox();
+  h += section("startjob", "Start a job", d.steps, function (s) {
+    return '<form id="startform" class="scoreform"><label>Step <select name="step">' + s.items.filter(function (x) { return !x.error; }).map(function (x) { return "<option>" + E(x.name) + "</option>"; }).join("") +
+      '</select></label><label>Lane <select name="lane"><option value="">(the step\'s own)</option>' + s.lanes.map(function (l) { return "<option>" + E(l) + "</option>"; }).join("") +
+      '</select></label><label class="wide">Args (JSON) <input type="text" name="args" value="{}"></label><button type="submit">Start</button> <span class="said"></span></form>' +
+      '<p class="small">Every job goes through the engine runner\'s gates: editor check, profile check, estimate and budget guard. Paid work waits for its approval; the dashboard never spends.</p>';
+  });
+  h += '<h3>Merge kindling/work into main</h3><p><button type="button" id="dryrun">Dry run: show what would change</button> <span class="said" id="dry-said"></span></p><div id="dry"></div></section>';
+  h += section("logs", "Logs", d.logs, function (x) {
+    return '<form id="logform" class="scoreform"><label>Job id starts with <input type="text" name="job" value="' + E(x.filter) + '" style="width:16ch"></label><button type="submit">Filter</button></form>' +
+      (x.bad_lines ? '<p class="small">' + x.bad_lines + " unreadable lines in the events file.</p>" : "") +
+      '<div class="tablewrap logs"><table class="t"><thead><tr><th>When</th><th>Type</th><th>Job</th><th>Payload</th></tr></thead><tbody>' + x.lines.map(function (l) {
+        return "<tr><td>" + E((l.ts || "").slice(0, 19).replace("T", " ")) + "</td><td>" + E(l.type) + "</td><td><code>" + E((l.job_id || "").slice(0, 8)) + '</code></td><td class="stl">' + E(l.payload) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  });
+  el.innerHTML = h;
+  if (LASTDRY) renderDry(LASTDRY);
+}
+var LASTDRY = null;
+function renderDry(r) {
+  LASTDRY = r;
+  var el = document.getElementById("dry");
+  if (!el) return;
+  if (r.refused) { el.innerHTML = blocked({reason: r.refused}, "Dry run"); return; }
+  var s = "<p><b>" + r.files_total + " files</b> would change in main (" + Object.keys(r.by_status).map(function (k) { return ({A: "added", M: "modified", D: "deleted"}[k] || k) + " " + r.by_status[k]; }).join(", ") +
+    "), from kindling/work <code>" + E(r.work.slice(0, 10)) + "</code> against snapshot <code>" + E(r.snapshot.slice(0, 10)) + "</code>. Checked " + E(r.checked_at) + ". Nothing was written.</p>";
+  s += '<div class="tablewrap"><table class="t"><thead><tr><th>Folder</th><th>Files</th></tr></thead><tbody>' + r.by_folder.map(function (f) { return "<tr><td><code>" + E(f[0]) + '</code></td><td class="num">' + f[1] + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  s += r.problems.length ? '<div class="blocked-tile"><b>Cannot merge now:</b><ul>' + r.problems.map(function (p) { return "<li>" + E(p) + "</li>"; }).join("") + "</ul></div>" :
+    '<p><button type="button" id="domerge" data-work="' + E(r.work) + '" data-snapshot="' + E(r.snapshot) + '">Merge these ' + r.files_total + ' files into main</button> <span class="small">Uncommitted writes into main\'s working tree, with a restore point.</span> <span class="said" id="merge-said"></span></p>';
+  s += '<details><summary class="small">All files</summary><pre class="small">' + r.files.map(function (f) { return E(f.status + "  " + f.path); }).join("\n") + "</pre></details>";
+  el.innerHTML = s;
+}
+document.addEventListener("submit", function (ev) {
+  var f = ev.target;
+  if (f.id === "startform") {
+    ev.preventDefault();
+    var args; try { args = JSON.parse(f.args.value || "{}"); } catch (e) { f.querySelector(".said").innerHTML = '<b class="no">Args are not valid JSON.</b>'; return; }
+    post("/api/engine/start", {step: f.step.value, lane: f.lane.value, args: args}).then(function (r) {
+      f.querySelector(".said").innerHTML = r.refused ? '<b class="no">' + E(r.refused) + "</b>" : '<b class="yes">Queued</b> job <code>' + E(r.job_id.slice(0, 8)) + "</code> in " + E(r.lane) + ".";
+      if (!r.refused) setTimeout(function () { load("engine"); }, 1200);
+    });
+  } else if (f.id === "logform") { ev.preventDefault(); JOBFILTER = f.job.value.trim(); TABS.engine.url = "/api/engine?job=" + encodeURIComponent(JOBFILTER); load("engine"); }
+});
+document.addEventListener("click", function (ev) {
+  var b = ev.target.closest("[data-job]");
+  if (b) { post("/api/engine/" + b.dataset.job, {job_id: b.dataset.id}).then(function (r) { if (r.refused) alert(r.refused); load("engine"); }); return; }
+  var fl = ev.target.closest("[data-filter]");
+  if (fl) { ev.preventDefault(); JOBFILTER = fl.dataset.filter.slice(0, 8); TABS.engine.url = "/api/engine?job=" + encodeURIComponent(JOBFILTER); load("engine").then(function () { document.getElementById("logs").scrollIntoView(); }); return; }
+  if (ev.target.id === "dryrun") { document.getElementById("dry-said").textContent = "Checking…"; post("/api/engine/merge-dry-run", {}).then(function (r) { document.getElementById("dry-said").textContent = ""; renderDry(r); }); return; }
+  if (ev.target.id === "domerge") {
+    if (!confirm("Write " + ev.target.textContent.replace("Merge these ", "").replace(" into main", "") + " into main's working tree (uncommitted, restore point first)?")) return;
+    post("/api/engine/merge", {work: ev.target.dataset.work, snapshot: ev.target.dataset.snapshot}).then(function (r) { said(document.getElementById("merge-said"), r.refused ? r : {written: "merged: " + (r.merge_id || "")}); });
+  }
+});
 
 function current() { var h = location.hash.replace("#", ""); return TABS[h] ? h : "dev"; }
 function load(name) {

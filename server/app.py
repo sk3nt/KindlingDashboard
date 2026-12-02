@@ -14,7 +14,7 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import dev, morning, queuewrite
+from . import dev, engine_ops, morning, queuewrite
 from .sources import Blocked, Engine
 from .steven_token import HEADER, Gate, default_path
 
@@ -84,18 +84,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api(lambda: dev.task_detail(self.eng, urllib.parse.unquote(path[len("/api/task/"):])))
             if path == "/api/morning":
                 return self.api(lambda: morning.build(self.eng))
+            if path == "/api/engine":
+                q = urllib.parse.parse_qs(url.query)
+                return self.api(lambda: self.ops.build((q.get("job") or [""])[0].strip()))
             if path == "/api/levers":  # whether Steven-only writes are on (never the token itself)
                 return self.send_json({"on": not self.gate.off_reason, "reason": self.gate.off_reason, "header": HEADER})
             if path == "/api/stream":
                 return self.stream()
             self.send_error(HTTPStatus.NOT_FOUND)
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:  # the page went away (closed tab, reload)
             pass
 
     # Steven-only writes -------------------------------------------------------------------------------------
     def do_POST(self):
         path = urllib.parse.urlsplit(self.path).path
-        routes = {"/api/morning/score": self.w_score, "/api/morning/accept": self.w_accept, "/api/morning/seen": self.w_seen}
+        routes = {"/api/morning/score": self.w_score, "/api/morning/accept": self.w_accept, "/api/morning/seen": self.w_seen,
+                  "/api/engine/start": self.ops.start, "/api/engine/cancel": self.ops.cancel, "/api/engine/retry": self.ops.retry,
+                  "/api/engine/merge-dry-run": lambda b: self.ops.merge_dry_run(), "/api/engine/merge": self.ops.merge_apply}
         fn = routes.get(path)
         if not fn:
             return self.send_json({"refused": "no such action"}, HTTPStatus.NOT_FOUND)
@@ -217,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_server(engine: pathlib.Path, port: int, game: pathlib.Path | None = None, code: pathlib.Path | None = None,
-                token_file: pathlib.Path | None = None) -> ThreadingHTTPServer:
+                token_file: pathlib.Path | None = None, runner: bool = False) -> ThreadingHTTPServer:
     """engine: where the data is read and written; code: the engine checkout whose kindling package the server calls
     (events, profiles, runner, work repo), normally the same folder."""
     import sys
@@ -226,7 +231,8 @@ def make_server(engine: pathlib.Path, port: int, game: pathlib.Path | None = Non
     if str(code) not in sys.path:
         sys.path.insert(0, str(code))
     gate = Gate(token_file or default_path(), [eng.root, SITE] + ([eng.game] if eng.game else []), code)
-    handler = type("BoundHandler", (Handler,), {"eng": eng, "gate": gate})
+    ops = engine_ops.Ops(eng, code, autostart=runner)
+    handler = type("BoundHandler", (Handler,), {"eng": eng, "gate": gate, "ops": ops})
     srv = ThreadingHTTPServer((HOST, port), handler)
     srv.daemon_threads = True
     return srv
