@@ -42,12 +42,12 @@
      {
       "t": "Round 2: all twelve effects",
       "in": "Twelve VFX Graph assets, each on its own slab, built from soft quads and spawned particles.",
-      "out": "Blobs, dots and flat rings. The sparks were a scatter of points, the dust a handful of grains, the smoke a soft grey cloud, the water a spiral of speckles.",
+      "out": "Mostly soft glows, dots, rings and blurred puffs. The sparks were scattered points, the dust a ring of grains, the smoke two soft columns, the foam a speckled spiral. The gadget shot and the burst came closest to their targets.",
       "img": [
-       "img/blog/vfx-prototypes-first-twelve.webp",
-       "The twelve effects as first built, on a grey void: soft glows, scattered dots, a flat ring and grey blobs"
+       "img/blog/vfx-prototypes-twelve.webp",
+       "All twelve VFX Graph effects, each alone on black: soft glows, a spiky burst, a short trail, an arc of dots, a ring of dust, a speckled foam spiral, blurred smoke columns and a dashed ring"
       ],
-      "cap": "<b>The first twelve.</b> Each effect alone on a grey void. The glow reads; almost nothing else does.",
+      "cap": "<b>The twelve, as captured yesterday afternoon.</b> Each effect alone on a black void, in the order of the gym.",
       "next": "Put each one beside its target."
      },
      {
