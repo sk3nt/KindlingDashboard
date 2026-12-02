@@ -22,7 +22,7 @@ python -m server
 - Options: `--port` (default 8751), `--game <game repo>`, `--runner` (start the engine's job runner at once; otherwise it starts on Steven's first engine action), `--token-file`, `--code` (the engine checkout whose `kindling` package is called; default `--engine`).
 - Three tabs: Track development (read-only), Morning review (read-only except Steven's scores, acceptances and "Done reviewing"), Track and run the engine (jobs per lane, spend, logs; start, cancel, retry, merge dry run and merge).
 - Steven-only actions need his token, the same file as the old board (`%LOCALAPPDATA%\Kindling\stevo-token`, outside every repo). Paste it into the page once per browser session. A missing or wrong token is refused with one reason; writes switch off by themselves if any agent profile could read the token file.
-- Engine actions call the engine's own code in place: its Step 4 runner (every gate: editor, profile and canary, estimate and budget guard; the dashboard never spends) and `kindling.workrepo` for the merge. A merge dry run writes nothing and takes about a minute (it hashes main's changed files).
+- Engine actions call the engine's own code in place: its Step 4 scheduler, `kindling/runner/scheduler.py` (engine task 95; every gate: lanes, editor, project lock, profile and canary, estimate and budget guard, kill-with-owner, recovery; the dashboard never spends; nothing from the engine's retired `dashboard/` folder is imported, so `--code` must point at an engine checkout that has the module) and `kindling.workrepo` for the merge. A merge dry run writes nothing and takes about a minute (it hashes main's changed files).
 - Judge names shown in the morning review are data: `server/config.toml`.
 
 ## Navigation and publishing

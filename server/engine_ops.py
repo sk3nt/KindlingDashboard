@@ -5,10 +5,11 @@ model, tokens and cost: the rule 12 fields), the budget ledger through the engin
 each game's ceiling, warn level and per-run caps; held runs and why) and a tail of logs/events.jsonl.
 
 Actions are Steven-only (his token, checked in app.py) and call the engine's own code, never a copy of it:
-  - start / cancel / retry a job: the Step 4 runner (Runner in the engine repo's dashboard/server/runner.py, run
-    in place). Its dispatch keeps every gate: lane, editor check (rule 1), profile check and canary (Step 5),
-    estimate and budget guard (rule 6: no spend without its approval). The runner starts only on Steven's first
-    action, or with --runner; nothing runs because the page was opened.
+  - start / cancel / retry a job: the engine's Step 4 scheduler (Runner in kindling/runner/scheduler.py, engine
+    task 95). Its dispatch keeps every gate: lane, editor check (rule 1), project lock, profile check and canary
+    (Step 5), estimate and budget guard (rule 6: no spend without its approval), kill-with-owner and recovery.
+    The runner starts only on Steven's first action, or with --runner; nothing runs because the page was opened.
+    No code from the engine's retired dashboard/ folder is imported.
   - merge kindling/work into main: kindling.workrepo.merge_plan (a dry run, writes nothing) and apply_merge (the
     Step 9 operation: uncommitted writes into main's working tree with a restore point), the latter only when the
     click names the exact commits the dry run showed.
@@ -79,15 +80,11 @@ class Ops:
     def runner(self):
         with self._lock:
             if self._runner is None:
-                from kindling.runner import config as rconfig
-                from dashboard.server import runner as engine_runner
-                from dashboard.server.config import DashboardConfig
+                from kindling.runner import config as rconfig, scheduler
                 rcfg = rconfig.load(self.eng.p("config/runner.toml"), self.eng.root)
-                cfg = DashboardConfig(host="127.0.0.1", port=0, events_path=self.eng.p("logs/events.jsonl"),
-                                      db_path=self.eng.p("data/dashboard-v2-runner.db"), queue_path=self.eng.queue_files()[-1],
-                                      sample=False, tail_interval=1, queue_interval=5)
-                cfg.db_path.parent.mkdir(parents=True, exist_ok=True)
-                r = engine_runner.Runner(cfg, rcfg)
+                # the queue table (runner_jobs) lives in v2's own file; the event log is the source of truth
+                r = scheduler.Runner(rcfg, events_path=self.eng.p("logs/events.jsonl"),
+                                     db_path=self.eng.p("data/dashboard-v2-runner.db"))
                 r.start()
                 self._runner = r
             return self._runner
@@ -157,7 +154,7 @@ class Ops:
 
     # -- Steven's actions ----------------------------------------------------------------------------------------
     def start(self, body: dict) -> dict:
-        from dashboard.server.runner import ActionError
+        from kindling.runner.scheduler import ActionError
         step = str(body.get("step") or "")
         args = body.get("args") or {}
         if not isinstance(args, dict):
@@ -169,7 +166,7 @@ class Ops:
         return {"ok": True, "job_id": job["job_id"], "lane": job["lane"], "state": job["state"]}
 
     def cancel(self, body: dict) -> dict:
-        from dashboard.server.runner import ActionError
+        from kindling.runner.scheduler import ActionError
         try:
             job = self.runner().cancel(str(body.get("job_id") or ""), source="dashboard-v2")
         except ActionError as e:
@@ -177,7 +174,7 @@ class Ops:
         return {"ok": True, "job_id": job["job_id"], "state": job["state"]}
 
     def retry(self, body: dict) -> dict:
-        from dashboard.server.runner import ActionError
+        from kindling.runner.scheduler import ActionError
         try:
             job = self.runner().retry(str(body.get("job_id") or ""), source="dashboard-v2")
         except ActionError as e:
