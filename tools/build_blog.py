@@ -64,7 +64,7 @@ def personas():
     """Name -> (craft, anchor on the team page), read from the team page content. Steven added."""
     t = (ROOT / "content/engine/team.html").read_text(encoding="utf-8")
     out = {n: (c.strip(), "engine/team.html#p-" + n.lower()) for n, c in re.findall(r"<dt>([^<]+)</dt><dd>([^<]+)<em>", t)}
-    out["Steven"] = ("Creative director", "engine/team.html#p-steven")
+    out["Steven"] = ("Orchestrator", "engine/team.html#p-steven")
     return out
 
 
@@ -173,9 +173,9 @@ def persona_strip():
     lv = "".join(f"<li>{E(x)}</li>" for x in levers)
     steven = (f'<li class="pp pp-dir"><button type="button" class="pbtn" aria-label="Steven, creative director" aria-expanded="false" '
               f'aria-controls="pc-steven">{avatar("Steven")}</button><div class="pcard" id="pc-steven" role="tooltip"><p class="pr1"><b>Steven</b></p>'
-              f'<p class="pr2">Creative director</p><p class="pr3">{E(line)}</p><p class="pr5">Only Steven</p><ul>{lv}</ul>{author_link("Steven Kent on LinkedIn")}</div></li>')
+              f'<p class="pr2">Orchestrator</p><p class="pr3">{E(line)}</p><p class="pr5">Only Steven</p><ul>{lv}</ul>{author_link("Steven Kent on LinkedIn")}</div></li>')
     ing = _pitem(by["ingrid"]).replace('<li class="pp', '<li class="pp pp-int', 1) if "ingrid" in by else ""
-    chain = (f'<div class="pchain"><div class="pnode pn-s"><ul>{steven}</ul><p class="pnl"><b>Steven</b><span>Creative director</span></p></div>'
+    chain = (f'<div class="pchain"><div class="pnode pn-s"><ul>{steven}</ul><p class="pnl"><b>Steven</b><span>Orchestrator</span></p></div>'
              f'<div class="pnode"><ul>{ing}</ul><p class="pnl"><b>Ingrid AI</b><span>Integrator</span></p></div></div>')
     cols = "".join(
         f'<div class="pgrp"><p class="pglab">{E(n)}</p>'
