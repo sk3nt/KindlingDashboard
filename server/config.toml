@@ -16,3 +16,10 @@ kindling_author = "Kindling"         # the only author the work repo's commits s
 settings_paths = ["ProjectSettings/", "Assets/Settings/"]   # uncommitted changes here in copies/work are settings drift
 window_days = 10                     # how far back the lane diagram draws
 dry_run = true                       # run tools/merge_into_main.py's dry run (no flags: no lock, writes nothing) in the background
+
+[builds]
+# Section 5, Builds (engine task 99, Bengt). The cap mirrors tools/merge_into_main.py --cap (Steven 2026-12-03: yes).
+cap = 20                             # most kindling/work commits one merge into the game's main may take
+ledger_rows = 40                     # newest gate ledger rows shown
+jobs = 25                            # newest gate and build jobs shown
+target_seconds = 120                 # the fast gate's goal for build plus smoke test

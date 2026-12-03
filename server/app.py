@@ -14,7 +14,7 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import branches, dev, engine_ops, morning, queuewrite
+from . import branches, builds, dev, engine_ops, morning, queuewrite
 from .sources import Blocked, Engine
 from .steven_token import HEADER, Gate, default_path
 
@@ -90,6 +90,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/branches":  # read-only on every repo (engine task 98)
                 q = urllib.parse.parse_qs(url.query)
                 return self.api(lambda: self.br.build(fresh=(q.get("fresh") or [""])[0] == "1"))
+            if path == "/api/builds":  # read-only: gate ledger, build queue, copies, locks, next merge (engine task 99)
+                q = urllib.parse.parse_qs(url.query)
+                return self.api(lambda: self.bu.build(fresh=(q.get("fresh") or [""])[0] == "1"))
             if path == "/api/levers":  # whether Steven-only writes are on (never the token itself)
                 return self.send_json({"on": not self.gate.off_reason, "reason": self.gate.off_reason, "header": HEADER})
             if path == "/api/stream":
@@ -221,6 +224,9 @@ class Handler(BaseHTTPRequestHandler):
         tasks = self.eng.queue_dir / "tasks"
         if tasks.is_dir():
             out["queue"] = out["queue"] + Engine._sig(sorted(tasks.glob("*.md")))
+        bu = getattr(self, "bu", None)
+        if bu is not None:  # task 99: a ledger row, a lock, a gate job or a merge appearing or going redraws Builds
+            out["builds"] = Engine._sig(bu.watch())
         return out
 
 
@@ -236,7 +242,8 @@ def make_server(engine: pathlib.Path, port: int, game: pathlib.Path | None = Non
     gate = Gate(token_file or default_path(), [eng.root, SITE] + ([eng.game] if eng.game else []), code)
     ops = engine_ops.Ops(eng, code, autostart=runner)
     br = branches.Branches(eng)
-    handler = type("BoundHandler", (Handler,), {"eng": eng, "gate": gate, "ops": ops, "br": br})
+    bu = builds.Builds(eng)
+    handler = type("BoundHandler", (Handler,), {"eng": eng, "gate": gate, "ops": ops, "br": br, "bu": bu})
     srv = ThreadingHTTPServer((HOST, port), handler)
     srv.daemon_threads = True
     return srv
