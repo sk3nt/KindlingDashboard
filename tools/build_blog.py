@@ -24,7 +24,8 @@ Inputs (one source each, nothing typed twice):
   shared/areas.json, shared/stages.json, site_lib.KINDS     the three tag families
   shared/blog-forwards.json  old article URL -> post#section that now holds it
   content/engine/team.html   persona names, roles and scope (bylines and the persona strip on the index)
-  engine repo docs/crafts.md, docs/skills/*.md   craft names and skill notes for the persona cards
+  engine repo docs/crafts.md, docs/skills/*.md   craft names and skill notes for the persona cards; the persona
+                             groups from crafts.md's "## Groups" table (every persona in one group, or the build fails)
   shared/site.json "purpose" the project's purpose: the blog index subtext (Home uses "purpose_short")
   tools/blocks.py            faces and terrain blocks          tools/prompts.py      prompts under generated images
   tools/repo_paths.py        Sources lines show moved game repo files at their current path
@@ -104,13 +105,25 @@ def team():
     return out
 
 
-GROUPS = [  # Steven, 2026-11-29: by area, the area's judges above its builders; Ingrid sits beside Steven
-    ("Design and level", ["greta"], ["daniel", "leo", "sven"]),
-    ("Art", ["astrid", "theo"], ["lena", "clara", "per", "pia", "vera", "viktor"]),
-    ("Animation", ["albin", "tilda"], ["alva"]),
-    ("Story and sound", ["nils"], ["nora", "axel"]),
-    ("Build health", ["tor"], ["wilma"]),
-]
+def groups():
+    """The persona groups from the engine's docs/crafts.md "## Groups" table (one source; Steven, 2026-11-29: by area,
+    the area's judges above its builders; 2026-12-03: Engineering replaces Build health, no "Other" group).
+    [(group, [judge ids], [builder ids])]. Fails if the table is missing."""
+    cm = ENGINE / "docs" / "crafts.md"
+    text = cm.read_text(encoding="utf-8") if cm.exists() else ""
+    sec = text.split("\n## Groups", 1)
+    if len(sec) < 2:
+        raise SystemExit(f"build_blog: no '## Groups' table in {cm}; the persona strip reads its groups from there")
+    body = sec[1].split("\n## ", 1)[0]
+    ids = lambda cell: [n.strip().lower() for n in cell.split(",") if n.strip()]  # noqa: E731
+    out = [(g.strip(), ids(j), ids(b)) for g, j, b in re.findall(r"^\| ([^|*-][^|]*) \| ([^|]*) \| ([^|]*) \|$", body, re.M)
+           if g.strip() != "Group"]
+    if not out:
+        raise SystemExit(f"build_blog: the '## Groups' table in {cm} has no rows")
+    return out
+
+
+GROUPS = groups()
 STEVEN_CARD = ("Directs the whole team: sets the creative direction, and plays the latest build every morning to score how fun it is and how good it looks.",
                ["Merges the agents' work into the game", "Approves every spend", "Changes the rules and permission profiles",
                 "Creative direction: briefs, sketches, scores, feedback"])
@@ -168,7 +181,9 @@ def persona_strip():
     by = {p["id"][2:]: p for p in team()}
     used = {"ingrid"} | {k for _, j, bl in GROUPS for k in j + bl}
     left = [k for k in by if k not in used]
-    groups = GROUPS + ([("Other", [], left)] if left else [])
+    if left:  # Steven, 2026-12-03: no "Other" group; every persona belongs to a group in docs/crafts.md
+        raise SystemExit("build_blog: personas on the team page in no group of the engine's docs/crafts.md: " + ", ".join(left))
+    groups = GROUPS
     line, levers = STEVEN_CARD
     lv = "".join(f"<li>{E(x)}</li>" for x in levers)
     steven = (f'<li class="pp pp-dir"><button type="button" class="pbtn" aria-label="Steven, creative director" aria-expanded="false" '
