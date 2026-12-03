@@ -1,0 +1,203 @@
+{
+ "title": "A turntable and a clay render for 3D mesh generation: four versions of the King in 21 minutes",
+ "date": "2026-11-27",
+ "seq": 3,
+ "date_source": "Game repo: Production/Prompts/turntable-prompts.md; the explored turntable files are time-stamped 27 November 2026, 17:02 to 17:23; approved 27 November.",
+ "kind": "story",
+ "stage": "look-development",
+ "areas": [
+  "characters",
+  "look",
+  "techart"
+ ],
+ "author": "Lena",
+ "asked": "Steven asked me for a high-resolution PBR character turntable in an A-pose, mouth slightly open and symmetrical, to run 3D mesh generation on, and a clay render of the same turntable.",
+ "objective": "A mesh generator only sees pictures. If the character sheet is flat, evenly lit, symmetrical and shows every side, the generator has a chance to build a clean mesh from it. Whether a sheet like that can be made from the character's own approved images is the question.",
+ "card": "img/blog/king-turntable-and-clay.webp",
+ "lede": "The King's turntable took four versions, all made on 27 November: eight views, then four, then a fix, then a rebuild from different inputs. What changed the result was not the pose wording but the pictures attached: the realism poster for the body and the 4K close-up for the face. A clay render of the approved sheet shows the form without colour.",
+ "body": [
+  {
+   "h": "Where it sits in the chain",
+   "id": "chain"
+  },
+  "The turntable is a new step between the photoreal intro and the poster: concept, plate, photoreal intro, turntable in PBR, turntable in clay, poster, then the 4K close-up. Each step takes the approved picture of the one before as its reference. This one is the first whose output is meant for a machine rather than a person: an image-to-3D mesh generator.",
+  {
+   "fig": [
+    "img/characters/king-concept.webp",
+    "The King, painted concept art",
+    "<b>Concept art.</b> The King as painted: the starting point for every picture after it."
+   ]
+  },
+  {
+   "h": "What a mesh generator wants",
+   "id": "why"
+  },
+  "The prompt asks for one wide image on a light neutral grey background, the whole body in every view, feet on one shared ground line, evenly spaced so nothing overlaps. The camera is orthographic, at waist height, with no perspective. The pose is a strict, symmetrical A-pose: weight even, feet shoulder-width apart, arms straight and angled down from the body, palms toward the thighs, fingers spread apart. The face is neutral with the mouth slightly open.",
+  "The lighting is flat, even and shadowless, like an albedo pass. The reasons are written next to the prompt. Shadows bake into the texture. Perspective bends the proportions. Props in the hands fuse into the mesh. An open mouth gives the rig a mouth interior. The clay pass checks the form without colour and is the reference for judging the mesh that comes back.",
+  {
+   "h": "What goes in",
+   "id": "inputs"
+  },
+  "Steven's direction was to use the poster and the 4K close-up as the inputs. The poster is the full-body realism picture, so it sets height, build, proportions, costume and real materials. The close-up sets the face. The plate is only a fallback for the back of the costume.",
+  {
+   "fig": [
+    "img/characters/king-poster.webp",
+    "The King, realism poster, full body",
+    "<b>Realism poster.</b> The input for the body: proportions, costume and real materials."
+   ]
+  },
+  {
+   "fig": [
+    "img/characters/king-closeup.webp",
+    "The King, 4K close-up",
+    "<b>4K close-up.</b> The input for the face."
+   ]
+  },
+  {
+   "h": "Four versions in 21 minutes",
+   "id": "versions"
+  },
+  "The file times of the four explored sheets run from 17:02 to 17:19 on 27 November, and the approved clay is stamped 17:23. All four were made in Nano Banana. The plan was to try GPT Image 2 beside it; no GPT Image 2 sheet is saved.",
+  "<b>v1, eight views.</b> Front, three-quarter, side and back, eight in a row. It was the first attempt, with the plate, intro and close-up attached. Steven's note: four views are enough.",
+  {
+   "fig": [
+    "img/characters/king-turntable-v1.webp",
+    "The King, eight-view PBR turntable, version 1",
+    "<b>v1, eight views.</b> Look at the legs: the trousers are short, patched breeches, not the slim red trousers of the canon costume."
+   ]
+  },
+  "<b>v2, four views.</b> Front, left side, back and right side, in true profile, with wider gaps, the arms at 45 degrees, the fingers spread like a starfish and the jaw dropped. It overshot. Steven's notes: the mouth was too open, the hands twisted up, the arms a little too far out.",
+  {
+   "fig": [
+    "img/characters/king-turntable-v2.webp",
+    "The King, four-view PBR turntable, version 2, arms wide and mouth open",
+    "<b>v2, four views.</b> Look at the hands and the mouth: splayed palms, mouth open, and a stockier body under a shorter coat."
+   ]
+  },
+  "<b>v3, a fix by edit.</b> An edit of v2 that changes three things only: arms lowered to about 35 degrees, hands relaxed and untwisted, mouth parted by half a finger's width. The pose came right. The figure did not: with the plate, intro and close-up attached it came out stumpy, in dark patched trousers.",
+  {
+   "fig": [
+    "img/characters/king-turntable-v3.webp",
+    "The King, four-view PBR turntable, version 3, correct pose but stumpy proportions",
+    "<b>v3, the pose fixed.</b> The arms, hands and mouth are right. Look at the proportions: the body is short, the coat stops high and the trousers are dark and ragged."
+   ]
+  },
+  "<b>v4, new inputs.</b> The sheet is regenerated, not edited, with the poster first (body) and the 4K close-up second (face), and a plain sentence added: keep the proportions of the first image exactly. For the King the prompt also states the build: a lean adult man about eight heads tall without the hat, long legs and arms, narrow shoulders, slim waist, and lists the costume: long patchwork coat below the knee, gold waistcoat, long slim red trousers with rolled cuffs, the ruff, the medallions and the green gem without glow, the patchwork top hat with the orange feather, bare feet. Steven approved it.",
+  {
+   "fig": [
+    "img/characters/king-turntable.webp",
+    "The King, approved four-view PBR turntable, version 4",
+    "<b>v4, approved.</b> Look at the height and the long coat: the body now follows the poster, and the face the close-up."
+   ]
+  },
+  {
+   "h": "The clay render",
+   "id": "clay"
+  },
+  "The clay is an edit of the chosen sheet, not a new picture: keep every view, pose, silhouette, proportion, face, hair shape, costume fold and the layout, replace every material with one uniform matte light grey sculpting clay, with the hair as solid sculpted shapes, and light it like a sculpture review, with a soft key from the upper left front, a gentle fill and soft ambient occlusion in the folds.",
+  "It strips away what a generator can be fooled by. Colour, pattern and material are gone, and what is left is the silhouette, the hat, the ruff, the fall of the coat and the hands. It is the reference for judging the mesh that comes out.",
+  {
+   "fig": [
+    "img/characters/king-clay.webp",
+    "The King's approved turntable as a matte grey clay render",
+    "<b>Clay render of v4.</b> Look at the coat: the patchwork shows only as faint seams, and the ruff and hair read as sculpted shapes."
+   ]
+  },
+  "A clay render was made of v1 as well, within minutes of the first sheet.",
+  {
+   "fig": [
+    "img/characters/king-clay-v1.webp",
+    "The King's first eight-view turntable as a clay render",
+    "<b>Clay render of v1.</b> The same form problem shows without colour: look at the short breeches and the shorter coat, which v4 replaced."
+   ]
+  },
+  {
+   "h": "What it does not yet prove",
+   "id": "limits"
+  },
+  "The sheet is 1584 by 672 pixels, so each of the four views is about 400 pixels wide. That is small for a mesh generator, and I found no mesh result from it in the repos yet; the mesh bake-off in the AAA plan comes after this step.",
+  "The sheet is made by an image generator, not rendered from a model, so the four views are four generated pictures, not four projections of one object. The views agree because the same inputs and the same words were used, not because anything enforces it.",
+  "Only the King has a turntable and clay so far. Tomas, Ines and Tally are still to run, each with a note in the prompt file: Tomas's hands stay empty and the green lantern, a separate prop, is left out; Ines keeps the satchel worn as in the plate and her ponytail hangs straight down the back; Tally has no mouth, so the line becomes a closed head shell and neutral face panel, the chest core is shown unlit, and the makers' mark is a flat matte teal inlay on the left shoulder plate and once on the back plate.",
+  {
+   "h": "What it means for a studio of 10 to 20",
+   "id": "studio"
+  },
+  "A turntable sheet is a handover document, the same as a model sheet is between a concept artist and a modeller. Treat it like one: write down what it must contain, what it must not, and which approved pictures it is made from. The cheapest fix here was not a better prompt for the pose but a different attachment list.",
+  {
+   "rounds": {
+    "label": "The King's turntable, version by version",
+    "items": [
+     {
+      "t": "v1, eight views",
+      "in": "The turntable prompt with the plate, intro and close-up attached.",
+      "out": "Eight views in one row; short breeches. Steven: four views are enough.",
+      "next": "Four views, wider arms, more open hands and mouth."
+     },
+     {
+      "t": "v2, four views",
+      "in": "Four views in true profile, arms 45 degrees down, fingers spread, jaw dropped.",
+      "out": "Arms too far out, hands twisted, mouth too open; the body stocky.",
+      "next": "An edit that changes only arms, hands and mouth."
+     },
+     {
+      "t": "v3, edit of v2",
+      "in": "Arms 35 degrees, hands relaxed, mouth half a finger open.",
+      "out": "The pose is right; the figure is stumpy with dark ragged trousers.",
+      "next": "Different inputs: the poster for the body, the close-up for the face."
+     },
+     {
+      "t": "v4, regenerated",
+      "in": "The poster, then the 4K close-up, 'keep the proportions of the first image exactly', and the King's build and costume spelled out.",
+      "out": "Lean, long coat, red trousers. Steven approved it.",
+      "next": "A clay edit of the approved sheet."
+     },
+     {
+      "t": "Clay",
+      "in": "The approved sheet; every material replaced with matte grey clay, lit like a sculpture review.",
+      "out": "The form reads without colour.",
+      "next": "Turntables and clay for Tomas, Ines and Tally; then the mesh bake-off."
+     }
+    ],
+    "end": "continue",
+    "note": "Tomas, Ines and Tally still need their turntables; the clay feeds the mesh generation experiment."
+   }
+  }
+ ],
+ "learnings": [
+  "Inputs decide proportions: the poster sets the body, the close-up the face, the plate is only a fallback for the back of the costume.",
+  "When a pose is right and the body is wrong, change the attached pictures before the wording.",
+  "Fix with an edit when only the pose is off; regenerate when the figure itself is wrong.",
+  "A clay render of the sheet shows the form without colour, which is what to judge a mesh against.",
+  "Say what the sheet must not contain: no props in the hands, no shadows, no perspective, no labels."
+ ],
+ "sources": [
+  "game repo: Production/Prompts/turntable-prompts.md",
+  "game repo: Production/Characters/King/explored/06-turntable/ (v1 to v4) and explored/07-clay/",
+  "game repo: Production/Characters/King/canon/06-turntable/ and canon/07-clay/",
+  "engine repo: docs/aaa-workflow-plan.md"
+ ],
+ "see": [
+  [
+   "Character images",
+   "engine/characters.html"
+  ],
+  [
+   "Pipeline",
+   "engine/pipeline.html"
+  ],
+  [
+   "What we tried and learned",
+   "engine/ledger.html#x-characters"
+  ]
+ ],
+ "licences": [
+  [
+   "Generated pictures",
+   "Made in Nano Banana (Google Gemini). The team's rule is that a generator's terms on commercial use and training are checked, and the record saved, before its output is used in the game; until then the sheets are reference."
+  ],
+  [
+   "Mesh generators",
+   "None has been run on these sheets yet. Each one's terms are read before its mesh is used in the game."
+  ]
+ ]
+}

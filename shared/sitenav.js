@@ -26,6 +26,7 @@
     if (s.id === "engine") return here.indexOf(root + "blog/") === 0;
     if (s.id === "works") return here === root + "engine.html" || ["engine/", "areas/"].some(function (d) { return here.indexOf(root + d) === 0; });
     if (s.id === "discovery") return here.indexOf(root + "discovery/") === 0;
+    if (s.id === "dev") return here === url || here === root + "dev-builds.html";
     return here === url || (s.id === "home" && here === root);
   }
 
