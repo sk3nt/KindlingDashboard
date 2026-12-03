@@ -1006,3 +1006,20 @@ h3.nsub{margin:28px 0 8px;font-size:18px}
 .licnote ul.lics{margin:10px 0 0;padding-left:18px}
 .licnote li{margin:0 0 8px;color:#C9D0CC}
 .licnote li b{color:#fff}
+
+/* 2026-12-03: process diagrams (tools/build_dev_builds.py, docs/diagrams.md) */
+.dgfig{max-width:none}
+.dg{display:block;width:100%;height:auto;font-family:inherit}
+.dg .lane{fill:#F2F4F5;stroke:#DDE2E5}.dg .lane.l1{fill:#F8F9F9}
+.dg .ll{font-size:13.5px;font-weight:700;fill:#2E373D}.dg .ll2{font-size:12px;fill:#55606A}
+.dg .nd rect{fill:#fff;stroke:#55606A;stroke-width:1.5}
+.dg .nd.chg rect{fill:#FFF1E8;stroke:#D9622B;stroke-width:2.5}
+.dg .t1{font-size:13.5px;font-weight:700;fill:#1E2529}.dg .t2{font-size:12px;fill:#46525A}
+.dg .ar{fill:none;stroke:#55606A;stroke-width:1.8;stroke-linejoin:round}.dg .ar.chg{stroke:#D9622B;stroke-width:2.2}
+.dg .mh{fill:#55606A}.dg .mh.chg{fill:#D9622B}
+.dg .al{font-size:12px;fill:#2E373D;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.dg .nt{font-size:12px;font-weight:600}.dg .nt.warn{fill:#9A3A2E}.dg .nt.ok{fill:#46525A;font-weight:400}
+.dg .lg{fill:#fff;stroke:#55606A;stroke-width:1.5}.dg .lg.chg{fill:#FFF1E8;stroke:#D9622B;stroke-width:2.5}.dg .lgw{fill:#9A3A2E}
+.dg .lt{font-size:12.5px;fill:#2E373D}
+@media (max-width:760px){.dgfig{overflow-x:auto}.dgfig .dg{min-width:820px}}
+.dgfig figcaption{color:var(--slate);font-size:14px;margin-top:10px}.dgfig figcaption b{color:#1E2529}

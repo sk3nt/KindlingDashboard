@@ -179,6 +179,7 @@ def main():
     thead = '<thead><tr><th>ID</th><th>Epic</th><th>Task</th><th>State</th><th>Status line</th></tr></thead>'
 
     body = f"""<p class="lede">Snapshot of the Kindling task queue in git, built from queue commit {esc(commit)}. Claude Code's own status edits stay uncommitted on the PC, so rows it is working on can lag here.</p>
+<p class="small" style="margin:0 0 14px">How a change becomes a build and a merge into main, today and proposed: <a href="dev-builds.html">Builds</a>.</p>
 <div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{len(todo)}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
 <section id="needs"><h2>Needs Steven <span class="cnt">{len(todo)}</span></h2><p class="small">Ranked, from the queue's "Steven's to-do" list. Each line says what to do and why only you can.</p><ul class="needs ntodo">{todo_html}</ul>
 <h3 class="nsub">Queue tasks waiting on you <span class="cnt">{len(needs)}</span></h3><ul class="needs">{needs_html}</ul></section>

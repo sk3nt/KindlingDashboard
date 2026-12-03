@@ -193,6 +193,13 @@
    "nav": "Development"
   },
   {
+   "path": "dev-builds.html",
+   "space": "dev",
+   "title": "Builds",
+   "nav": "Builds",
+   "scope": "How a change becomes a playable build and a merge into main: today, and the proposed gate."
+  },
+  {
    "path": "discovery/index.html",
    "space": "discovery",
    "title": "Kindling Discovery",
