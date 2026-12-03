@@ -2,7 +2,7 @@
  "title": "A path tracer inside URP, built overnight and checked against the references the field uses",
  "date": "2026-12-03",
  "seq": 1,
- "date_source": "Task 96 queued 2 December 2026 at 14:50; report reports/96-2026-12-02.md (final pass, run final7, copy commit c844455) and Tor's reviews of 2 and 3 December; renders from logs/pt96/final7.",
+ "date_source": "Task 96 queued 2 December 2026 at 14:50; report reports/96-2026-12-02.md (final pass, run final7, copy commit c844455) and Tor's reviews of 2 and 3 December; renders from logs/pt96/final7; display renders from logs/pt96/hq1 and logs/pt96/ph1 (3 December).",
  "kind": "story",
  "stage": "validation",
  "areas": [
@@ -58,6 +58,17 @@
       "res": "Texture and shading paths correct."
      },
      {
+      "t": "Eleven Poly Haven models against Cycles",
+      "in": "Game props with textures and normal maps, both renderers at 2048 samples and 1024 by 1024: bust, chest, sofa, chess set, clock, lantern, camera, wine bottles, duck, tea set and potted plant.",
+      "out": "All 11 within 1.2 percent of Cycles over the whole image, and the worst 4x4 region within 1.2 percent.",
+      "img": [
+       "img/blog/path-tracer-polyhaven.webp",
+       "The marble bust and the treasure chest rendered by Kindling's path tracer on the left and by Blender Cycles on the right; the two are almost indistinguishable"
+      ],
+      "cap": "The marble bust and the treasure chest, ours against Cycles. The whole-image means differ by 0.2 and 0.3 percent.",
+      "res": "Game-style assets match. Run ph1, 3 December, at copy 2fe04f3."
+     },
+     {
       "t": "Bitterli interiors against Tungsten",
       "in": "The Grey and White Room and The Wooden Staircase: 263,000 triangles and 348 textures in the staircase.",
       "out": "Room within 0.1 percent; staircase within 0.9 percent, worst region 1.7 percent.",
@@ -99,6 +110,13 @@
     "The village street at dawn. Left: path traced. Right: URP. The sun lands in the same places; the shadows are where they differ."
    ]
   },
+  {
+   "fig": [
+    "img/blog/path-tracer-gold-sphere.webp",
+    "A polished gold sphere on a checkered floor at dawn. Path traced on the left, with the floor reflected in the metal and orange light bounced between the gold parts. Rendered by URP on the right, without either.",
+    "<b>Polished gold at dawn.</b> Left: path traced, 2048 samples in 30 seconds. Right: URP, with the same sphere, floor and light. The path tracer shows the floor mirrored in the metal and orange light bounced between the gold parts; URP shows neither. URP is not calibrated against this reference yet, so read the difference as a comparison of look, not as a calibrated number."
+   ]
+  },
   "That is a measurement for Astrid and Steven to judge the look against, not a verdict. It also shows the path tracer doing its job: it told us something the real-time frame could not tell us about itself.",
   {
    "h": "What is still open",
@@ -118,7 +136,9 @@
   "engine: reports/96-tor-review-2026-12-02.md",
   "engine: docs/guides/path-tracer.md",
   "engine: handover/queue/kindling-task-queue.md, task 96",
-  "engine logs: logs/pt96/final7/ (RUN.txt, mitsuba-staircase, gallery-cornell, step5, step7)"
+  "engine logs: logs/pt96/final7/ (RUN.txt, mitsuba-staircase, gallery-cornell, step5, step7)",
+  "engine logs: logs/pt96/ph1/ (RUN.txt, REFS.txt)",
+  "engine logs: logs/pt96/hq1/ (gallery-game-dawn)"
  ],
  "see": [
   [
@@ -144,8 +164,8 @@
    "Each model keeps its own licence: CC0 for most, CC BY 4.0 for Ed Mackey's analytical test models. The authors are recorded in the test-scene manifest."
   ],
   [
-   "Poly Haven HDRIs",
-   "CC0."
+   "Poly Haven HDRIs and models",
+   "CC0 (public domain dedication)."
   ],
   [
    "Intel Open Image Denoise",
