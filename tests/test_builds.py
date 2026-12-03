@@ -77,10 +77,11 @@ class BuildsTab(unittest.TestCase):
         self.write(self.c[2], fast=fast("fail", "smoke: blank"))
         (self.gates / "forced").mkdir()
         (self.gates / "forced" / f"{self.c[2]}.json").write_text(json.dumps(
-            {"commit": self.c[2], "fast": fast("fail", "build: forced", forced="build")}), encoding="utf-8")
+            {"commit": self.c[2], "fast": fast("fail", "smoke: blank", forced="blank", finished="2026-12-03T10:05:00+00:00"),
+             "runs": [{"kind": "fast", **fast("fail", "build: forced", forced="build")}]}), encoding="utf-8")
         led = BU.ledger(self.root, 10)
         self.assertEqual((led["total"], led["green"]), (5, 3))
-        self.assertEqual(led["forced"][0]["fast"]["forced"], "build")
+        self.assertEqual([r["fast"]["forced"] for r in led["forced"]], ["blank", "build"])   # every forced run, newest first
         self.assertEqual(led["items"][0]["commit"], self.c[4])       # newest gate first (the night gate at 11:00)
         self.assertEqual(next(r for r in led["items"] if r["commit"] == self.c[0])["fast"]["fps"], 400.0)
 

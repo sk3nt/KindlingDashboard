@@ -74,7 +74,11 @@ def ledger(root: pathlib.Path, limit: int) -> dict:
     if not d.is_dir():
         raise Blocked("gate ledger", f"no ledger at {d} (no gate has run yet)")
     rows = [x for x in (_json(p) for p in d.glob("*.json")) if x and x.get("commit")]
-    forced = [x for x in (_json(p) for p in (d / "forced").glob("*.json")) if x] if (d / "forced").is_dir() else []
+    files = [x for x in (_json(p) for p in (d / "forced").glob("*.json")) if x] if (d / "forced").is_dir() else []
+    forced = []      # one row per forced run: the newest is `fast`, earlier ones of the same commit are in `runs`
+    for x in files:
+        forced += [{**x, "fast": e, "night": None, "runs": []} for e in [x.get("fast")] + [
+            r for r in x.get("runs") or [] if r.get("kind", "fast") == "fast"] if e]
     rows.sort(key=_when, reverse=True)
     forced.sort(key=_when, reverse=True)
     green = sum(1 for r in rows if (r.get("fast") or {}).get("result") == "pass")
