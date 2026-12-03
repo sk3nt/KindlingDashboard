@@ -59,19 +59,6 @@
    ]
   ]
  },
- "wilma": {
-  "code": [
-   "E:kindling/steps/watcher_"
-  ],
-  "plans": [],
-  "does": "Reads the logs every hour, finds why jobs stalled, and tells Steven only when he must act.",
-  "links": [
-   [
-    "E",
-    "kindling/steps/watcher_propose.py"
-   ]
-  ]
- },
  "daniel": {
   "code": [
    "E:kindling/design",
@@ -340,6 +327,32 @@
    [
     "E",
     "docs/skills/albin.md"
+   ]
+  ]
+ },
+ "bengt": {
+  "code": [
+   "E:kindling/steps/watcher_",
+   "E:tools/lock.py",
+   "E:tools/branch_check.py"
+  ],
+  "plans": [
+   "E:docs/skills/bengt",
+   "E:docs/branching-playbook"
+  ],
+  "does": "Builds and smoke-tests every commit, keeps the gate ledger, runs the merge train and the locks, and watches the logs every hour, telling Steven only when he must act.",
+  "links": [
+   [
+    "E",
+    "docs/skills/bengt.md"
+   ],
+   [
+    "E",
+    "docs/branching-playbook.md"
+   ],
+   [
+    "E",
+    "kindling/steps/watcher_propose.py"
    ]
   ]
  }

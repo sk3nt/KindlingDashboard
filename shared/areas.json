@@ -166,7 +166,7 @@
    "scope": "Job runner, budgets, reconciler, handover, harnesses.",
    "anchor": "a-engine",
    "summary": "Steps 1 to 9 done. Next: the input gate reads its queue from git, and the fresh dashboard.",
-   "facts_html": "<dl><dt>Builds</dt><dd>Ingrid, Wilma</dd><dt>Judges</dt><dd>Tor</dd><dt>Standard</dt><dd>Twelve rules</dd><dt>Next</dt><dd><a href=\"#x-core\">Engine core</a></dd></dl>",
+   "facts_html": "<dl><dt>Builds</dt><dd>Ingrid, Bengt</dd><dt>Judges</dt><dd>Tor</dd><dt>Standard</dt><dd>Twelve rules</dd><dt>Next</dt><dd><a href=\"#x-core\">Engine core</a></dd></dl>",
    "page": null
   }
  ],
