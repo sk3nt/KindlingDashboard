@@ -1,0 +1,163 @@
+{
+ "title": "A path tracer inside URP, built overnight and checked against the references the field uses",
+ "date": "2026-12-03",
+ "seq": 1,
+ "date_source": "Task 96 queued 2 December 2026 at 14:50; report reports/96-2026-12-02.md (final pass, run final7, copy commit c844455) and Tor's reviews of 2 and 3 December; renders from logs/pt96/final7.",
+ "kind": "story",
+ "stage": "validation",
+ "areas": [
+  "look",
+  "techart",
+  "engine"
+ ],
+ "author": "Ingrid",
+ "asked": "Steven asked for a path tracer in URP, on Unity 6 and a DXR-capable GPU: reference renders to judge the real-time look against. Tor, the Technical Director, reviews it.",
+ "objective": "The look target is photoreal and physically based. To judge it we need ground truth: what the same scene looks like when light is simulated properly. The question was whether a rendering engineer agent could build that inside URP, and prove it right against published references, not against its own claims.",
+ "card": "img/blog/path-tracer-staircase.webp",
+ "cover": "img/blog/path-tracer-staircase.webp",
+ "cover_alt": "The Wooden Staircase, a classic test scene, rendered by Kindling's path tracer on the left and by the Tungsten reference renderer on the right. The two are almost indistinguishable.",
+ "cover_caption": "<b>The Wooden Staircase.</b> Left: Kindling's path tracer in Unity, 1024 samples in 14.5 seconds. Right: the published Tungsten reference. The whole-image mean differs by less than one percent.",
+ "lede": "A path tracer now runs inside Kindling's URP project. It traces every light path with hardware ray tracing on a 4 GB laptop GPU, denoises with Intel's open-source denoiser, and renders headless from a one-line job. Against Blender Cycles its 25 material patches are within 0.09 percent, and against the published Tungsten renders of Bitterli's test scenes it is within one percent. Tor scored the work 9 out of 10.",
+ "body": [
+  {
+   "h": "What it is, and what it is not",
+   "id": "what"
+  },
+  "This is a reference tool, not a shipping renderer. The game still renders in real time with URP. The path tracer renders the same scene slowly and correctly, so we can see what the real-time frame gets wrong. Unity's own path tracer is HDRP-only, so Rasmus built one as a URP renderer feature that dispatches rays over the scene's acceleration structure.",
+  "The first gate cleared at once: the RTX 3050 Ti in this machine reports ray tracing shaders under Direct3D 12, and a traced normals view of the greybox came back with 99.5 percent of pixels within 2 degrees of the raster view. Had the card lacked hardware ray tracing, the task would have stopped there with one to-do for Steven.",
+  {
+   "h": "Proving it right",
+   "id": "proof"
+  },
+  "A renderer that looks plausible proves nothing, so every claim was measured against something Rasmus did not write: exact analytic scenes, Blender Cycles, and published reference images from the field's standard test scenes.",
+  {
+   "rounds": {
+    "label": "References, in the order they were tried",
+    "items": [
+     {
+      "t": "Analytic scenes",
+      "in": "A white furnace, a closed enclosure and a sun on a plane, where the right answer is a known number.",
+      "out": "Within 0.6 percent, and the geometric-normal versions within 0.01 percent.",
+      "res": "Core integrator correct."
+     },
+     {
+      "t": "25 material patches against Cycles",
+      "in": "Dielectrics and metals at five smoothness values, both renderers at 4096 samples.",
+      "out": "All 25 within the bar, worst 0.09 percent.",
+      "img": [
+       "img/blog/path-tracer-cornell.webp",
+       "Bitterli's Cornell box rendered by Kindling's path tracer on the left and by the Tungsten reference on the right"
+      ],
+      "cap": "Bitterli's Cornell box, ours against the Tungsten render published with it: +0.03 percent over the whole image, every region within 0.1 percent.",
+      "res": "Materials and light transport correct."
+     },
+     {
+      "t": "16 Khronos glTF samples against Cycles",
+      "in": "Textures, metal-roughness and normal maps, alpha cutoff and emissive strength.",
+      "out": "All 16 within 2.5 percent of Cycles; 15 within 0.7 percent.",
+      "res": "Texture and shading paths correct."
+     },
+     {
+      "t": "Bitterli interiors against Tungsten",
+      "in": "The Grey and White Room and The Wooden Staircase: 263,000 triangles and 348 textures in the staircase.",
+      "out": "Room within 0.1 percent; staircase within 0.9 percent, worst region 1.7 percent.",
+      "res": "Passes, with one honest caveat: the staircase bar was written after its first result."
+     }
+    ],
+    "end": "continue",
+    "note": "Everything passes and the path tracer stays. The staircase first read 11 percent bright, before the plastic material mode was added."
+   }
+  },
+  {
+   "h": "Bugs the references caught",
+   "id": "bugs"
+  },
+  "The value of the references showed in the bugs they found. A coat over diffuse was creating energy, so a furnace test read 1.04 where it should read at most 1. Rays far from the camera shadowed themselves, which had quietly skewed one glTF sample by 5 to 16 percent in every run while the whole-image mean still passed. Partial metals were 10 to 21 percent dark under sun, because diffuse was dimmed by a metal-tinted Fresnel. Worse, the normals view had been drawing black for five passes, so the check that compared traced against raster normals compared nothing, and the report said pass.",
+  "Tor found that last one on review. The fix was to give every check a verdict that fails on an empty image, and to make the capture job fail closed when its output is not clean.",
+  {
+   "h": "Making it usable",
+   "id": "usable"
+  },
+  "Sixteen samples are noisy. Intel's Open Image Denoise, with albedo and normal guides, brings 16 samples to an error of 0.008 against a 4096-sample reference, where 64 raw samples reach 0.012. That is worth roughly 230 raw samples for 282 ms.",
+  {
+   "fig": [
+    "img/blog/path-tracer-denoise.webp",
+    "The village greybox at dawn: 16 raw samples, the same 16 denoised, and 4096 samples",
+    "The village greybox at dawn. Left: 16 samples, raw. Middle: the same 16 samples denoised. Right: 4096 samples. The denoiser kept the shadow edges."
+   ]
+  },
+  "A capture is one command through Kindling's pipeline, headless, with both machine locks held and the commit, scene hashes and device recorded. Two runs at the same seed produce byte-identical EXR files. Memory stays flat over 4096 frames, which needed a workaround for a Unity 6 leak of about 7 KB per distinct set of ray tracing constants.",
+  {
+   "h": "What it already tells us about the look",
+   "id": "look"
+  },
+  "The first use is the one it was built for. On three cameras over the greybox at dawn, URP's frame is 0.3 to 0.9 stops brighter than the reference, and almost all of that is in sun shadow. Sunlit areas agree within a quarter stop. URP's flat trilight ambient fills shadows evenly, while the path-traced frame has sky occlusion and warm bounce light.",
+  {
+   "fig": [
+    "img/blog/path-tracer-gate-village.webp",
+    "The village street at dawn, path traced on the left and URP on the right",
+    "The village street at dawn. Left: path traced. Right: URP. The sun lands in the same places; the shadows are where they differ."
+   ]
+  },
+  "That is a measurement for Astrid and Steven to judge the look against, not a verdict. It also shows the path tracer doing its job: it told us something the real-time frame could not tell us about itself.",
+  {
+   "h": "What is still open",
+   "id": "open"
+  },
+  "The task is not finished at 10 out of 10, and the report says so. Vertex colours are not mapped, terrain and skinned meshes are not traced, thick glass refraction and bump maps are not modelled, and the comparison column for URP was withdrawn because it was not calibrated. Two GPU runs also overlapped another session's timed tour without the lock; both are disclosed and every later run took it."
+ ],
+ "learnings": [
+  "A check that can pass on an empty image will, eventually. Give every check a verdict that fails when nothing was measured.",
+  "Match published references, not your own output. Bitterli's scenes and Cycles found bugs a whole-image mean hid for days.",
+  "Write the bar before the measurement, and say which bars were written after. Some of ours were.",
+  "Equal-time cost decides a sampling trick, not equal samples: sky importance sampling is on for HDRIs (3.0 times the efficiency) and off where the sun is analytic.",
+  "An independent reviewer found the worst problems. Tor's 6 out of 10 became a 9 out of 10 by fixing what he found, and what is left is written down."
+ ],
+ "sources": [
+  "engine: reports/96-2026-12-02.md",
+  "engine: reports/96-tor-review-2026-12-02.md",
+  "engine: docs/guides/path-tracer.md",
+  "engine: handover/queue/kindling-task-queue.md, task 96",
+  "engine logs: logs/pt96/final7/ (RUN.txt, mitsuba-staircase, gallery-cornell, step5, step7)"
+ ],
+ "see": [
+  [
+   "How Kindling works",
+   "engine.html"
+  ],
+  [
+   "Team of AI persona agents",
+   "engine/team.html"
+  ]
+ ],
+ "licences": [
+  [
+   "The Wooden Staircase and The Grey and White Room",
+   "Benedikt Bitterli's resource scenes, by Wig42, under CC BY 3.0: the author must be credited wherever they are shown. Used as test scenes; the staircase is shown here beside its published Tungsten render."
+  ],
+  [
+   "Bitterli Cornell box, Veach MIS scene and material test ball",
+   "CC0 (public domain dedication)."
+  ],
+  [
+   "Khronos glTF sample models",
+   "Each model keeps its own licence: CC0 for most, CC BY 4.0 for Ed Mackey's analytical test models. The authors are recorded in the test-scene manifest."
+  ],
+  [
+   "Poly Haven HDRIs",
+   "CC0."
+  ],
+  [
+   "Intel Open Image Denoise",
+   "Apache 2.0 for the library and weights; third-party notices ship beside the DLLs."
+  ],
+  [
+   "Blender Cycles",
+   "Free software under the GNU GPL. The licence covers Blender itself, not the images made with it."
+  ],
+  [
+   "Unity",
+   "The game runtime, used under Unity's own licence terms."
+  ]
+ ]
+}
