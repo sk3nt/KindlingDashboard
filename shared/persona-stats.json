@@ -1,64 +1,64 @@
 {
  "ingrid": {
-  "lines": 23940,
-  "added": 23959,
-  "commits": 26,
+  "lines": 25917,
+  "added": 27906,
+  "commits": 59,
   "plans": 27,
-  "files": 159
+  "files": 171
  },
  "wilma": {
   "lines": 67,
-  "added": 67,
-  "commits": 1,
+  "added": 81,
+  "commits": 3,
   "plans": 0,
   "files": 1
  },
  "daniel": {
-  "lines": 239,
-  "added": 239,
-  "commits": 1,
+  "lines": 247,
+  "added": 249,
+  "commits": 3,
   "plans": 0,
   "files": 4
  },
  "leo": {
-  "lines": 4552,
-  "added": 4552,
-  "commits": 3,
+  "lines": 4659,
+  "added": 4691,
+  "commits": 8,
   "plans": 0,
   "files": 11
  },
  "sven": {
   "lines": 7319,
   "added": 7332,
-  "commits": 26,
+  "commits": 27,
   "plans": 3,
   "files": 148
  },
  "lena": {
-  "lines": 1288,
-  "added": 1288,
-  "commits": 9,
+  "lines": 1307,
+  "added": 1331,
+  "commits": 13,
   "plans": 2,
   "files": 12
  },
  "clara": {
   "lines": 1456,
-  "added": 1456,
-  "commits": 8,
+  "added": 1472,
+  "commits": 10,
   "plans": 2,
   "files": 7
  },
  "alva": {
-  "lines": 6490,
-  "added": 6492,
-  "commits": 5,
-  "plans": 4,
-  "files": 34
+  "lines": 7425,
+  "added": 7677,
+  "commits": 18,
+  "plans": 5,
+  "files": 40
  },
  "per": {
   "lines": 480,
-  "added": 480,
-  "commits": 1,
+  "added": 486,
+  "commits": 3,
   "plans": 0,
   "files": 2
  },
@@ -78,8 +78,8 @@
  },
  "viktor": {
   "lines": 399,
-  "added": 399,
-  "commits": 4,
+  "added": 401,
+  "commits": 6,
   "plans": 1,
   "files": 1
  },
@@ -100,14 +100,14 @@
  "rasmus": {
   "lines": 0,
   "added": 0,
-  "commits": 2,
-  "plans": 2,
+  "commits": 7,
+  "plans": 3,
   "files": 0
  },
  "greta": {
   "lines": 753,
-  "added": 753,
-  "commits": 3,
+  "added": 767,
+  "commits": 5,
   "plans": 1,
   "files": 4,
   "verdicts": 23
@@ -123,15 +123,15 @@
  "tor": {
   "lines": 0,
   "added": 0,
-  "commits": 1,
+  "commits": 3,
   "plans": 1,
   "files": 0,
   "verdicts": 0
  },
  "albin": {
   "lines": 117,
-  "added": 117,
-  "commits": 2,
+  "added": 125,
+  "commits": 4,
   "plans": 2,
   "files": 1,
   "verdicts": 0
