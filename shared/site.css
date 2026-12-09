@@ -541,7 +541,7 @@ ol.stages .st{display:flex;width:max-content}
 .author span{color:#AEB7B2;font-size:15px}
 .author a.team{display:block;flex:none;margin:0;gap:0;font-size:15px;white-space:nowrap;padding:10px 0}
 .hero{margin:0 0 40px;width:min(1300px,calc(100vw - 36px));position:relative;left:50%;transform:translateX(-50%)}
-.hero img{width:100%;max-height:82vh;object-fit:contain;background:#1B2125;border-radius:4px}
+.hero img,.hero video{display:block;width:100%;max-height:82vh;object-fit:contain;background:#1B2125;border-radius:4px}
 .hero figcaption{max-width:960px;margin:8px auto 0}
 .finding{font-size:22px!important;line-height:1.5!important;color:#fff;border-left:6px solid var(--ember);padding-left:18px;margin:0 0 10px}
 .t-article section{padding-top:44px}

@@ -2,6 +2,9 @@
  * each filter is a link to its tag page. The built pages hold exact dates only, so a rebuild never changes with the day.
  */
 (function () {
+  // A title clip loops on its own, unless the reader has asked for less motion: then it waits for the play button.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+    document.querySelectorAll("video[data-hero]").forEach(function (v) { v.removeAttribute("autoplay"); v.pause(); });
   var DAY = 864e5, now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   function rel(iso) {
     var p = iso.split("-"), d = Math.round((today - Date.UTC(+p[0], p[1] - 1, +p[2])) / DAY);

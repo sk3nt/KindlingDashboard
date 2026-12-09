@@ -21,6 +21,7 @@ Inputs (one source each, nothing typed twice):
                              asked: what Steven asked for, in the author's own voice, paraphrased (never a quoted chat
                              line, never a time); objective: why the task matters to the project's question. Both open
                              the post, before the cover. video (optional): {"src", "poster"} plays on the card cover.
+                             hero_video (optional): {"src", "poster"} replaces the hero image with a muted looping clip.
   shared/areas.json, shared/stages.json, site_lib.KINDS     the three tag families
   shared/blog-forwards.json  old article URL -> post#section that now holds it
   content/engine/team.html   persona names, roles and scope (bylines and the persona strip on the index)
@@ -381,6 +382,13 @@ def _hero(src, alt, cap):
             + (f"<figcaption>{cap}</figcaption>" if cap else "") + "</figure>")
 
 
+def _hero_video(v, alt, cap):
+    """The title picture as a muted, looping clip (shared/blog.js pauses it for readers who ask for less motion)."""
+    return (f'<figure class="hero vid"><video data-hero autoplay muted loop playsinline controls preload="auto" poster="{v["poster"]}" '
+            f'aria-label="{E(alt)}"><source src="{v["src"]}" type="video/mp4"></video>'
+            + (f"<figcaption>{cap}</figcaption>" if cap else "") + "</figure>")
+
+
 def _same_picture(x, y):
     """True when the card is just the cover cropped to 16:9 (so showing both would repeat the picture)."""
     from PIL import Image
@@ -401,6 +409,8 @@ def cover_fig(a):
     """The post's title image is always the first picture: the card when there is no separate cover or the cover is
     another picture (the cover then follows the lede), else the cover with its caption."""
     cover, card = a.get("cover"), a.get("card")
+    if a.get("hero_video"):
+        return _hero_video(a["hero_video"], a.get("cover_alt", ""), a.get("cover_caption") or E(a.get("cover_alt", "")))
     if cover and (cover == card or not card or _same_picture(card, cover)):
         return _hero(cover, a.get("cover_alt", ""), a.get("cover_caption") or E(a.get("cover_alt", "")))
     return _hero(card, a["title"], "") if card else ""
