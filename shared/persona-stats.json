@@ -1,10 +1,10 @@
 {
  "ingrid": {
-  "lines": 26994,
-  "added": 28983,
+  "lines": 27864,
+  "added": 29875,
   "commits": 61,
   "plans": 27,
-  "files": 175
+  "files": 180
  },
  "wilma": {
   "lines": 67,
@@ -105,11 +105,11 @@
   "files": 30
  },
  "greta": {
-  "lines": 753,
-  "added": 767,
-  "commits": 5,
+  "lines": 0,
+  "added": 0,
+  "commits": 2,
   "plans": 1,
-  "files": 4,
+  "files": 0,
   "verdicts": 23
  },
  "astrid": {
@@ -129,11 +129,11 @@
   "verdicts": 0
  },
  "albin": {
-  "lines": 117,
-  "added": 125,
+  "lines": 0,
+  "added": 0,
   "commits": 4,
   "plans": 2,
-  "files": 1,
+  "files": 0,
   "verdicts": 0
  },
  "bengt": {

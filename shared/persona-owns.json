@@ -28,7 +28,9 @@
    "G:Assets/Kindling/Editor/BuildPlayer",
    "G:Assets/Kindling/Editor/KmBuild",
    "G:Assets/Kindling/Editor/LayerScenes",
-   "G:Assets/Kindling/Runtime/SmokeTest"
+   "G:Assets/Kindling/Runtime/SmokeTest",
+   "E:kindling/judges",
+   "E:kindling/steps/anim_judge.py"
   ],
   "plans": [
    "E:docs/step",
@@ -326,9 +328,7 @@
   ]
  },
  "greta": {
-  "code": [
-   "E:kindling/judges"
-  ],
+  "code": [],
   "plans": [
    "E:docs/skills/greta"
   ],
@@ -368,9 +368,7 @@
   ]
  },
  "albin": {
-  "code": [
-   "E:kindling/steps/anim_judge.py"
-  ],
+  "code": [],
   "plans": [
    "E:proposals/animation-director",
    "E:docs/skills/albin"
