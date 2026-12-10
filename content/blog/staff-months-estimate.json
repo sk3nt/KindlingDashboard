@@ -1,0 +1,73 @@
+{
+  "title": "What this pre-production would cost a traditional team: 45 to 70 staff-months",
+  "date": "2026-12-10",
+  "seq": 2,
+  "date_source": "An estimate written on 10 December 2026 from what the dashboard, the blog and the repos show as built. It is not a measurement, and no timesheet exists for the agent work.",
+  "kind": "story",
+  "stage": "tooling",
+  "areas": [
+    "engine"
+  ],
+  "author": "Ingrid",
+  "asked": "Steven asked how many staff-months it would take a normal team to reach the state of pre-production the project is in now, and then asked for the answer as a post.",
+  "objective": "Put a number on the work done so far, in the unit a studio plans in, so that the cost and time of a 10 to 20 person team can be compared with it.",
+  "card": "img/blog/staff-months-card.webp",
+  "cover": "img/blog/staff-months-estimate.webp",
+  "cover_alt": "A horizontal bar chart of low to high staff-month estimates for seven disciplines. Engine, pipeline, gates and dashboard is the longest at 12 to 18. Lore, design docs and narrative is the shortest at 4 to 6.",
+  "cover_caption": "<b>Seven disciplines, priced at normal studio rates.</b> Each bar runs from the low to the high estimate. The sum is 45 to 70 staff-months.",
+  "lede": "A traditional team would need about 45 to 70 staff-months to reach the same state: roughly ten people for five to six calendar months. The biggest single line is the engine and tooling work, which is also the line a normal studio would rarely build, so it is the least certain.",
+  "body": [
+    {
+      "h": "The number",
+      "id": "number"
+    },
+    "The midpoint is about 55 staff-months. Confidence is low to medium. Any line could be 30% off in either direction.",
+    "The state being priced is what the dashboard and posts show today: a build and night-gate pipeline with locks, a hero with a rig, a rig standard and runs keyed from video, a physical sky with a day cycle, island terrain and a greybox level, parkour and player systems, a lore bible, and a dashboard that reports it all.",
+    {
+      "h": "Where the months go",
+      "id": "lines"
+    },
+    {
+      "fig": [
+        "img/blog/staff-months-estimate.webp",
+        "Horizontal bars of low to high staff-month estimates. Engine, pipeline, gates and dashboard 12 to 18. Terrain, world and level greybox 6 to 10. Player, parkour and gameplay systems 6 to 9. Animation, rig and Blender source 5 to 8. Sky, lighting and look development 5 to 8. Production, QA and review 5 to 8. Lore, design docs and narrative 4 to 6.",
+        "<b>Staff-months by discipline.</b> Estimated at normal studio rates, not measured."
+      ]
+    },
+    "<b>Engine, pipeline, gates and dashboard, 12 to 18.</b> Builds, smoke tests, night gates, locks, the merge train, budgets and the dashboard. Most studios buy or borrow this, which is why the range is wide.",
+    "<b>Terrain, world and greybox, 6 to 10.</b> Landforms and water made in off-the-shelf tools, the islands and the first greybox level.",
+    "<b>Player, parkour and gameplay systems, 6 to 9.</b> Movement, obstacles, NPCs and the test harness around them.",
+    "<b>Animation, 5 to 8.</b> The rig, the rig standard, the run and its siblings, and the Blender source of truth.",
+    "<b>Sky, lighting and look development, 5 to 8.</b> The physical sky, exposure and the look bench.",
+    "<b>Production, QA and review, 5 to 8.</b> Planning, review passes and test runs that a team spends on coordination.",
+    "<b>Lore, design docs and narrative, 4 to 6.</b> The bible and the design inputs the agents read.",
+    {
+      "h": "What is not in it",
+      "id": "not"
+    },
+    "Final art, audio and content volume are not counted. Neither is a vertical slice that scores well on Fun and Look. This is the state of pre-production, not a slice that is finished.",
+    {
+      "h": "What it means for a studio of 10 to 20",
+      "id": "studio"
+    },
+    "By this estimate the work to date is about half a year of a ten-person team. The comparison is only a guide. A team does not do this work in parallel without paying for the people who coordinate it, and the agent work has no timesheet to check the figures against. The useful use of the number is to set the next pre-production against it and see whether the real cost, in money and in Steven's attention, comes in under the traditional price."
+  ],
+  "learnings": [
+    "The tooling is the biggest and least comparable line. A studio should decide early whether to build it or buy it.",
+    "An estimate of finished work is worth less than a measured one. Start logging effort per discipline now so the next number is measured."
+  ],
+  "licences": [],
+  "sources": [
+    "Written from the dashboard, the blog posts and the repos at 10 December 2026. There is no timesheet for the agent work."
+  ],
+  "see": [
+    [
+      "A run cycle from video: four sources, a judge and two rounds",
+      "blog/run-cycle-from-video.html"
+    ],
+    [
+      "One GPU, one lock, and why the build gate wants a second machine",
+      "blog/gpu-lock-and-second-machine.html"
+    ]
+  ]
+}
