@@ -24,7 +24,11 @@
    "E:kindling/steps/install_",
    "E:tools/merge_into_main.py",
    "E:dashboard",
-   "E:tests"
+   "E:tests",
+   "G:Assets/Kindling/Editor/BuildPlayer",
+   "G:Assets/Kindling/Editor/KmBuild",
+   "G:Assets/Kindling/Editor/LayerScenes",
+   "G:Assets/Kindling/Runtime/SmokeTest"
   ],
   "plans": [
    "E:docs/step",
@@ -75,7 +79,13 @@
  "daniel": {
   "code": [
    "E:kindling/design",
-   "E:kindling/steps/design_"
+   "E:kindling/steps/design_",
+   "G:Assets/Game/Systems",
+   "G:Assets/Game/Player",
+   "G:Assets/Game/NPC",
+   "G:Assets/Game/TestSpeed",
+   "G:Assets/Kindling/RigPreview/ParkourDriver",
+   "G:Assets/Kindling/RigPreview/ParkourObstacle"
   ],
   "plans": [],
   "does": "Designs how the game plays: movement, timings and the bot that plays it to test it.",
@@ -90,7 +100,21 @@
   "code": [
    "E:kindling/level",
    "E:kindling/steps/level_",
-   "G:Production/Levels"
+   "G:Production/Levels",
+   "G:Assets/Kindling/Editor/E01Blockout",
+   "G:Assets/Kindling/Editor/E01Kit",
+   "G:Assets/Kindling/Editor/E01Life",
+   "G:Assets/Kindling/Editor/GreyKit",
+   "G:Assets/Kindling/Editor/GridDump",
+   "G:Assets/Kindling/Editor/HarbourFix",
+   "G:Assets/Kindling/Editor/LevelBuild",
+   "G:Assets/Kindling/Editor/RouteBuild",
+   "G:Assets/Kindling/Runtime/LevelLoader",
+   "G:Assets/Kindling/Runtime/RouteData",
+   "G:Assets/Kindling/Runtime/GreyboxMesh",
+   "G:Assets/Kindling/Runtime/GreyboxTint",
+   "G:Assets/Kindling/Runtime/GreyboxViewer",
+   "G:Assets/Kindling/Runtime/KindlingObject"
   ],
   "plans": [],
   "does": "Lays out levels: where paths, bridges, buildings and landmarks go, and fly-through checks of them.",
@@ -107,7 +131,13 @@
  },
  "sven": {
   "code": [
-   "G:Production/World/Terrain"
+   "G:Production/World/Terrain",
+   "G:Production/World/Islands",
+   "G:Assets/Kindling/Editor/IslandsBuild",
+   "G:Assets/Kindling/Editor/TerrainErosion",
+   "G:Assets/Kindling/Editor/TerrainImport",
+   "G:Assets/Kindling/Editor/TerrainShot",
+   "G:Assets/Kindling/Runtime/KmStreamer"
   ],
   "plans": [
    "E:proposals/terrain"
@@ -124,7 +154,8 @@
   "code": [
    "E:kindling/generators",
    "G:Production/Look",
-   "G:Production/Prompts"
+   "G:Production/Prompts",
+   "E:kindling/look"
   ],
   "plans": [
    "E:docs/look-dev",
@@ -175,7 +206,11 @@
    "E:kindling/blender/keypose.py",
    "E:kindling/blender/mocap.py",
    "E:kindling/steps/anim_",
-   "G:Production/Animation"
+   "G:Production/Animation",
+   "G:RigKeys",
+   "G:Assets/Kindling/RigPreview",
+   "G:Assets/Kindling/Editor/RigKeysBuildCheck",
+   "G:Assets/Kindling/Editor/RigPreview"
   ],
   "plans": [
    "E:proposals/animator",
