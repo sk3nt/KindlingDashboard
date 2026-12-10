@@ -70,7 +70,7 @@
    "E:kindling/steps/watcher_"
   ],
   "plans": [],
-  "does": "Reads the logs every hour, finds why jobs stalled, and tells Steven only when he must act.",
+  "does": "Parked (Steven, 2026-12-10). Would read the logs every hour, find why jobs stalled, and tell Steven only when he must act.",
   "links": [
    [
     "E",
