@@ -85,8 +85,8 @@
         "id": "jumped",
         "title": "A queue with no priority",
         "body": [
-          "On 10 December the VFX session took the GPU for a new 25-minute batch before another session's film, about 3 minutes, could start. Steven had asked it to let that film go first. He told the VFX session to stop, hand the GPU over and queue again behind the film. The stills and Albin's verdict follow the film.",
-          "The lock is first come, first served. It has no way to say that a three-minute job should go ahead of a 25-minute one. The ordering here came from a person's instruction, and the cost was a stopped batch. A short-job-first rule, or a way to reserve the next slot, is not built."
+          "“The VFX session grabbed the GPU for a new 25-minute batch before Ivar’s film could start, even though I’d asked it to let him go first. I’ve told it to stop and hand the GPU to Ivar, whose film takes about 3 minutes, then queue again behind him. The stills and Albin’s verdict follow the film.”",
+          "Ingrid, on 10 December. The lock is first come, first served. It has no way to say that a three-minute job should go ahead of a 25-minute one, so the order came from an instruction and the cost was a stopped batch. A short-job-first rule, or a way to reserve the next slot, is not built."
         ]
       }
     },
