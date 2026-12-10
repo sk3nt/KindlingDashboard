@@ -142,6 +142,19 @@
     "Rig standard v3 came with it: a skeleton, channels, axes, units and proportions, with a checker. The hero's run, played on the Quaternius mannequin and then on that mannequin at 0.7 scale, lands its feet within 0.26 cm of their targets, and the stride scales with the leg.",
     "Then Steven asked for the curves to be quantized, so that every key sits on a whole frame and the extra keys go. The n28 report counted about a fifth fewer keys. One thing changed that a player could see: the run's right arm moved half a frame, 8 ms, at every stride. Steven's call was “keep it snapped”.",
     {
+      "h": "Every tool, in the order it was used",
+      "id": "tools"
+    },
+    "<b>Gemini</b> made the reference videos. Steven prompted it for side and front takes of a runner. It is a generator, so it gives plausible shapes and no reliable timing.",
+    "<b>CMU motion capture and the Quaternius mannequin</b> are data, not tools. The CMU trial is the lab check for the gates, and the mannequin is the second body that tests the rig standard.",
+    "<b>MediaPipe, RTMPose and RTMW</b> are pose trackers that find the joints in each video frame. MediaPipe was first, RTMPose gave a better body, and RTMW added 133 whole-body points including fingers. They run through the <b>rtmlib</b> and <b>onnxruntime</b> Python packages.",
+    "<b>tools/rotoscope/rtm_video.py</b> runs the tracker over a video and writes the points to a file. <b>kindling/anim/roto.py</b> cleans them up: it picks one stride, relabels near and far limbs, and converts pixels to metres.",
+    "<b>RigKeys/video_run.py</b> turns the cleaned stride into keys and does the retiming to 8 m/s. <b>video_front.py</b> does the same for the front view. <b>rig_keys.py</b> assembles the result onto the hero rig, with <code>--source-arms</code> and <code>--front-source</code> choosing which video feeds which limb. <b>kindling/blender/keypose.py</b> (<code>roto_fit</code>) fits poses in Blender.",
+    "<b>Blender</b> holds the rig and, since n27, the animation itself in <code>hero-keys.blend</code>: native F-curves edited in the Graph Editor. <b>rigstd.py</b> is the rig standard's checker.",
+    "<b>Unity and HeroRig</b> play the keys in the gym, and the same scene films the side and front views at 60 frames a second. HeroRig applies the curves, hands included, without allocating per frame.",
+    "<b>Tilda's run gates</b> are the judge. They are a set of measurements on that film: wrist and elbow range, bone acceleration, foot skid and drift, and the 3D leg-brush test. Pass or fail comes before anyone looks.",
+    "<b>Alva</b> is the Animator agent who ran the steps above, and <b>Steven</b> chose the takes and made the calls. The film itself was assembled with side-by-side captions, the clip at the top of this post being one.",
+    {
       "h": "Where it stands",
       "id": "stands"
     },
