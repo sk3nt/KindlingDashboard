@@ -272,12 +272,18 @@
   "links": []
  },
  "rasmus": {
-  "code": [],
+  "code": [
+   "G:Assets/Kindling/SkyWater"
+  ],
   "plans": [
    "E:docs/skills/rasmus"
   ],
-  "does": "Proposed: would build the terrain and world rendering.",
+  "does": "Builds the sky, the sun and moon, auto exposure and the sea, and the path tracer that makes reference renders. Judged by Tor.",
   "links": [
+   [
+    "G",
+    "Assets/Kindling/SkyWater"
+   ],
    [
     "E",
     "docs/skills/rasmus.md"
@@ -340,6 +346,27 @@
    [
     "E",
     "docs/skills/albin.md"
+   ]
+  ]
+ },
+ "bengt": {
+  "code": [
+   "E:tools/lock.py",
+   "E:kindling/locks.py"
+  ],
+  "plans": [
+   "E:docs/skills/bengt",
+   "E:docs/branching"
+  ],
+  "does": "Runs builds and smoke tests, the locks, and the branch and merge train, so that agents do not collide. Judged by Tor.",
+  "links": [
+   [
+    "E",
+    "docs/skills/bengt.md"
+   ],
+   [
+    "E",
+    "tools/lock.py"
    ]
   ]
  }

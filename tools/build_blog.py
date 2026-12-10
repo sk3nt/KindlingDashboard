@@ -110,7 +110,7 @@ GROUPS = [  # Steven, 2026-11-29: by area, the area's judges above its builders;
     ("Art", ["astrid", "theo"], ["lena", "clara", "per", "pia", "vera", "viktor"]),
     ("Animation", ["albin", "tilda"], ["alva"]),
     ("Story and sound", ["nils"], ["nora", "axel"]),
-    ("Build health", ["tor"], ["wilma"]),
+    ("Engineering", ["tor"], ["wilma", "bengt", "rasmus"]),  # Steven, 2026-12-10: an engineering group (Bengt and Rasmus had no column)
 ]
 STEVEN_CARD = ("Directs the whole team: sets the creative direction, and plays the latest build every morning to score how fun it is and how good it looks.",
                ["Merges the agents' work into the game", "Approves every spend", "Changes the rules and permission profiles",

@@ -98,11 +98,11 @@
   "files": 0
  },
  "rasmus": {
-  "lines": 0,
-  "added": 0,
-  "commits": 7,
+  "lines": 5846,
+  "added": 5940,
+  "commits": 14,
   "plans": 3,
-  "files": 0
+  "files": 30
  },
  "greta": {
   "lines": 753,
@@ -135,5 +135,12 @@
   "plans": 2,
   "files": 1,
   "verdicts": 0
+ },
+ "bengt": {
+  "lines": 197,
+  "added": 199,
+  "commits": 5,
+  "plans": 3,
+  "files": 2
  }
 }
