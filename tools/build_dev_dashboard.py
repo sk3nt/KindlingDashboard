@@ -27,27 +27,31 @@ STEPS = [
     (9, "Work repo and one-click merge into main", "step9"),
     (10, "Production agents, then judges, then the watcher", "step10"),
 ]
-LOCK_API = "http://127.0.0.1:8771/api/locks"   # Kindling tools/lock_view_server.py on the bench PC (task 107)
+LOCK_VIEW = "http://127.0.0.1:8771"   # Kindling tools/lock_view_server.py on the bench PC (task 107)
 
 
 def lock_panel():
-    """Locks panel (task 107). Live from the bench PC's lock view server when it runs; otherwise the snapshot taken
-    here at build time, labelled as not live. Built away from the bench PC (no lock dir), there is no snapshot."""
+    """Locks and jobs panel (task 107): the job runner's lanes beside the shared locks and their queues, joined. Live from
+    the bench PC's view server (Server-Sent Events) when it runs; otherwise the snapshot taken here at build time,
+    labelled as not live. Built away from the bench PC (no lock dir), there is no snapshot. Read-only."""
     try:
         sys.path.insert(0, str(ROOT))
         from kindling import lockview
     except Exception as exc:   # engine without task 107: say so rather than show nothing
-        return f'<section id="locks"><h2>Locks</h2><p class="small">No lock view: the engine at {esc(str(ROOT))} has no kindling/lockview.py ({esc(type(exc).__name__)}).</p></section>', ""
+        return (f'<section id="locks"><h2>Locks and jobs</h2><div class="blocked"><b>Blocked:</b> no view, the engine at '
+                f'{esc(str(ROOT))} has no kindling/lockview.py ({esc(type(exc).__name__)}).</div></section>'), ""
     try:
         snap = lockview.snapshot()   # None away from the bench PC (no lock dir there)
     except Exception:
         snap = None
     css = "<style>" + lockview.CSS + "</style>"
-    html_ = (f'<section id="locks"><h2>Locks</h2><p class="small">Who holds each shared lock (gpu, unity-work, gaea, ...) and who is '
-             f'waiting, with their own time estimates. Read-only. Live while <code>tools/lock_view_server.py</code> runs on the bench PC; '
-             f'otherwise the snapshot from this build.</p>{css}<div id="kmlocks" class="kml">Loading...</div></section>')
-    js = ("<script>" + lockview.RENDER_JS + lockview.POLL_JS +
-          f"kmLockPoll(document.getElementById('kmlocks'), {json.dumps(LOCK_API)}, {json.dumps(snap)});</script>")
+    html_ = (f'<section id="locks"><h2>Locks and jobs</h2><p class="small">Left: the job runner\'s lanes. Right: each shared resource '
+             f'(gpu, unity-work, gaea, main-merge, generators), who holds it and who is waiting, with their own time estimates; '
+             f'a holder or waiter that is a runner job shows its job fields, anything else shows as a session. Click either side to '
+             f'highlight the other. Read-only. Live while <code>tools/lock_view_server.py</code> runs on the bench PC; otherwise the '
+             f'snapshot from this build.</p>{css}<div id="kmlocks" class="kmv">Loading...</div></section>')
+    js = ("<script>" + lockview.RENDER_JS + lockview.STREAM_JS +
+          f"kmStream(document.getElementById('kmlocks'), {json.dumps(LOCK_VIEW)}, {json.dumps(snap)});</script>")
     return html_, js
 
 
