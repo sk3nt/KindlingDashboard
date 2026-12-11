@@ -1,0 +1,454 @@
+"""The Jobs section (task 108; Steven 2026-12-11: "make dev-dashboard.html interactive. 'Jobs' view that shows what
+needs Steven, runs playtests, takes replies to Claude Code, shows the queue and the cost of each run.").
+
+Five parts, every number read from a file on request and every unreadable source a named blocked tile (rule 5):
+  needs()      Needs you, ranked: blocking running work, then spend approvals, then acceptance and scores, then other
+               decisions. Each card: the one action, why only Steven, the cost of waiting (rule 11). The page's
+               tab-title count and its Needs Steven section read this same list.
+  playtests()  tasks done and awaiting Steven with a built player named in their reports (never the editor, never
+               main), with the build's commit, time and smoke line, and Steven's last score and acceptance.
+  lanes        the runner's queued and running jobs per lane joined to the lock holders and waiters (task 107 view).
+  cost()       per estimate: the pre-dispatch estimate, the per-run cap, today's spend against the ceiling and warn
+               level, the approval and the actual after (rule 6).
+Steven-only actions (his token, checked by server/app.py): play, score, accept, send back, reply, approve.
+static=True gives the build-time subset: only what follows from files alone, so the static page stays reproducible
+(no wall-clock time, no live sessions, no spend for "today")."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import tomllib
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from server import engine  # noqa: F401  (engine on sys.path)
+from server import queue_state as QS
+
+from kindling import dashactions, events, jobview, locks, replies  # noqa: E402
+
+RANK = {"blocking": 1, "spend": 2, "accept": 3, "decide": 4}
+GROUP_TITLE = {"blocking": "Blocking work", "spend": "Spend approvals", "accept": "Accept and score",
+               "decide": "Decisions"}
+FUN_LOOK = range(1, 11)
+HOLD_WINDOW = timedelta(hours=24)
+
+
+def root() -> Path:
+    return dashactions._root()
+
+
+def _events_path() -> Path:
+    return dashactions._events_path()
+
+
+def _src(name: str, path, ok: bool = True, reason: str = "") -> dict:
+    return {"name": name, "path": str(path), "ok": ok, "reason": reason}
+
+
+def _read_events(sources: list) -> list[dict]:
+    p = _events_path()
+    try:
+        out = [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+        sources.append(_src("events", p))
+        return out
+    except FileNotFoundError:
+        sources.append(_src("events", p))
+        return []
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        sources.append(_src("events", p, False, f"unreadable: {exc}"))
+        return []
+
+
+def queue(sources: list):
+    r = root()
+    try:
+        text = QS.read_queue(r)
+    except (OSError, UnicodeDecodeError) as exc:
+        sources.append(_src("queue", r / "handover/queue", False, f"unreadable: {exc}"))
+        return "", [], {}
+    tasks, _ = QS.parse_queue(text)
+    if not tasks:
+        sources.append(_src("queue", r / "handover/queue", False, "no tasks parsed"))
+        return text, [], {}
+    sources.append(_src("queue", r / "handover/queue"))
+    return text, tasks, QS.task_bodies(text)
+
+
+# --- Needs you ---------------------------------------------------------------------------------------------------
+
+def _card(group, kind, action, why, cost, source, task=None, target=None, **extra) -> dict:
+    return {"group": group, "rank": RANK[group], "kind": kind, "action": action, "why": why,
+            "cost": cost or "the cost of waiting is not written in the source", "source": source,
+            "task": task, "target": target or (f"task:{task}" if task else None), **extra}
+
+
+def _waiters(n, tasks, bodies) -> str:
+    d = QS.dependants(n, tasks, bodies)
+    return ("tasks " + ", ".join(str(x) for x in d) + " wait on it") if d else ""
+
+
+def _stevo_only(r: Path, sources: list) -> list[dict]:
+    p = r / "config" / "stevo-only.toml"
+    try:
+        data = tomllib.loads(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        sources.append(_src("Steven-only items", p))
+        return []
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        sources.append(_src("Steven-only items", p, False, f"unreadable: {exc}"))
+        return []
+    sources.append(_src("Steven-only items", p))
+    out = []
+    for it in data.get("item", []):
+        dw = it.get("done_when") or {}
+        if "file_exists" in dw and (r / dw["file_exists"]).exists():
+            continue
+        out.append(_card("blocking" if it.get("critical_path") else "decide", "stevo-only", it.get("action", ""),
+                         it.get("why", ""), it.get("cost", ""), "config/stevo-only.toml", id=it.get("id")))
+    return out
+
+
+def needs(static: bool = False, view: dict | None = None, now: datetime | None = None) -> dict:
+    """{"cards": ranked list, "groups": counts, "sources": [...]}. view: the live lock/session payload."""
+    sources: list = []
+    r = root()
+    text, tasks, bodies = queue(sources)
+    cards = []
+    # Steven's to-do, kept by the chat integrator in the queue header
+    for kind, what, why in QS.parse_todo(text):
+        group = "accept" if kind in ("accept", "score", "play") else (
+            "blocking" if re.search(r"\b(block|blocks|blocked|waits|waiting)\b", what, re.I) else "decide")
+        m = re.search(r"\b(?:task|T)\s?(\d+)\b", what)
+        cards.append(_card(group, f"to-do: {kind}", what, why, "", "queue: Steven's to-do",
+                           task=int(m.group(1)) if m else None))
+    # Queue tasks waiting on Steven, and finished work awaiting his acceptance
+    for t in tasks:
+        n = t["n"]
+        if t["k"] == "steven":
+            w = _waiters(n, tasks, bodies)
+            cards.append(_card("blocking" if w else "decide", "task", f"Decide on T{n}: {t['title']}",
+                               "the task waits on your decision or approval (rule 10)",
+                               w or f"T{n} stays waiting; it cannot start or finish", "queue: " + f"tasks/{n}.md",
+                               task=n, status=QS.clip_status(t["status"])))
+        elif t["k"] == "review":
+            w = _waiters(n, tasks, bodies)
+            cards.append(_card("accept", "accept", f"Accept or send back T{n}: {t['title']}",
+                               "accepting finished work is yours: only you write \"Accepted: Steven\"",
+                               ((w + "; ") if w else "") + "the work stays unaccepted, so it is not merged into main",
+                               f"queue: tasks/{n}.md", task=n, status=QS.clip_status(t["status"])))
+    cards += _stevo_only(r, sources)
+    dp = r / "config" / "decisions-open.toml"
+    if dp.exists():
+        try:
+            for d in tomllib.loads(dp.read_text(encoding="utf-8")).get("decision", []):
+                cards.append(_card("decide", "decision", d.get("action") or d.get("question", ""), d.get("why", ""),
+                                   d.get("cost", ""), "config/decisions-open.toml"))
+            sources.append(_src("open decisions", dp))
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            sources.append(_src("open decisions", dp, False, f"unreadable: {exc}"))
+    else:
+        sources.append(_src("open decisions", dp, False, "config/decisions-open.toml does not exist yet (the "
+                            "integrator keeps it, per the dashboard v2 spec); open decisions cannot be listed"))
+    ev = _read_events(sources)
+    todos, closed, steps = {}, set(), {}
+    for e in ev:
+        p = e.get("payload") or {}
+        if e.get("type") == "todo.opened" and p.get("todo_id"):
+            todos[p["todo_id"]] = e
+        elif e.get("type") == "todo.closed" and p.get("todo_id"):
+            closed.add(p["todo_id"])
+        elif e.get("type") == "step.status" and p.get("step_no") is not None:
+            steps[str(p["step_no"])] = e
+    for tid, e in todos.items():
+        if tid in closed:
+            continue
+        p = e["payload"]
+        group = "spend" if re.search(r"\bapprov", p.get("action", ""), re.I) and "$" in p.get("action", "") else "blocking"
+        cards.append(_card(group, "watcher to-do", p.get("action", ""), p.get("why_only_stevo", ""),
+                           p.get("cost_of_waiting", ""), f"logs/events.jsonl todo {tid} ({e.get('ts', '')[:10]})",
+                           id=tid))
+    for no, e in steps.items():
+        p = e["payload"]
+        if p.get("state") == "blocked":
+            cards.append(_card("blocking", "blocked step", f"Unblock step {no}: {p.get('name', '')}",
+                               p.get("reason") or "the step is blocked and says why in its report",
+                               "the engine build order stops at this step", f"logs/events.jsonl step {no}"))
+    if not static:
+        now = now or datetime.now(timezone.utc)
+        for s in (view or {}).get("sessions", []):
+            if s.get("attention") == "needs_you":
+                cards.append(_card("blocking", "session", f"Answer {s.get('name')}: {s.get('needs') or 'it waits for you'}",
+                                   "the session takes input only from you, in the Claude app",
+                                   f"the session is idle until you answer (waiting since {s.get('status_since') or '?'})",
+                                   "live sessions", target=f"session:{s.get('name')}", session=s.get("name")))
+        for e in ev:
+            if e.get("type") == "budget.hold":
+                try:
+                    ts = datetime.fromisoformat(e["ts"])
+                except (KeyError, ValueError):
+                    continue
+                if now - ts <= HOLD_WINDOW:
+                    p = e.get("payload") or {}
+                    cards.append(_card("spend", "held run", f"Held run {e.get('job_id') or ''}: {p.get('reason')}",
+                                       "spend and budget limits are yours (rule 6, rule 10)",
+                                       "the run stays held", f"logs/events.jsonl budget.hold {e['ts'][:16]}"))
+        c = cost(now=now)
+        for x in c.get("estimates", []):
+            if x["status"] == "needs approval":
+                cards.append(_card("spend", "approve", f"Approve ${x['estimate_usd']:.2f} for {x['what']}",
+                                   "spending money is yours (rule 10); no approval means no spend",
+                                   f"the job holds at dispatch; the estimate expires {x['expires_at'][:16]}",
+                                   "logs/spend.jsonl", estimate_id=x["estimate_id"]))
+    cards.sort(key=lambda c: c["rank"])
+    for i, c in enumerate(cards, 1):
+        c["no"] = i
+    groups = {g: sum(1 for c in cards if c["group"] == g) for g in RANK}
+    return {"cards": cards, "groups": groups, "group_titles": GROUP_TITLE, "sources": sources, "count": len(cards)}
+
+
+# --- Playtests ---------------------------------------------------------------------------------------------------
+
+def _plain(line: str) -> str:
+    """A report line as plain text: no list bullet, bold or heading marks."""
+    return re.sub(r"^[-*#>\s]+", "", line.replace("**", "")).strip()[:240]
+
+
+def _smoke_line(report: Path, exe: str) -> str:
+    """The report's line about this build's smoke test, if it has one."""
+    try:
+        text = report.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    folder = Path(exe).parent.name
+    for line in text.splitlines():
+        if folder in line and re.search(r"smoke|gameplay tests?|passed|failed", line, re.I):
+            return _plain(line)
+    for line in text.splitlines():
+        if re.search(r"\bsmoke\b", line, re.I):
+            return _plain(line)
+    return ""
+
+
+def playtests(sources: list | None = None) -> list[dict]:
+    sources = sources if sources is not None else []
+    _, tasks, _ = queue(sources)
+    ev = _read_events(sources)
+    last: dict = {}
+    for e in ev:
+        p = e.get("payload") or {}
+        if e.get("type") in ("score", "acceptance") and p.get("task"):
+            last.setdefault(str(p["task"]), {})[e["type"]] = {"ts": e.get("ts"), **p}
+        if e.get("type") == "dashboard.action" and p.get("action") == "playtest" and p.get("result") in ("launched", "queued for the gpu lock"):
+            last.setdefault(str(p.get("task")), {})["played"] = {"ts": e.get("ts"), "exe": p.get("exe")}
+    out = []
+    for t in tasks:
+        if t["k"] in ("done", "parked"):
+            continue
+        builds = dashactions.task_builds(str(t["n"]))
+        if not builds:
+            continue
+        rep = root() / "reports"
+        for b in builds:
+            m = re.search(r"\b([0-9a-f]{7,10})\b", Path(b["exe"]).parent.name)
+            b["commit"] = m.group(1) if m else ""
+            b["smoke"] = _smoke_line(rep / b["report"], b["exe"]) or "no smoke result found in the report"
+            b["built"] = datetime.fromtimestamp(b["mtime"]).isoformat(timespec="minutes")
+        out.append({"task": t["n"], "title": t["title"], "k": t["k"], "builds": builds,
+                    **last.get(str(t["n"]), {})})
+    return out
+
+
+def gpu_busy() -> str:
+    """'GPU busy: <holder>, about N min' when gpu is held, else ''."""
+    try:
+        rows = {r["name"]: r for r in locks.status(None)}
+    except Exception as exc:     # fail closed: an unreadable lock dir is busy
+        return f"GPU state unreadable: {exc}"
+    g = rows.get("gpu")
+    if not g or not g.get("held") or g.get("stale"):
+        return ""
+    left = ""
+    if g.get("est_min") is not None and g.get("since"):
+        try:
+            gone = (datetime.now(timezone.utc) - datetime.fromisoformat(g["since"])).total_seconds() / 60
+            left = f", about {max(0, round(g['est_min'] - gone))} min"
+        except ValueError:
+            pass
+    return f"GPU busy: {g.get('by')}{left}"
+
+
+# --- Cost per run --------------------------------------------------------------------------------------------------
+
+def _client():
+    from kindling.budget.client import BudgetClient
+    return BudgetClient(root=root(), events_path=_events_path())
+
+
+def cost(now: datetime | None = None) -> dict:
+    """Spend per game against its limits and each estimate's state. Unreadable spend or limits: blocked, never $0."""
+    from kindling.budget import approvals as ap, limits as lm
+    from kindling.budget.client import _state
+    from kindling.budget.ledger import LedgerError
+    c = _client()
+    now = now or c.now()
+    try:
+        lines = c.ledger.read()
+    except LedgerError as exc:
+        return {"blocked": f"spend ledger unreadable ({c.ledger.path}): {exc}; paid runs hold (rule 6)",
+                "source": str(c.ledger.path)}
+    try:
+        lims = lm.load(c.limits_path)
+    except lm.LimitsError as exc:
+        return {"blocked": f"budget limits unreadable: {exc}; paid runs hold (rule 6)", "source": str(c.limits_path)}
+    games = []
+    for g, L in sorted(lims.items()):
+        tot = c._totals(lines, g, now.date())
+        games.append({"game": g, "ceiling_usd": L.ceiling_usd, "warn_usd": L.warn_usd,
+                      "spent_today_usd": tot["spent_today_usd"], "spent_total_usd": tot["spent_total_usd"],
+                      "reserved_usd": tot["reserved_usd"], "per_run_cap_usd": dict(L.per_run_cap_usd),
+                      "points_today": tot["points_today"], "points_cap": L.generator_points_per_day})
+    ests = []
+    for ln in lines:
+        if ln.get("kind") != "estimate":
+            continue
+        st = _state(lines, ln["estimate_id"])
+        exp = datetime.fromisoformat(ln["expires_at"])
+        approved = None
+        try:
+            ap.load(c.approvals_dir, ln, now)
+            approved = "valid"
+        except ap.ApprovalError as exc:
+            approved = str(exc)
+        if st["n_actuals"]:
+            status = "ran"
+        elif st["closed"]:
+            status = "stopped at its cap"
+        elif st["approval_used"]:
+            status = "approved, running"
+        elif approved == "valid":
+            status = "approved, not run yet"
+        elif now >= exp:
+            status = "expired"
+        elif not ln.get("paid") or not ln.get("estimate_usd"):
+            status = "free (no approval needed)"
+        else:
+            status = "needs approval"
+        L = lims.get(ln["game"])
+        cap = (L.per_run_cap_usd or {}).get(ln["run_kind"]) if L else None
+        ests.append({"estimate_id": ln["estimate_id"], "game": ln["game"], "run_kind": ln["run_kind"],
+                     "what": f"{ln['run_kind']} run {ln.get('job_id') or ''} ({ln['provider']}/{ln['model']})".replace("  ", " "),
+                     "job_id": ln.get("job_id"), "model": ln["model"], "estimate_usd": ln["estimate_usd"],
+                     "per_run_cap_usd": cap, "paid": ln.get("paid"), "created_at": ln["created_at"],
+                     "expires_at": ln["expires_at"], "status": status, "approval": approved,
+                     "actual_usd": st["actual_usd"] if st["n_actuals"] else None})
+    order = {"needs approval": 0, "approved, not run yet": 1, "approved, running": 2}
+    ests.sort(key=lambda x: x["created_at"], reverse=True)          # newest first within each state
+    ests.sort(key=lambda x: order.get(x["status"], 9))               # stable: waiting on Steven first
+    return {"games": games, "estimates": ests[:40], "source": str(c.ledger.path), "limits": str(c.limits_path),
+            "read_at": now.isoformat(timespec="seconds")}
+
+
+# --- Steven-only actions (the server checks his token first) -----------------------------------------------------
+
+def approve(estimate_id: str, hours: float = 2.0) -> dict:
+    """Write approvals/<estimate_id>.json for one estimate, as Steven's click (rule 10), and log it. Never overwrites."""
+    from kindling.budget import approvals as ap
+    c = _client()
+    now = c.now()
+    est = next((l for l in c.ledger.read() if l.get("kind") == "estimate" and l.get("estimate_id") == estimate_id), None)
+    if est is None:
+        raise ValueError("no such estimate")
+    cs = cost(now)
+    if cs.get("blocked"):   # fail closed: no approval while spend or limits cannot be read (rule 6)
+        raise ValueError(f"spend is blocked, so nothing can be approved: {cs['blocked']}")
+    x = next(e for e in cs["estimates"] + [{"estimate_id": None}] if e["estimate_id"] in (estimate_id, None))
+    if x.get("status") != "needs approval":
+        raise ValueError(f"this estimate does not need an approval ({x.get('status', 'not listed')})")
+    p = ap.path_for(c.approvals_dir, estimate_id)
+    if p.exists():
+        raise ValueError("an approval file already exists for this estimate")
+    expires = min(datetime.fromisoformat(est["expires_at"]), now + timedelta(hours=hours))
+    rec = ap.template(est, expires.isoformat(timespec="seconds"))
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    os.replace(tmp, p)
+    events.emit("approval.saved", path=_events_path(), game=est["game"], project=est.get("project", "unspecified"),
+                stream="dashboard", payload={"estimate_id": estimate_id, "max_usd": rec["max_usd"],
+                                             "expires_at": rec["expires_at"], "by": "steven (dashboard)",
+                                             "file": f"approvals/{p.name}"})
+    return {"estimate_id": estimate_id, "max_usd": rec["max_usd"], "expires_at": rec["expires_at"],
+            "file": f"approvals/{p.name}"}
+
+
+def _played(task: str) -> bool:
+    return any(x.get("played") for x in playtests() if str(x["task"]) == str(task))
+
+
+def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False) -> dict:
+    """Steven's Fun and Look (1-10) for a task's playtest, as a score event. No playthrough, no score (rule 5)."""
+    tf = dashactions._task_file(task)
+    try:
+        fun, look = int(fun), int(look)
+    except (TypeError, ValueError):
+        raise ValueError("Fun and Look are whole numbers from 1 to 10") from None
+    if fun not in FUN_LOOK or look not in FUN_LOOK:
+        raise ValueError("Fun and Look are whole numbers from 1 to 10")
+    if not played_elsewhere and not _played(task):
+        raise ValueError("no playthrough of this task's build is logged; play it first (or say you played it elsewhere)")
+    note = dashactions._one_line(note)
+    payload = {"task": str(task), "fun": fun, "look": look, "note": note,
+               "played": "elsewhere" if played_elsewhere else "dashboard", "by": "steven (dashboard)"}
+    events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
+    rec = replies.add("score", replies.task_target(task), note, task=str(task), title=dashactions.task_title(task),
+                      fun=fun, look=look)
+    return {**payload, "reply_id": rec["id"], "file": str(tf)}
+
+
+def accept(task: str, today: str | None = None) -> dict:
+    """Write 'Accepted: Steven, <date>' on a task that is done and awaiting acceptance, and an acceptance event."""
+    tf = dashactions._task_file(task)
+    raw = tf.read_bytes().decode("utf-8")
+    st = re.search(r"^- Status: (.*)$", raw, re.M)
+    if QS.classify(st.group(1).strip() if st else "", raw) != "review":
+        raise ValueError(f"task {task} is not done and awaiting acceptance")
+    today = today or date.today().isoformat()
+    line = f"- Accepted: Steven, {today} (dashboard)\n"
+    tmp = tf.with_suffix(".md.tmp")
+    tmp.write_bytes((raw.rstrip("\n") + "\n" + line).encode("utf-8"))
+    os.replace(tmp, tf)
+    dashactions._reindex(tf)
+    events.emit("acceptance", path=_events_path(), game="kindling", project="unspecified", stream="dashboard",
+                payload={"task": str(task), "verdict": "accepted", "by": "steven (dashboard)", "line": line.strip()})
+    return {"task": str(task), "verdict": "accepted", "line": line.strip(), "file": str(tf)}
+
+
+def send_back(task: str, reason: str, now: datetime | None = None) -> dict:
+    """Send a task's work back: a signed notes line, a reply for its session, and an acceptance event."""
+    tf = dashactions._task_file(task)
+    reason = dashactions._one_line(reason, 2000)
+    if not reason:
+        raise ValueError("say what to change (the reason goes to the session)")
+    stamp = (now or datetime.now()).strftime("%Y-%m-%d %H:%M")
+    dashactions._append_note(tf, f"  - Steven, sent back (dashboard, {stamp}): {reason}\n")
+    rec = replies.add("sent_back", replies.task_target(task), reason, task=str(task), title=dashactions.task_title(task))
+    events.emit("acceptance", path=_events_path(), game="kindling", project="unspecified", stream="dashboard",
+                payload={"task": str(task), "verdict": "sent_back", "reason": reason, "by": "steven (dashboard)"})
+    return {"task": str(task), "verdict": "sent_back", "reason": reason, "reply_id": rec["id"]}
+
+
+def reply(target: str, text: str) -> dict:
+    """Steven's reply to Claude Code on a task or a session: one open line in logs/steven-replies.jsonl."""
+    m = re.fullmatch(r"task:(\d{1,4}[a-z]?)", target or "")
+    task, title = (m.group(1), dashactions.task_title(m.group(1))) if m else (None, "")
+    rec = replies.add("reply", target, text, task=task, title=title)
+    dashactions.log("reply", {"reply_id": rec["id"], "target": target, "chars": len(rec["text"])})
+    return rec
+
+
+def thread(target: str) -> list[dict]:
+    m = re.fullmatch(r"task:(\d{1,4}[a-z]?)", target or "")
+    if m:
+        return replies.for_task(m.group(1))
+    return [r for r in replies.entries() if r.get("target") == target]

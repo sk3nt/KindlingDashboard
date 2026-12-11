@@ -1,0 +1,262 @@
+"""Dashboard server (task 108): the page token, Origin and Host guards moved from Kindling's tools/lock_view_server.py,
+Steven's token on every Steven-only action, and the Jobs actions (score, accept, send back, reply, approve) on scratch
+roots. Run from the KindlingDashboard checkout with the engine's venv:
+    KINDLING_ENGINE=<Kindling checkout> <Kindling>/.venv/Scripts/python -m pytest server/tests
+"""
+import json
+import os
+import secrets
+import shutil
+import sys
+import threading
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+SITE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SITE))
+
+from server import app, jobs, steven_token  # noqa: E402
+from server.engine import ENGINE  # noqa: E402
+from kindling import dashactions, jobview, replies  # noqa: E402
+
+GOOD = "http://127.0.0.1:8772"
+EVIL = "https://evil.example"
+
+
+@pytest.fixture()
+def dash(tmp_path, monkeypatch):
+    root = tmp_path / "kindling"; game = tmp_path / "game"
+    (root / "handover/queue/tasks").mkdir(parents=True); (root / "reports/5-2026-12-11/sub").mkdir(parents=True)
+    (root / "handover/queue/tasks/5.md").write_text("### 5. Demo task\n- Status: ready\n- Claude Code notes:\n  - first note\n", encoding="utf-8")
+    (root / "handover/queue/tasks/6.md").write_text("### 6. Built thing\n- Status: done, awaiting Steven's acceptance\n- Claude Code notes:\n  - built\n", encoding="utf-8")
+    (root / "handover/queue/order.txt").write_text("5\n6\n", encoding="utf-8")
+    (root / "handover/queue/header.md").write_text("# Kindling task queue\n\n## Steven's to-do\n\n## Tasks\n", encoding="utf-8")
+    (root / "reports/5-2026-12-11/sub/a.png").write_bytes(b"\x89PNG fake")
+    (root / "reports/5-2026-12-11.md").write_text("Player `Builds\\demo-1\\Demo.exe`, smoke: headless lap passed.\n", encoding="utf-8")
+    (game / "Builds/demo-1").mkdir(parents=True); (game / "Builds/main-abc1234").mkdir(parents=True)
+    shutil.copy(sys.executable, game / "Builds/demo-1/Demo.exe")
+    (game / "Builds/main-abc1234/Main.exe").write_bytes(b"MZ")
+    for f in ("budget.toml", "prices.toml"):
+        if (ENGINE / "config" / f).exists():
+            (root / "config").mkdir(exist_ok=True); shutil.copy(ENGINE / "config" / f, root / "config" / f)
+    lockd = tmp_path / "locks"; lockd.mkdir()
+    ev = tmp_path / "events.jsonl"
+    tok = tmp_path / "steven-token"; tok.write_text(secrets.token_urlsafe(32), encoding="utf-8")
+    monkeypatch.setattr(jobview, "shared_root", lambda: root)
+    monkeypatch.setattr(dashactions, "GAME_ROOT", game)
+    monkeypatch.setenv("KINDLING_DASH_ROOT", str(root))
+    monkeypatch.setenv("KINDLING_EVENTS", str(ev))
+    monkeypatch.setenv("KINDLING_LOCK_DIR", str(lockd))
+    monkeypatch.setenv("KINDLING_REPLIES", str(tmp_path / "steven-replies.jsonl"))
+    monkeypatch.setenv("KINDLING_STEVEN_TOKEN_FILE", str(tok))
+    monkeypatch.setenv("KINDLING_SESSIONS_DIR", str(tmp_path / "reg")); (tmp_path / "reg").mkdir()
+    monkeypatch.setenv("KINDLING_APP_SESSIONS_DIR", str(tmp_path / "app")); (tmp_path / "app").mkdir()
+    monkeypatch.setattr(dashactions, "bench_check", lambda now=None, d=None: (True, []))
+    return {"root": root, "game": game, "locks": lockd, "events": ev, "steven": tok.read_text(encoding="utf-8"), "tokfile": tok}
+
+
+@pytest.fixture()
+def srv(dash):
+    s = app.make_server(0, stream_every=0.2)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{s.server_address[1]}", s.server_address[1]
+    s.shutdown()
+
+
+def _req(base, path, method="GET", origin=None, token=None, body=None, host=None, steven=None):
+    h = {}
+    if origin: h["Origin"] = origin
+    if token: h["X-Kindling-Token"] = token
+    if steven is not None: h["X-Kindling-Steven-Token"] = steven
+    if host: h["Host"] = host
+    if body is not None: h["Content-Type"] = "application/json"
+    req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), headers=h, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+def _events(p):
+    return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
+
+
+def test_page_token_origin_and_host(dash, srv):
+    base, port = srv
+    c, h, _ = _req(base, "/api/token", origin=EVIL)
+    assert c == 403 and "Access-Control-Allow-Origin" not in h
+    c, h, b = _req(base, "/api/token", origin=GOOD)
+    tok = json.loads(b)["token"]
+    assert c == 200 and h["Access-Control-Allow-Origin"] == GOOD and tok == dashactions.TOKEN
+    c, h, _ = _req(base, "/api/action/reply", "OPTIONS", origin=GOOD)
+    assert c == 204 and "X-Kindling-Steven-Token" in h["Access-Control-Allow-Headers"]
+    assert _req(base, "/api/action/reply", "OPTIONS", origin=EVIL)[0] == 403
+    body = {"target": "task:5", "text": "hi"}
+    st = dash["steven"]
+    assert _req(base, "/api/action/reply", "POST", origin=GOOD, body=body, steven=st)[0] == 403              # no page token
+    assert _req(base, "/api/action/reply", "POST", origin=EVIL, token=tok, body=body, steven=st)[0] == 403   # other site
+    assert _req(base, "/api/action/reply", "POST", token=tok, body=body, steven=st)[0] == 403                # no Origin
+    assert _req(base, "/api/action/reply", "POST", origin=GOOD, token=tok, body=body, steven=st, host=f"evil.example:{port}")[0] == 403
+    assert _req(base, "/api/jobs", origin=EVIL)[0] == 403
+    page = _req(base, "/dev-dashboard.html")[2].decode("utf-8", "replace")
+    assert dashactions.TOKEN not in page and st not in page
+    for p in ("/server/app.py", "/tools/build_dev_dashboard.py", "/.git/HEAD"):
+        assert _req(base, p)[0] == 404
+
+
+def test_steven_token_gates_every_action(dash, srv):
+    base, _ = srv
+    tok = dashactions.TOKEN
+    for path, body in [("/api/action/reply", {"target": "task:5", "text": "x"}), ("/api/action/accept", {"task": "6"}),
+                       ("/api/action/score", {"task": "5", "fun": 5, "look": 5}), ("/api/action/approve", {"estimate_id": "x"}),
+                       ("/api/action/guidance", {"task": "5", "text": "x"}),
+                       ("/api/action/playtest", {"task": "5", "exe": "x", "dry_run": True})]:
+        assert _req(base, path, "POST", origin=GOOD, token=tok, body=body)[0] == 401, path              # no Steven token
+        assert _req(base, path, "POST", origin=GOOD, token=tok, body=body, steven="wrong")[0] == 401, path
+    assert not replies.path().exists() or not replies.entries()
+    refused = [e for e in _events(dash["events"]) if e["type"] == "dashboard.action"]
+    assert len(refused) == 12 and all(e["payload"]["action"] == "refused" for e in refused)
+    assert all(dash["steven"] not in json.dumps(e) for e in refused)               # never logged
+    c, _, b = _req(base, "/api/steven/check", "POST", origin=GOOD, token=tok, body={}, steven=dash["steven"])
+    assert c == 200 and json.loads(b)["ok"] is True
+    c, _, b = _req(base, "/api/steven/check", "POST", origin=GOOD, token=tok, body={}, steven="no")
+    assert json.loads(b)["ok"] is False
+
+
+def test_no_token_file_means_actions_off(dash, srv, monkeypatch):
+    base, _ = srv
+    monkeypatch.setenv("KINDLING_STEVEN_TOKEN_FILE", str(dash["tokfile"]) + ".missing")
+    c, _, b = _req(base, "/api/action/reply", "POST", origin=GOOD, token=dashactions.TOKEN, body={"target": "task:5", "text": "x"}, steven="anything")
+    assert c == 423 and "off" in json.loads(b)["error"]
+    j = json.loads(_req(base, "/api/jobs", origin=GOOD)[2])
+    assert j["steven_token"]["on"] is False and "value" not in j["steven_token"] and dash["steven"] not in json.dumps(j)
+
+
+def test_reply_thread_and_session_read(dash, srv):
+    base, _ = srv
+    c, _, b = _req(base, "/api/action/reply", "POST", origin=GOOD, token=dashactions.TOKEN, steven=dash["steven"],
+                   body={"target": "task:5", "text": "use the r5 build"})
+    rid = json.loads(b)["id"]
+    assert c == 200
+    un = replies.unread(task="5")
+    assert [x["id"] for x in un] == [rid] and un[0]["status"] == "open"
+    replies.mark(rid, "read", "session 5")
+    th = json.loads(_req(base, "/api/thread?target=task%3A5", origin=GOOD)[2])["thread"]
+    assert th[0]["status"] == "read" and th[0]["read_by"] == "session 5"
+    assert _req(base, "/api/action/reply", "POST", origin=GOOD, token=dashactions.TOKEN, steven=dash["steven"],
+                body={"target": "task:../x", "text": "x"})[0] == 400
+
+
+def test_score_needs_a_playthrough(dash):
+    with pytest.raises(ValueError, match="no playthrough"):
+        jobs.score("5", 7, 6)
+    with pytest.raises(ValueError):
+        jobs.score("5", 11, 6, played_elsewhere=True)
+    out = jobs.score("5", 7, 6, "fun jumps", played_elsewhere=True)
+    ev = [e for e in _events(dash["events"]) if e["type"] == "score"]
+    assert ev and ev[-1]["payload"]["fun"] == 7 and ev[-1]["payload"]["look"] == 6 and out["reply_id"]
+
+
+def test_accept_writes_the_queue_line_only_for_review(dash):
+    tf = dash["root"] / "handover/queue/tasks/6.md"
+    with pytest.raises(ValueError, match="not done and awaiting acceptance"):
+        jobs.accept("5", today="2026-12-11")                  # ready, not awaiting acceptance
+    jobs.accept("6", today="2026-12-11")
+    assert tf.read_text(encoding="utf-8").rstrip().endswith("- Accepted: Steven, 2026-12-11 (dashboard)")
+    assert [e for e in _events(dash["events"]) if e["type"] == "acceptance"][-1]["payload"]["verdict"] == "accepted"
+    idx = (dash["root"] / "handover/queue/kindling-task-queue.md").read_text(encoding="utf-8")
+    assert "| 6 | Built thing |" in idx              # index regenerated
+
+
+def test_send_back(dash):
+    tf = dash["root"] / "handover/queue/tasks/6.md"
+    jobs.send_back("6", "the jump feels floaty", now=datetime(2026, 12, 11, 12, 0))
+    assert "Steven, sent back (dashboard, 2026-12-11 12:00): the jump feels floaty" in tf.read_text(encoding="utf-8")
+    assert replies.unread(task="6")[0]["kind"] == "sent_back"
+
+
+def _paid_estimate(root, usd=1.25):
+    from kindling.budget.client import BudgetClient
+    c = BudgetClient(root=root, events_path=Path(os.environ["KINDLING_EVENTS"]))
+    return c.estimate("forager", "idea", "anthropic", "claude-sonnet-5-5", {"tokens_in": 100_000, "tokens_out": 20_000},
+                      job_id="demo-job")
+
+
+def test_cost_estimate_approve_and_blocked(dash):
+    if not (dash["root"] / "config/budget.toml").exists():
+        pytest.skip("engine has no config/budget.toml")
+    try:
+        est = _paid_estimate(dash["root"])
+    except TypeError as exc:
+        pytest.skip(f"BudgetClient.estimate signature differs: {exc}")
+    eid = est["estimate_id"] if isinstance(est, dict) else est.estimate_id
+    assert eid, est
+    c = jobs.cost()
+    row = next(e for e in c["estimates"] if e["estimate_id"] == eid)
+    assert row["status"] == "needs approval" and row["estimate_usd"] > 0 and row["actual_usd"] is None
+    jobs.approve(eid)
+    assert (dash["root"] / "approvals" / f"{eid}.json").exists()
+    with pytest.raises((PermissionError, ValueError, FileExistsError)):
+        jobs.approve(eid)                                      # never overwrites
+    assert next(e for e in jobs.cost()["estimates"] if e["estimate_id"] == eid)["status"].startswith("approved")
+    assert [e for e in _events(dash["events"]) if e["type"] == "approval.saved"]
+    est2 = _paid_estimate(dash["root"])
+    (dash["root"] / "config/budget.toml").write_text("not = [toml", encoding="utf-8")
+    b = jobs.cost()
+    assert b.get("blocked") and "budget" in b["blocked"].lower() and not b.get("games")
+    with pytest.raises(ValueError, match="spend is blocked"):
+        jobs.approve(est2.estimate_id)                         # fail closed: no approval while blocked
+    assert not (dash["root"] / "approvals" / f"{est2.estimate_id}.json").exists()
+
+
+def test_needs_ranked_and_static(dash):
+    n = jobs.needs(static=True)
+    groups = [c["group"] for c in n["cards"]]
+    assert groups == sorted(groups, key=lambda g: jobs.RANK[g])
+    assert any(c["kind"] == "accept" and str(c["task"]) == "6" for c in n["cards"])
+    assert n["count"] == len(n["cards"]) and [c["no"] for c in n["cards"]] == list(range(1, len(n["cards"]) + 1))
+    assert jobs.needs(static=True) == n                       # same files, same answer
+
+
+def test_playtests_offer_task_builds_never_main(dash):
+    p = jobs.playtests()
+    t5 = next(x for x in p if str(x["task"]) == "5")
+    assert [Path(b["exe"]).name for b in t5["builds"]] == ["Demo.exe"]
+    assert "passed" in t5["builds"][0]["smoke"]
+    assert all("Main.exe" not in b["exe"] for x in p for b in x["builds"])
+
+
+JOB = "3f2a9c1e-7b44-4d0e-9a51-1c2d3e4f5a6b"
+
+
+def test_view_stream_and_locks_read_only(dash, srv):
+    """Moved from Kindling tests/test_lock_view.py: the view, locks and stream are read-only and change no lock."""
+    from kindling import locks
+    base, _ = srv
+    with dash["events"].open("a", encoding="utf-8") as f:
+        p = {"job_id": JOB, "rev": 1, "seq": 1, "game": "kindling", "step": "night.film", "lane": "on-demand",
+             "state": "running", "step_version": "night.film 1.2.0", "worker_pid": 999999}
+        f.write(json.dumps({"type": "runner.job", "stream": "runner", "job_id": JOB, "payload": p}) + "\n")
+    assert locks.acquire("gpu", "runner", f"job {JOB}", pid=os.getpid(), d=dash["locks"])[0]
+    with urllib.request.urlopen(base + "/api/view") as r:
+        assert r.headers["Access-Control-Allow-Origin"] == "*"
+        v = json.loads(r.read())
+    assert next(x for x in v["resources"] if x["name"] == "gpu")["job"]["job_id"] == JOB
+    with urllib.request.urlopen(base + "/api/locks") as r:
+        assert json.loads(r.read())["locks"][0]["by"] == "runner"
+    with urllib.request.urlopen(base + "/api/stream", timeout=5) as r:
+        assert r.headers["Content-Type"].startswith("text/event-stream")
+        first = r.readline().decode()
+        assert first.startswith("data: ") and json.loads(first[6:])["resources"]
+    with urllib.request.urlopen(base + "/locks") as r:
+        assert "kmStream" in r.read().decode()
+    j = json.loads(_req(base, "/api/jobs", origin=GOOD)[2])
+    assert j["gpu_busy"].startswith("GPU busy: runner")
+    for m, code in (("POST", 403), ("PUT", 501), ("DELETE", 501)):
+        assert _req(base, "/api/view", m, body={})[0] == code
+    assert locks.read("gpu", dash["locks"])["by"] == "runner"
