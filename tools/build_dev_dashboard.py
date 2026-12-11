@@ -65,14 +65,12 @@ def lock_panel():
         snap = lockview.snapshot()   # None away from the bench PC (no lock dir there)
     except Exception:
         snap = None
-    css = "<style>" + lockview.CSS + "</style>"
-    html_ = (f'<section id="locks"><h2>Bench and sessions</h2><p class="small">The bench: each shared resource (gpu, unity-work, '
-             f'gaea, main-merge, generators), who holds it, how long it has run and when it should end, and who waits next (open the '
-             f'queue for the order). Then the Claude Code sessions, one line each: orange waiting for you first, blue new reply, green '
-             f'working, then done; stale ones (archive them) folded at the end. Click a line to highlight its locks. Read-only. Live '
-             f'while <code>tools/lock_view_server.py</code> runs on the bench PC; otherwise the snapshot from this build.</p>'
-             f'{css}<div id="kmlocks" class="kmv">Loading...</div></section>')
-    js = ("<script>" + lockview.RENDER_JS + lockview.STREAM_JS +
+    # Steven 2026-12-11: "the top part is still wasted": a compact strip (counts, a one-line bench, the sessions waiting
+    # on him), with everything else folded, above the board. Actions (reply, playtest, review) come from the view server.
+    acss, ajs = getattr(lockview, "ACTIONS_CSS", ""), getattr(lockview, "ACTIONS_JS", "")
+    css = "<style>" + lockview.CSS + acss + "</style>"
+    html_ = (f'{css}<section id="locks" class="strip" aria-label="Bench and sessions"><div id="kmlocks" class="kmv" data-compact="1">Loading...</div></section>')
+    js = ("<script>" + ajs + (f"kmAct.init({json.dumps(LOCK_VIEW)});" if ajs else "") + lockview.RENDER_JS + lockview.STREAM_JS +
           f"kmStream(document.getElementById('kmlocks'), {json.dumps(LOCK_VIEW)}, {json.dumps(snap)});</script>")
     return html_, js
 
@@ -282,7 +280,9 @@ def main():
         return (f'<tr data-epic="{esc(t["epic"])}" data-k="{t["k"]}"><td class="num">T{t["n"]}</td>'
                 f'<td><span title="{esc(clip(t["status"], 300))}">{esc(t["title"])}</span>'
                 f'{"<br><span class=prop>epic proposed: " + esc(t["epic"]) + "</span>" if t["proposed"] else ""}</td>'
-                f'<td>{chip(t["k"])}</td><td class="stl">{esc(clip(t["owner"], 60)) or "<span class=small>none named</span>"}</td><td class="stl">{est}</td></tr>')
+                f'<td>{chip(t["k"])}</td><td class="stl">{esc(clip(t["owner"], 60)) or "<span class=small>none named</span>"}</td><td class="stl">{est}</td>'
+                f'<td class="acts"><button type="button" class="kbtn" data-act="playtest" data-task="{t["n"]}" data-title="{esc(t["title"])}">Playtest</button>'
+                f'<button type="button" class="kbtn" data-act="review" data-task="{t["n"]}" data-title="{esc(t["title"])}">Review</button></td></tr>')
     board_rows = "".join(brow(t) for t in board_tasks)
     first_epic = epic_names[0] if epic_names else ""
     done_tasks = [t for t in tasks if t["k"] == "done"]
@@ -292,14 +292,13 @@ def main():
     n_est = sum(1 for t in open_tasks if t["est"])
 
     locks_html, locks_js = lock_panel()
-    body = f"""<p class="lede">Snapshot of the Kindling task queue in git, built from queue commit {esc(commit)}. Claude Code's own status edits stay uncommitted on the PC, so rows it is working on can lag here.</p>
-<p class="small" style="margin:0 0 14px">How a change becomes a build and a merge into main, today and proposed: <a href="dev-builds.html">Builds</a>.</p>
-{locks_html}
-<section id="alltasks"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2><p class="small">Board: pick an epic on the left; its tasks are on the right, in progress first, then the ones waiting on you, to accept, ready, waiting on other work and parked (priority order within each). Hover a title for its status line and an estimate for its basis. Estimates come from each task's latest <code>Estimate</code> line ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} have one). Done tasks are in the archive.</p>
-{f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}
+    body = f"""{locks_html}
+<section id="alltasks"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
 <div class="board"><ul class="epics" role="group" aria-label="Epics">{epic_list}</ul>
 <div class="bright"><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
-<div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div></section>
+<div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th><th>Actions</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div>
+<p class="small">Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest launches a build named in the task's reports (or the latest main build) when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p>
+{f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}</section>
 <div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{len(todo) + len(needs)}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
 <section id="needs"><h2>Needs Steven <span class="cnt">{len(todo) + len(needs)}</span></h2><p class="small">Ranked, from the queue's "Steven's to-do" list. Each line says what to do and why only you can.</p><ul class="needs ntodo">{todo_html}</ul>
 <h3 class="nsub">Queue tasks waiting on you <span class="cnt">{len(needs)}</span></h3><ul class="needs">{needs_html}</ul></section>
@@ -311,6 +310,11 @@ def main():
 <section id="decisions"><h2>Latest decisions</h2><ul class="dec">{dec_html}</ul></section>
 <p class="small">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
     script = """<style>
+.band-in{padding:8px 28px 10px}.band h1{font-size:30px;max-width:none}.seam{height:8px}
+.shell.has-tree{grid-template-columns:1fr;padding-top:8px}.shell>.tree{display:none}.shell:not(:has(main)){display:none}
+#locks.strip{margin:0 0 6px;padding:0;border:0}.strip .kmv .attn{margin:0 0 4px}.strip .kmv .state{margin:0 0 2px}
+#alltasks{padding-top:6px}#alltasks h2{margin:2px 0 8px;font-size:26px}#alltasks td.acts{white-space:nowrap}
+main#main-content{padding-top:10px}
 #alltasks .board{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:16px;align-items:start}
 @media(max-width:760px){#alltasks .board{grid-template-columns:1fr}}
 #alltasks ul.epics{list-style:none;margin:0;padding:0;position:sticky;top:8px}
@@ -329,14 +333,16 @@ function draw(){rs.forEach(function(r){r.hidden=(ep&&r.dataset.epic!==ep)||(k&&r
   eb.forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.epic||null)===ep))});
   bs.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k));
     var c=rs.filter(function(r){return (!ep||r.dataset.epic===ep)&&r.dataset.k===b.dataset.k}).length;
-    b.querySelector('b').textContent=c; b.hidden=!c&&b.dataset.k!==k;});}
+    b.querySelector('b').textContent=c; b.style.display=(!c&&b.dataset.k!==k)?'none':'';});}
 eb.forEach(function(b){b.addEventListener('click',function(){ep=b.dataset.epic||null;try{localStorage.kmEpic=ep||''}catch(e){};draw()})});
 bs.forEach(function(b){b.addEventListener('click',function(){k=(k===b.dataset.k)?null:b.dataset.k;draw()})});
+document.getElementById('tasks').addEventListener('click',function(ev){var a=ev.target.closest('[data-act]');if(!a||!window.kmAct)return;
+  window.kmAct[a.dataset.act](a.dataset.task,a.dataset.title);});
 var saved=null;try{saved=localStorage.kmEpic}catch(e){}
 ep=(saved!=null&&(saved===''||eb.some(function(b){return b.dataset.epic===saved})))?(saved||null):(FIRST||null);draw();
 })();
 </script>""".replace("FIRST", json.dumps(first_epic)) + locks_js
-    S.write("dev-dashboard.html", body, scripts=script, do_lift=True)
+    S.write("dev-dashboard.html", body, scripts=script, otp=False)
     summary = {"commit": commit, "todo": [{"kind": k, "what": w} for k, w, _ in todo], "needs": [{"n": t["n"], "title": t["title"], "k": t["k"]} for t in needs],
                "counts": counts, "total": total}
     (SITE / "shared" / "dev-summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
