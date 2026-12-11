@@ -277,8 +277,8 @@ def main():
         f'<span class="ec">{len(epics[e])}</span><span class="eb">{bar(epics[e])}</span></button></li>' for e in epic_names)
     def brow(t):
         est = f'<span title="{esc(t["est"])}">{esc(clip(t["est"], 70))}</span>' if t["est"] else '<span class="small">not estimated</span>'
-        return (f'<tr data-epic="{esc(t["epic"])}" data-k="{t["k"]}"><td class="num">T{t["n"]}</td>'
-                f'<td><span title="{esc(clip(t["status"], 300))}">{esc(t["title"])}</span>'
+        return (f'<tr class="trow" data-epic="{esc(t["epic"])}" data-k="{t["k"]}" data-task="{t["n"]}" aria-expanded="false"><td class="num">T{t["n"]}</td>'
+                f'<td><button type="button" class="xpand" aria-label="Expand task {t["n"]}">&#9656;</button><span title="{esc(clip(t["status"], 300))}">{esc(t["title"])}</span>'
                 f'{"<br><span class=prop>epic proposed: " + esc(t["epic"]) + "</span>" if t["proposed"] else ""}</td>'
                 f'<td>{chip(t["k"])}</td><td class="stl">{esc(clip(t["owner"], 60)) or "<span class=small>none named</span>"}</td><td class="stl">{est}</td>'
                 f'<td class="acts"><button type="button" class="kbtn" data-act="playtest" data-task="{t["n"]}" data-title="{esc(t["title"])}">Playtest</button>'
@@ -297,7 +297,7 @@ def main():
 <div class="board"><ul class="epics" role="group" aria-label="Epics">{epic_list}</ul>
 <div class="bright"><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
 <div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th><th>Actions</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div>
-<p class="small">Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest launches a build named in the task's reports (or the latest main build) when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p>
+<p class="small">Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest launches a build named in the task's reports (or the latest main build) when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p>
 {f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}</section>
 <div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{len(todo) + len(needs)}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
 <section id="needs"><h2>Needs Steven <span class="cnt">{len(todo) + len(needs)}</span></h2><p class="small">Ranked, from the queue's "Steven's to-do" list. Each line says what to do and why only you can.</p><ul class="needs ntodo">{todo_html}</ul>
@@ -313,7 +313,9 @@ def main():
 .band-in{padding:8px 28px 10px}.band h1{font-size:30px;max-width:none}.seam{height:8px}
 .shell.has-tree{grid-template-columns:1fr;padding-top:8px}.shell>.tree{display:none}.shell:not(:has(main)){display:none}
 #locks.strip{margin:0 0 6px;padding:0;border:0}.strip .kmv .attn{margin:0 0 4px}.strip .kmv .state{margin:0 0 2px}
-#alltasks{padding-top:6px}#alltasks h2{margin:2px 0 8px;font-size:26px}#alltasks td.acts{white-space:nowrap}
+#alltasks{padding-top:6px}#tasks tr.trow{cursor:pointer}#tasks tr.trow:hover td{background:#1d6fd608}
+#tasks .xpand{border:0;background:none;cursor:pointer;padding:0 4px 0 0;font-size:12px;color:#666;transition:transform .15s}
+#tasks tr[aria-expanded=true] .xpand{transform:rotate(90deg);color:#1d6fd6}#tasks tr.detrow>td{padding:0;max-width:0;white-space:normal}#alltasks h2{margin:2px 0 8px;font-size:26px}#alltasks td.acts{white-space:nowrap}
 main#main-content{padding-top:10px}
 #alltasks .board{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:16px;align-items:start}
 @media(max-width:760px){#alltasks .board{grid-template-columns:1fr}}
@@ -329,15 +331,24 @@ main#main-content{padding-top:10px}
 (function(){
 var eb=[].slice.call(document.querySelectorAll('#alltasks ul.epics button')),bs=[].slice.call(document.querySelectorAll('#alltasks .filters button')),
     rs=[].slice.call(document.querySelectorAll('#tasks tbody tr')),ep=null,k=null;
-function draw(){rs.forEach(function(r){r.hidden=(ep&&r.dataset.epic!==ep)||(k&&r.dataset.k!==k)});
+function draw(){rs.forEach(function(r){r.hidden=(ep&&r.dataset.epic!==ep)||(k&&r.dataset.k!==k);
+  var n=r.nextElementSibling; if(n&&n.classList.contains('detrow')) n.hidden=r.hidden;});
   eb.forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.epic||null)===ep))});
   bs.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k));
     var c=rs.filter(function(r){return (!ep||r.dataset.epic===ep)&&r.dataset.k===b.dataset.k}).length;
     b.querySelector('b').textContent=c; b.style.display=(!c&&b.dataset.k!==k)?'none':'';});}
 eb.forEach(function(b){b.addEventListener('click',function(){ep=b.dataset.epic||null;try{localStorage.kmEpic=ep||''}catch(e){};draw()})});
 bs.forEach(function(b){b.addEventListener('click',function(){k=(k===b.dataset.k)?null:b.dataset.k;draw()})});
-document.getElementById('tasks').addEventListener('click',function(ev){var a=ev.target.closest('[data-act]');if(!a||!window.kmAct)return;
-  window.kmAct[a.dataset.act](a.dataset.task,a.dataset.title);});
+document.getElementById('tasks').addEventListener('click',function(ev){var a=ev.target.closest('[data-act]');
+  if(a){ if(window.kmAct) window.kmAct[a.dataset.act](a.dataset.task,a.dataset.title); return; }
+  // Steven 2026-12-11: "let me expand each task, with more details and I can respond with my guidance."
+  var r=ev.target.closest('tr.trow'); if(!r||ev.target.closest('a,textarea,.detrow')) return;
+  var n=r.nextElementSibling;
+  if(n&&n.classList.contains('detrow')){ n.remove(); r.setAttribute('aria-expanded','false'); return; }
+  n=document.createElement('tr'); n.className='detrow'; n.innerHTML='<td colspan="6"><div class="kdet"></div></td>'; r.after(n);
+  r.setAttribute('aria-expanded','true');
+  if(window.kmAct) window.kmAct.detail(r.dataset.task, n.querySelector('.kdet'));
+  else n.querySelector('.kdet').textContent='Task details need the view server.';});
 var saved=null;try{saved=localStorage.kmEpic}catch(e){}
 ep=(saved!=null&&(saved===''||eb.some(function(b){return b.dataset.epic===saved})))?(saved||null):(FIRST||null);draw();
 })();
