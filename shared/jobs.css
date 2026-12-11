@@ -35,10 +35,20 @@
 #jobs .jbar{height:8px;background:#eee;border-radius:4px;overflow:hidden}#jobs .jbar i{display:block;height:100%;background:#7c3aed}
 #jobs .jt td,#jobs .jt th{font-size:13px;vertical-align:top}
 #jobs .jlocks{margin:0;padding-left:18px;font-size:13.5px}
-@media (min-width:900px){#jobs .jgrid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}#jobs #jneeds{grid-row:span 3}}
+@media (min-width:900px){#jobs .jgrid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}#jobs #jneeds{grid-column:1/-1}}
 dialog.jconfirm{max-width:min(560px,94vw)}
 dialog.kmd .kbtn{min-height:44px;padding:0 16px}
 #jobs .jjump{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 #jobs .jjump a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid #8885;border-radius:22px;background:#fff;color:#222;text-decoration:none;font:600 13.5px system-ui}
 #jobs .jruns{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #jobs .jdl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0 0;font-size:13.5px}#jobs .jdl dt{color:#666;font-weight:600}#jobs .jdl dd{margin:0;min-width:0}
+/* Steven 2026-12-11: the Needs-you block is gone; task items are markers on the board, the rest one slim line. */
+#jobs .jslim{padding:6px 10px}#jobs .jslimhead{margin:0;font-size:14px}
+#jobs .jslimlist{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px}
+#jobs .jslimlist li{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#jobs .jtag{font:600 11.5px system-ui;color:#8a4b00;background:#f08a0022;border-radius:6px;padding:1px 6px}
+#jobs .jblocked.slim{margin:4px 0 0;padding:4px 8px;font-size:13px}
+#alltasks .jneed{display:inline-block;font:700 11.5px system-ui;color:#fff;background:#f08a00;border-radius:9px;padding:1px 8px;vertical-align:1px;cursor:help}
+#tasks tr.needyou td:first-child{box-shadow:inset 4px 0 0 #f08a00}
+#tasks .jneedacts .jb{min-height:32px;margin:0 4px 0 0}
+@media (max-width:600px){#tasks .jneedacts .jb{min-height:44px}}

@@ -160,7 +160,6 @@ def main():
         return re.sub(r"`([^`]+)`", r"<code>\1</code>", x)
     todo_html = "".join(f'<li class="todo"><span class="n">{i}</span><span><b class="tk">{KIND.get(k, k.title())}</b> {md(w)}</span>'
                         f'<em>Why you: {md(y[:1].upper() + y[1:])}</em></li>' for i, (k, w, y) in enumerate(todo, 1))
-    needs_html = "".join(f'<li id="N{t["n"]}"><span class="n">T{t["n"]}</span><span>{esc(t["title"])} {chip(t["k"])}</span><em>{esc(clip(t["status"], 160))}</em></li>' for t in needs)
 
     exp_html = ""
     for e, name, who, inp, done, spend in plan_table("E"):
@@ -196,7 +195,14 @@ def main():
     prio = [int(x) for x in re.findall(r"\d+", pm.group(1))] if pm else []
     rank = {n: i for i, n in enumerate(prio)}
     open_tasks.sort(key=lambda t: (rank.get(t["n"], 999), ["active", "ready", "blocked", "parked"].index(t["k"]), t["n"]))
-    filters = "".join(f'<button type="button" data-k="{k}" aria-pressed="false">{chip(k)} <b>{counts[k]}</b></button>' for k in ("active", "steven", "review", "ready", "blocked", "parked") if counts[k])
+    # Task 108: one ranked Needs-you list feeds the board markers, the slim line in Jobs, the counts and the tab title.
+    jn = static_jobs()
+    need_by = {}
+    for c in jn["cards"]:
+        if c.get("task") is not None:
+            need_by.setdefault(c["task"], []).append(c)
+    n_need = sum(1 for t in tasks if t["k"] in ("active", "steven", "review", "ready", "blocked", "parked") and t["n"] in need_by)
+    filters = (f'<button type="button" data-k="needyou" aria-pressed="false"><span class="jneed">Needs you</span> <b>{n_need}</b></button>' if n_need else "") + "".join(f'<button type="button" data-k="{k}" aria-pressed="false">{chip(k)} <b>{counts[k]}</b></button>' for k in ("active", "steven", "review", "ready", "blocked", "parked") if counts[k])
     rows = "".join(row(t) for t in open_tasks)
     # Agile board (Steven 2026-12-11): epics on the left, the selected epic's tasks on the right. Every task that is
     # not done, in state order (in progress, needs Steven, to accept, ready, waiting, parked), then priority.
@@ -218,9 +224,12 @@ def main():
         f'{(" <span class=small>(proposed)</span>" if all(t["proposed"] for t in epics[e]) else " <span class=small>(partly proposed)</span>") if any(t["proposed"] for t in epics[e]) else ""}</span>'
         f'<span class="ec">{len(epics[e])}</span><span class="eb">{bar(epics[e])}</span></button></li>' for e in epic_names)
     def brow(t):
+        cs = need_by.get(t["n"], [])
+        tip = "\n".join(c["action"] + " (why you: " + c["why"] + ")" for c in cs)
+        mark = (' <span class="jneed" title="' + esc(tip) + '">Needs you</span>') if cs else ""
         est = f'<span title="{esc(t["est"])}">{esc(clip(t["est"], 70))}</span>' if t["est"] else '<span class="small">not estimated</span>'
-        return (f'<tr class="trow" data-epic="{esc(t["epic"])}" data-k="{t["k"]}" data-task="{t["n"]}" aria-expanded="false"><td class="num">T{t["n"]}</td>'
-                f'<td><button type="button" class="xpand" aria-label="Expand task {t["n"]}">&#9656;</button><span title="{esc(clip(t["status"], 300))}">{esc(t["title"])}</span>'
+        return (f'<tr class="trow{" needyou" if cs else ""}" data-epic="{esc(t["epic"])}" data-k="{t["k"]}" data-task="{t["n"]}" aria-expanded="false"><td class="num">T{t["n"]}</td>'
+                f'<td><button type="button" class="xpand" aria-label="Expand task {t["n"]}">&#9656;</button><span title="{esc(clip(t["status"], 300))}">{esc(t["title"])}</span>{mark}'
                 f'{"<br><span class=prop>epic proposed: " + esc(t["epic"]) + "</span>" if t["proposed"] else ""}</td>'
                 f'<td>{chip(t["k"])}</td><td class="stl">{esc(clip(t["owner"], 60)) or "<span class=small>none named</span>"}</td><td class="stl">{est}</td>'
                 f'<td class="acts"><button type="button" class="kbtn" data-act="playtest" data-task="{t["n"]}" data-title="{esc(t["title"])}">Playtest</button>'
@@ -234,12 +243,6 @@ def main():
     n_est = sum(1 for t in open_tasks if t["est"])
 
     locks_html, locks_js = lock_panel()
-    # Task 108: one ranked Needs-you list feeds the Jobs section, Needs Steven, the counts and the tab title.
-    jn = static_jobs()
-    GT = jn["group_titles"]
-    needs_html = "".join(f'<li class="todo"><span class="n">{c["no"]}</span><span><b class="tk">{esc(GT[c["group"]])}</b> {md(c["action"])}</span>'
-                         f'<em>Why you: {md(c["why"])}. Waiting costs: {md(c["cost"])}</em></li>' for c in jn["cards"])
-    needs_blocked = "".join(f'<div class="blocked"><b>Blocked: {esc(x["name"])}</b> {esc(x["reason"])}</div>' for x in jn["sources"] if not x["ok"])
     jobs_snap = {"needs": jn, "snapshot_of": f"the queue at commit {commit}", "steven_token": {}}
     jobs_html = ('<link rel="stylesheet" href="shared/jobs.css"><section id="jobs" aria-label="Jobs"><div id="kmjobs">'
                  '<p class="jsnap">Loading Jobs...</p></div></section>')
@@ -251,10 +254,9 @@ def main():
 <div class="board"><ul class="epics" role="group" aria-label="Epics">{epic_list}</ul>
 <div class="bright"><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
 <div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th><th>Actions</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div>
-<p class="small">Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest launches a build named in the task's reports (or the latest main build) when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p>
+<p class="small"><span class="jneed">Needs you</span> marks every task with something for you (hover it for what and why; the Jobs line above lists the rest). Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest launches a build named in the task's reports (or the latest main build) when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p>
 {f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}</section>
 <div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{jn["count"]}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
-<section id="needs"><h2>Needs Steven <span class="cnt">{jn["count"]}</span></h2><p class="small">The same ranked list as Jobs, Needs you, from files only (the queue's tasks and Steven's to-do, config/stevo-only.toml, watcher to-dos and blocked steps in logs/events.jsonl): blocking work first, then spend approvals, then acceptance and scores, then other decisions. Live sessions waiting on you and spend awaiting approval are added when the server runs.</p><ul class="needs ntodo">{needs_html}</ul>{needs_blocked}</section>
 <section id="experiments"><h2>Experiments</h2><p class="small">The AAA PBR experiments from the engine's workflow plan (<code>docs/aaa-workflow-plan.md</code>), each with a done test and a spend cap Steven approves. State from the queue. Order: <a href="engine/pipeline.html#order">Pipeline</a>.</p><ul class="exps">{exp_html}</ul></section>
 <section id="build"><h2>Engine build order</h2><p class="small">A step counts as done when its report is in the engine repo's <code>reports/</code>.</p><ol class="steps">{steps_html}</ol></section>
 <section id="standards"><h2>Standards</h2><p class="small">From the workflow plan. Every later asset is judged against them; Steven approves each.</p><div class="tablewrap"><table class="t"><thead><tr><th>#</th><th>Standard</th><th>Owner</th><th>What it fixes</th><th>State</th></tr></thead><tbody>{std_html}</tbody></table></div></section>
@@ -289,15 +291,18 @@ main#main-content{padding-top:10px}
 (function(){
 var eb=[].slice.call(document.querySelectorAll('#alltasks ul.epics button')),bs=[].slice.call(document.querySelectorAll('#alltasks .filters button')),
     rs=[].slice.call(document.querySelectorAll('#tasks tbody tr')),ep=null,k=null;
-function draw(){rs.forEach(function(r){r.hidden=(ep&&r.dataset.epic!==ep)||(k&&r.dataset.k!==k);
+function m(r,x){return x==='needyou'?r.classList.contains('needyou'):r.dataset.k===x}
+function draw(){rs.forEach(function(r){r.hidden=(ep&&r.dataset.epic!==ep)||(k&&!m(r,k));
   var n=r.nextElementSibling; if(n&&n.classList.contains('detrow')) n.hidden=r.hidden;});
   eb.forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.epic||null)===ep))});
   bs.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k));
-    var c=rs.filter(function(r){return (!ep||r.dataset.epic===ep)&&r.dataset.k===b.dataset.k}).length;
+    var c=rs.filter(function(r){return (!ep||r.dataset.epic===ep)&&m(r,b.dataset.k)}).length;
     b.querySelector('b').textContent=c; b.style.display=(!c&&b.dataset.k!==k)?'none':'';});}
 eb.forEach(function(b){b.addEventListener('click',function(){ep=b.dataset.epic||null;try{localStorage.kmEpic=ep||''}catch(e){};draw()})});
 bs.forEach(function(b){b.addEventListener('click',function(){k=(k===b.dataset.k)?null:b.dataset.k;draw()})});
-document.getElementById('tasks').addEventListener('click',function(ev){var a=ev.target.closest('[data-act]');
+// Task 108 (Steven 2026-12-11): Jobs marks the tasks that need Steven and jumps here with this filter on, all epics.
+window.kmBoard={draw:draw,filter:function(x){k=x;ep=null;draw()}};
+document.getElementById('tasks').addEventListener('click',function(ev){if(ev.target.closest('[data-j]'))return;var a=ev.target.closest('[data-act]');
   if(a){ if(window.kmAct) window.kmAct[a.dataset.act](a.dataset.task,a.dataset.title); return; }
   // Steven 2026-12-11: "let me expand each task, with more details and I can respond with my guidance."
   var r=ev.target.closest('tr.trow'); if(!r||ev.target.closest('a,textarea,.detrow')) return;
