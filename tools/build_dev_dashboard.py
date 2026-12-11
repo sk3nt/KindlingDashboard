@@ -28,6 +28,28 @@ STEPS = [
     (10, "Production agents, then judges, then the watcher", "step10"),
 ]
 LOCK_VIEW = "http://127.0.0.1:8771"   # Kindling tools/lock_view_server.py on the bench PC (task 107)
+# The view code (kindling/lockview.py) normally comes from the same engine checkout as the queue. KINDLING_VIEW_ENGINE
+# names another checkout for it, to preview a branch's view against main's queue.
+VIEW_ROOT = pathlib.Path(os.environ.get("KINDLING_VIEW_ENGINE") or ROOT).resolve()
+
+
+def _load_lockview():
+    if VIEW_ROOT == ROOT:
+        sys.path.insert(0, str(ROOT))
+        from kindling import lockview
+        return lockview
+    saved = {k: v for k, v in sys.modules.items() if k == "kindling" or k.startswith("kindling.")}
+    for k in saved:
+        del sys.modules[k]
+    sys.path.insert(0, str(VIEW_ROOT))
+    try:
+        from kindling import lockview
+        return lockview
+    finally:
+        sys.path.remove(str(VIEW_ROOT))
+        for k in [k for k in sys.modules if k == "kindling" or k.startswith("kindling.")]:
+            del sys.modules[k]
+        sys.modules.update(saved)
 
 
 def lock_panel():
@@ -35,21 +57,21 @@ def lock_panel():
     the bench PC's view server (Server-Sent Events) when it runs; otherwise the snapshot taken here at build time,
     labelled as not live. Built away from the bench PC (no lock dir), there is no snapshot. Read-only."""
     try:
-        sys.path.insert(0, str(ROOT))
-        from kindling import lockview
+        lockview = _load_lockview()
     except Exception as exc:   # engine without task 107: say so rather than show nothing
         return (f'<section id="locks"><h2>Locks and jobs</h2><div class="blocked"><b>Blocked:</b> no view, the engine at '
-                f'{esc(str(ROOT))} has no kindling/lockview.py ({esc(type(exc).__name__)}).</div></section>'), ""
+                f'{esc(str(VIEW_ROOT))} has no kindling/lockview.py ({esc(type(exc).__name__)}).</div></section>'), ""
     try:
         snap = lockview.snapshot()   # None away from the bench PC (no lock dir there)
     except Exception:
         snap = None
     css = "<style>" + lockview.CSS + "</style>"
-    html_ = (f'<section id="locks"><h2>Locks and jobs</h2><p class="small">Left: the job runner\'s lanes. Right: each shared resource '
-             f'(gpu, unity-work, gaea, main-merge, generators), who holds it and who is waiting, with their own time estimates; '
-             f'a holder or waiter that is a runner job shows its job fields, anything else shows as a session. Click either side to '
-             f'highlight the other. Read-only. Live while <code>tools/lock_view_server.py</code> runs on the bench PC; otherwise the '
-             f'snapshot from this build.</p>{css}<div id="kmlocks" class="kmv">Loading...</div></section>')
+    html_ = (f'<section id="locks"><h2>Bench and sessions</h2><p class="small">The bench: each shared resource (gpu, unity-work, '
+             f'gaea, main-merge, generators), who holds it, how long it has run and when it should end, and who waits next (open the '
+             f'queue for the order). Then the Claude Code sessions, one line each: orange waiting for you first, blue new reply, green '
+             f'working, then done; stale ones (archive them) folded at the end. Click a line to highlight its locks. Read-only. Live '
+             f'while <code>tools/lock_view_server.py</code> runs on the bench PC; otherwise the snapshot from this build.</p>'
+             f'{css}<div id="kmlocks" class="kmv">Loading...</div></section>')
     js = ("<script>" + lockview.RENDER_JS + lockview.STREAM_JS +
           f"kmStream(document.getElementById('kmlocks'), {json.dumps(LOCK_VIEW)}, {json.dumps(snap)});</script>")
     return html_, js
@@ -85,6 +107,18 @@ EPICS = {
     "Research": [28],
 }
 EPIC_OF = {n: e for e, ns in EPICS.items() for n in ns}
+# Proposed by the coordinator 2026-12-11 for tasks that had no epic (Steven: "make the open tasks like the jira agile
+# board, with epics listed to the left"). Shown as proposed on the board until Steven confirms: a task's own "- Epic:"
+# line or a move into EPICS above makes it final.
+EPICS_PROPOSED = {
+    "Engine core": [82, 83, 93],
+    "Animation": [86, 87],
+    "Story and design": [89, 102],
+    "Rendering": [96, 100, 101],
+    "World and terrain": [103],
+    "Dashboard": [107],
+}
+EPIC_PROPOSED_OF = {n: e for e, ns in EPICS_PROPOSED.items() for n in ns}
 
 
 def classify(status, body):
@@ -94,13 +128,13 @@ def classify(status, body):
         if "superseded" in s or "by integrator" in s:
             return "done"
         return "done" if accepted or "accepted" in s else "review"
-    if s.startswith("superseded"):
+    if s.startswith(("superseded", "folded", "dropped", "converted", "rewritten")):
         return "done"
     if s.startswith("parked"):
         return "parked"
     if s.startswith("in-progress"):
         return "active"
-    if s.startswith("awaiting-approval"):
+    if s.startswith("awaiting-approval") or s.startswith("awaiting steven"):
         return "steven"
     if s.startswith("awaiting"):
         return "blocked"
@@ -122,10 +156,26 @@ def parse_queue(text):
         st = re.search(r"^- Status: (.*)$", body, re.M)
         status = st.group(1).strip() if st else ""
         ep = re.search(r"^- Epic: (.*)$", body, re.M)
-        epic = ep.group(1).strip() if ep else EPIC_OF.get(n, "Unsorted")
-        tasks.append({"n": n, "title": title, "status": status, "epic": epic, "k": classify(status, body)})
+        epic = ep.group(1).strip() if ep else EPIC_OF.get(n) or EPIC_PROPOSED_OF.get(n, "Unsorted")
+        proposed = not ep and n not in EPIC_OF and n in EPIC_PROPOSED_OF
+        ow = re.search(r"^- Owner: (.*)$", body, re.M)
+        # A task's own "- Estimate:" line, or the latest "  - Estimate (who, date):" line in its notes.
+        es = re.findall(r"^\s*- Estimate(?: \([^)]*\))?: (.*)$", body, re.M)
+        tasks.append({"n": n, "title": title, "status": status, "epic": epic, "k": classify(status, body),
+                      "est": es[-1].strip() if es else "", "proposed": proposed, "owner": ow.group(1).strip() if ow else ""})
     dec = re.findall(r"^- (?:\*\*)?(?:2026-\d\d-\d\d|[A-Z][^.]*\(Steven, chat 2026-\d\d-\d\d\)).*$", text, re.M)
     return tasks, dec[-6:]
+
+
+def read_queue():
+    """The whole queue as one text. The queue is split (handover/queue/tasks/<id>.md, the generated file holds only an
+    index), so read it through the engine's own reader; an older, unsplit queue is the file itself."""
+    try:
+        sys.path.insert(0, str(ROOT))
+        from kindling import queue as kq
+        return kq.read_full(QUEUE)
+    except ImportError:
+        return QUEUE.read_text(encoding="utf-8")
 
 
 def clip(s, n):
@@ -139,8 +189,10 @@ def esc(s):
 def main():
     sys.path.insert(0, str(SITE / "tools"))
     import site_lib as S
-    text = QUEUE.read_text(encoding="utf-8")
+    text = read_queue()
     tasks, decisions = parse_queue(text)
+    if not tasks:   # fail closed: an empty queue would read as "nothing to do"
+        raise SystemExit(f"no tasks parsed from {QUEUE}; the queue format changed? Not writing an empty dashboard.")
     by_n = {t["n"]: t for t in tasks}
     try:
         commit = subprocess.check_output(["git", "-C", str(ROOT), "log", "-1", "--format=%h %cd", "--date=format:%Y-%m-%d %H:%M"], text=True).strip()
@@ -193,39 +245,97 @@ def main():
     std_html = "".join(f'<tr><td class="num">{esc(n)}</td><td>{esc(name)}</td><td>{esc(o)}</td><td class="stl">{esc(w)}</td><td><span class="small">Not started</span></td></tr>' for n, name, o, w in plan_table("S"))
 
     def row(t):
-        return f'<tr id="T{t["n"]}" data-k="{t["k"]}"><td class="num">T{t["n"]}</td><td class="ep">{esc(t["epic"])}</td><td>{esc(t["title"])}</td><td>{chip(t["k"])}</td><td class="stl">{esc(clip(t["status"], 160))}</td></tr>'
+        if t["est"]:  # the time and cost lead the line; the full line (who waits, basis) is the hover text
+            est = f'<span title="{esc(t["est"])}">{esc(clip(t["est"], 90))}</span>'
+        else:
+            est = "" if t["k"] == "done" else '<span class="small">not estimated</span>'
+        return (f'<tr id="T{t["n"]}" data-k="{t["k"]}"><td class="num">T{t["n"]}</td><td class="ep">{esc(t["epic"])}</td><td>{esc(t["title"])}</td>'
+                f'<td>{chip(t["k"])}</td><td class="stl">{est}</td><td class="stl">{esc(clip(t["status"], 160))}</td></tr>')
     open_tasks = [t for t in tasks if t["k"] in ("active", "ready", "blocked", "parked")]
     pm = re.search(r"^Priority order[^:\n]*: ([\d, ]+)$", text, re.M)
     prio = [int(x) for x in re.findall(r"\d+", pm.group(1))] if pm else []
     rank = {n: i for i, n in enumerate(prio)}
     open_tasks.sort(key=lambda t: (rank.get(t["n"], 999), ["active", "ready", "blocked", "parked"].index(t["k"]), t["n"]))
-    filters = "".join(f'<button type="button" data-k="{k}" aria-pressed="false">{chip(k)} <b>{counts[k]}</b></button>' for k in ("active", "ready", "blocked", "parked") if counts[k])
+    filters = "".join(f'<button type="button" data-k="{k}" aria-pressed="false">{chip(k)} <b>{counts[k]}</b></button>' for k in ("active", "steven", "review", "ready", "blocked", "parked") if counts[k])
     rows = "".join(row(t) for t in open_tasks)
+    # Agile board (Steven 2026-12-11): epics on the left, the selected epic's tasks on the right. Every task that is
+    # not done, in state order (in progress, needs Steven, to accept, ready, waiting, parked), then priority.
+    BOARD_K = ["active", "steven", "review", "ready", "blocked", "parked"]
+    board_tasks = [t for t in tasks if t["k"] in BOARD_K]
+    board_tasks.sort(key=lambda t: (BOARD_K.index(t["k"]), rank.get(t["n"], 999), t["n"]))
+    epics = {}
+    for t in board_tasks:
+        epics.setdefault(t["epic"], []).append(t)
+    def epic_key(e):
+        ts = epics[e]
+        return (e == "Unsorted", min(BOARD_K.index(t["k"]) for t in ts), min(rank.get(t["n"], 999) for t in ts), e)
+    epic_names = sorted(epics, key=epic_key)
+    n_prop = sum(1 for t in board_tasks if t["proposed"])
+    def bar(ts):
+        return "".join(f'<i class="k-{k}" style="flex:{sum(1 for t in ts if t["k"] == k)}" title="{sum(1 for t in ts if t["k"] == k)} {k}"></i>' for k in BOARD_K if any(t["k"] == k for t in ts))
+    epic_list = f'<li><button type="button" data-epic="" aria-pressed="false"><span class="en">All epics</span><span class="ec">{len(board_tasks)}</span><span class="eb">{bar(board_tasks)}</span></button></li>' + "".join(
+        f'<li><button type="button" data-epic="{esc(e)}" aria-pressed="false"><span class="en">{esc(e)}'
+        f'{(" <span class=small>(proposed)</span>" if all(t["proposed"] for t in epics[e]) else " <span class=small>(partly proposed)</span>") if any(t["proposed"] for t in epics[e]) else ""}</span>'
+        f'<span class="ec">{len(epics[e])}</span><span class="eb">{bar(epics[e])}</span></button></li>' for e in epic_names)
+    def brow(t):
+        est = f'<span title="{esc(t["est"])}">{esc(clip(t["est"], 70))}</span>' if t["est"] else '<span class="small">not estimated</span>'
+        return (f'<tr data-epic="{esc(t["epic"])}" data-k="{t["k"]}"><td class="num">T{t["n"]}</td>'
+                f'<td><span title="{esc(clip(t["status"], 300))}">{esc(t["title"])}</span>'
+                f'{"<br><span class=prop>epic proposed: " + esc(t["epic"]) + "</span>" if t["proposed"] else ""}</td>'
+                f'<td>{chip(t["k"])}</td><td class="stl">{esc(clip(t["owner"], 60)) or "<span class=small>none named</span>"}</td><td class="stl">{est}</td></tr>')
+    board_rows = "".join(brow(t) for t in board_tasks)
+    first_epic = epic_names[0] if epic_names else ""
     done_tasks = [t for t in tasks if t["k"] == "done"]
     archive = "".join(row(t) for t in done_tasks)
     dec_html = "".join(f"<li>{esc(re.sub(r'[*`]', '', d))[:420]}</li>" for d in reversed(decisions))
-    thead = '<thead><tr><th>ID</th><th>Epic</th><th>Task</th><th>State</th><th>Status line</th></tr></thead>'
+    thead = '<thead><tr><th>ID</th><th>Epic</th><th>Task</th><th>State</th><th>Estimate (time, cost)</th><th>Status line</th></tr></thead>'
+    n_est = sum(1 for t in open_tasks if t["est"])
 
     locks_html, locks_js = lock_panel()
     body = f"""<p class="lede">Snapshot of the Kindling task queue in git, built from queue commit {esc(commit)}. Claude Code's own status edits stay uncommitted on the PC, so rows it is working on can lag here.</p>
 <p class="small" style="margin:0 0 14px">How a change becomes a build and a merge into main, today and proposed: <a href="dev-builds.html">Builds</a>.</p>
-<div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{len(todo)}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
-<section id="needs"><h2>Needs Steven <span class="cnt">{len(todo)}</span></h2><p class="small">Ranked, from the queue's "Steven's to-do" list. Each line says what to do and why only you can.</p><ul class="needs ntodo">{todo_html}</ul>
-<h3 class="nsub">Queue tasks waiting on you <span class="cnt">{len(needs)}</span></h3><ul class="needs">{needs_html}</ul></section>
 {locks_html}
+<section id="alltasks"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2><p class="small">Board: pick an epic on the left; its tasks are on the right, in progress first, then the ones waiting on you, to accept, ready, waiting on other work and parked (priority order within each). Hover a title for its status line and an estimate for its basis. Estimates come from each task's latest <code>Estimate</code> line ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} have one). Done tasks are in the archive.</p>
+{f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}
+<div class="board"><ul class="epics" role="group" aria-label="Epics">{epic_list}</ul>
+<div class="bright"><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
+<div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div></section>
+<div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{len(todo) + len(needs)}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
+<section id="needs"><h2>Needs Steven <span class="cnt">{len(todo) + len(needs)}</span></h2><p class="small">Ranked, from the queue's "Steven's to-do" list. Each line says what to do and why only you can.</p><ul class="needs ntodo">{todo_html}</ul>
+<h3 class="nsub">Queue tasks waiting on you <span class="cnt">{len(needs)}</span></h3><ul class="needs">{needs_html}</ul></section>
 <section id="experiments"><h2>Experiments</h2><p class="small">The AAA PBR experiments from the engine's workflow plan (<code>docs/aaa-workflow-plan.md</code>), each with a done test and a spend cap Steven approves. State from the queue. Order: <a href="engine/pipeline.html#order">Pipeline</a>.</p><ul class="exps">{exp_html}</ul></section>
 <section id="build"><h2>Engine build order</h2><p class="small">A step counts as done when its report is in the engine repo's <code>reports/</code>.</p><ol class="steps">{steps_html}</ol></section>
 <section id="standards"><h2>Standards</h2><p class="small">From the workflow plan. Every later asset is judged against them; Steven approves each.</p><div class="tablewrap"><table class="t"><thead><tr><th>#</th><th>Standard</th><th>Owner</th><th>What it fixes</th><th>State</th></tr></thead><tbody>{std_html}</tbody></table></div></section>
-<section id="alltasks"><h2>Open tasks <span class="cnt">{len(open_tasks)}</span></h2><p class="small">In priority order: pipeline work first, automation after (Steven, 2026-11-25). Tasks waiting on Steven are in Needs Steven; done tasks are in the archive. Filter by state:</p><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
-<div class="tablewrap"><table class="t" id="tasks">{thead}<tbody>{rows}</tbody></table></div></section>
 <section id="archive"><details><summary><h2>Archive <span class="cnt">{len(done_tasks)} done</span></h2></summary>
 <div class="tablewrap"><table class="t">{thead}<tbody>{archive}</tbody></table></div></details></section>
 <section id="decisions"><h2>Latest decisions</h2><ul class="dec">{dec_html}</ul></section>
-<p class="small">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/kindling-task-queue.md</code>, <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
-    script = """<script>
-var bs=[].slice.call(document.querySelectorAll('.filters button')),rs=[].slice.call(document.querySelectorAll('#tasks tbody tr'));
-bs.forEach(function(b){b.addEventListener('click',function(){var on=b.getAttribute('aria-pressed')!=='true';bs.forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed',on?'true':'false');rs.forEach(function(r){r.hidden=on&&r.dataset.k!==b.dataset.k})})});
-</script>""" + locks_js
+<p class="small">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
+    script = """<style>
+#alltasks .board{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:16px;align-items:start}
+@media(max-width:760px){#alltasks .board{grid-template-columns:1fr}}
+#alltasks ul.epics{list-style:none;margin:0;padding:0;position:sticky;top:8px}
+#alltasks ul.epics button{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:6px 9px;margin:0 0 3px;cursor:pointer;font:inherit;color:inherit}
+#alltasks ul.epics button:hover{border-color:#8885}
+#alltasks ul.epics button[aria-pressed=true]{border-color:#8889;background:#8881;font-weight:600}
+#alltasks .ec{color:#888;font-size:12.5px}#alltasks .eb{grid-column:1/3;display:flex;height:5px;border-radius:3px;overflow:hidden;background:#8882}
+#alltasks .eb i{display:block}.k-active{background:#2a7}.k-steven{background:#f08a00}.k-review{background:#7a5cc7}.k-ready{background:#3b82f6}.k-blocked{background:#b0a060}.k-parked{background:#aaa}
+#alltasks .prop{font-size:12px;color:#8a6d00;border:1px dashed #b9952c;border-radius:6px;padding:0 5px}
+#alltasks .propnote{border-left:3px solid #b9952c;padding-left:8px}
+</style><script>
+(function(){
+var eb=[].slice.call(document.querySelectorAll('#alltasks ul.epics button')),bs=[].slice.call(document.querySelectorAll('#alltasks .filters button')),
+    rs=[].slice.call(document.querySelectorAll('#tasks tbody tr')),ep=null,k=null;
+function draw(){rs.forEach(function(r){r.hidden=(ep&&r.dataset.epic!==ep)||(k&&r.dataset.k!==k)});
+  eb.forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.epic||null)===ep))});
+  bs.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k));
+    var c=rs.filter(function(r){return (!ep||r.dataset.epic===ep)&&r.dataset.k===b.dataset.k}).length;
+    b.querySelector('b').textContent=c; b.hidden=!c&&b.dataset.k!==k;});}
+eb.forEach(function(b){b.addEventListener('click',function(){ep=b.dataset.epic||null;try{localStorage.kmEpic=ep||''}catch(e){};draw()})});
+bs.forEach(function(b){b.addEventListener('click',function(){k=(k===b.dataset.k)?null:b.dataset.k;draw()})});
+var saved=null;try{saved=localStorage.kmEpic}catch(e){}
+ep=(saved!=null&&(saved===''||eb.some(function(b){return b.dataset.epic===saved})))?(saved||null):(FIRST||null);draw();
+})();
+</script>""".replace("FIRST", json.dumps(first_epic)) + locks_js
     S.write("dev-dashboard.html", body, scripts=script, do_lift=True)
     summary = {"commit": commit, "todo": [{"kind": k, "what": w} for k, w, _ in todo], "needs": [{"n": t["n"], "title": t["title"], "k": t["k"]} for t in needs],
                "counts": counts, "total": total}
