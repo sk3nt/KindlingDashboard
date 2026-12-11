@@ -260,3 +260,17 @@ def test_view_stream_and_locks_read_only(dash, srv):
     for m, code in (("POST", 403), ("PUT", 501), ("DELETE", 501)):
         assert _req(base, "/api/view", m, body={})[0] == code
     assert locks.read("gpu", dash["locks"])["by"] == "runner"
+
+
+def test_a_standing_send_back_takes_the_task_off_to_accept():
+    """Steven 2026-12-11 sent T98 back from the dashboard; its Status still read "done, awaiting ...", so it stayed
+    "To accept". A send-back stands until the builder writes a Status with a later date; acceptance still wins."""
+    from server import queue_state as QS
+    st = "done, awaiting coordinator review and merge (2026-12-02, Claude Code side session)"
+    body = f"- Status: {st}\n- Claude Code notes: DONE.\n\n  - Steven, sent back (dashboard, 2026-12-11 18:41): more details please\n"
+    assert QS.classify(st, body) == "ready"
+    assert QS.sent_back(st, body) == "more details please"
+    redone = "done (2026-12-12, Claude Code: details added)"
+    assert QS.classify(redone, body.replace(st, redone)) == "review" and QS.sent_back(redone, body) is None
+    assert QS.classify(st, body + "- Accepted: Steven, 2026-12-12 (dashboard)\n") == "done"
+    assert QS.classify(st, f"- Status: {st}\n") == "review"

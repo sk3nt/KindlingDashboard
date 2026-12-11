@@ -15,18 +15,6 @@ ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("KINDLI
 QUEUE = ROOT / "handover/queue/kindling-task-queue.md"
 OUT = SITE / "dev-dashboard.html"
 
-STEPS = [
-    (1, "Project root abstraction and headless copy sync", "step1"),
-    (2, "Pipeline package: Unity wrapper, typed CLI results", "step2"),
-    (3, "Budget client", "step3"),
-    (4, "Dashboard job runner (4b board, 4c review pane)", "step4"),
-    (5, "Permission profiles and two-way canary", "step5"),
-    (6, "Build and player smoke test", "step6"),
-    (7, "Stub morning report", "step7"),
-    (8, "Reconciler and five layer scenes", "step8"),
-    (9, "Work repo and one-click merge into main", "step9"),
-    (10, "Production agents, then judges, then the watcher", "step10"),
-]
 LOCK_VIEW = "http://127.0.0.1:8771"   # Kindling tools/lock_view_server.py on the bench PC (task 107)
 # The view code (kindling/lockview.py) normally comes from the same engine checkout as the queue. KINDLING_VIEW_ENGINE
 # names another checkout for it, to preview a branch's view against main's queue.
@@ -161,27 +149,39 @@ def main():
     todo_html = "".join(f'<li class="todo"><span class="n">{i}</span><span><b class="tk">{KIND.get(k, k.title())}</b> {md(w)}</span>'
                         f'<em>Why you: {md(y[:1].upper() + y[1:])}</em></li>' for i, (k, w, y) in enumerate(todo, 1))
 
-    exp_html = ""
+    plan_lines = PLAN.read_text(encoding="utf-8").splitlines()
+    def plan_line(code):
+        return next((i for i, l in enumerate(plan_lines, 1) if l.startswith(f"| {code} |")), None)
+    # Steven 2026-12-11: "absorb experiments into the epics list". Each experiment is a board card: on its open task's
+    # row as a badge, or a row of its own (no task yet, or its task is done) under its task's epic, else AAA pipeline.
+    exps = []
     for e, name, who, inp, done, spend in plan_table("E"):
         owner, _, judges = who.partition(";")
         t = next((t for t in tasks if re.match(rf"{e}\b", t["title"])), None)
-        k = t["k"] if t else "blocked"
-        after = AFTER.get(e)
-        exp_html += (f'<li class="xp" id="{e.lower()}"><div class="xh"><b>{e}</b>{chip(k)}</div><h3>{esc(name)}</h3>'
-                     f'<p class="o">{esc(owner.strip())}' + (f"; judged by {esc(judges.strip())}" if judges.strip() else "") +
-                     (f'; after {", ".join(after)}' if after else "") + (f'; <a href="#T{t["n"]}">task {t["n"]}</a>' if t else "") + '</p>'
-                     f'<p class="done-when"><b>Done when:</b> {esc(done)}</p><p class="o">Spend: {esc(spend)}</p></li>')
+        exps.append({"e": e, "name": name, "owner": owner.strip(), "judges": judges.strip(), "input": inp, "done": done,
+                     "spend": spend, "t": t, "after": AFTER.get(e, []), "line": plan_line(e)})
+    exp_of = {x["t"]["n"]: x for x in exps if x["t"]}
 
-    steps_html = ""
-    for i, name, key in STEPS:
-        rep = sorted(r for r in reports if re.match(key + r"[a-z]?-\d", r))
-        ok = bool(rep) and i < 10
-        part = i == 10 and any(r.startswith("step10") for r in reports)
-        cls = "done" if ok else ("active" if part else "ready")
-        note = (", ".join(rep[:3])) if rep else "not started"
-        steps_html += f'<li><span><b>{esc(name)}</b><span class="small">{esc(note)}</span></span>{chip(cls)}</li>'
-
-    std_html = "".join(f'<tr><td class="num">{esc(n)}</td><td>{esc(name)}</td><td>{esc(o)}</td><td class="stl">{esc(w)}</td><td><span class="small">Not started</span></td></tr>' for n, name, o, w in plan_table("S"))
+    # Steven 2026-12-11: "add more about standards". Per standard: what it requires, its source, the measured value
+    # against its bar, its status, the last check and what it gates. No standard has a measurement source yet
+    # (config/standards.toml, named by the dashboard v2 spec, does not exist), so nothing is passing or failing.
+    std_src = ROOT / "config" / "standards.toml"
+    std_rows = ""
+    for code, name, o, w in plan_table("S"):
+        sec = re.search(r"section (\d+\.\d+)", w)
+        gates = [t for t in tasks if re.search(rf"\b{code}\b", t["title"] + " " + t["status"])]
+        gx = [x for x in exps if re.search(rf"\b{code}\b", x["name"])]
+        gate_html = ", ".join([f'<a href="#T{t["n"]}">T{t["n"]}</a> {chip(t["k"])}' for t in gates] +
+                              [f'{x["e"]}' + (f' (<a href="#T{x["t"]["n"]}">T{x["t"]["n"]}</a>)' if x["t"] else " (no task yet)") for x in gx if not x["t"] or x["t"] not in gates])
+        std_rows += (f'<tr><td class="num">{esc(code)}</td><td><b>{esc(name)}</b><br><span class="small">Owner: {esc(o)}</span></td>'
+                     f'<td class="stl">{esc(w)}</td>'
+                     f'<td class="stl"><code>docs/aaa-workflow-plan.md</code> line {plan_line(code)}, section 2' + (f', detail in section {sec.group(1)}' if sec else "") + '</td>'
+                     f'<td class="stl"><span class="small">No measurement recorded; no numeric bar written yet</span></td>'
+                     f'<td><span class="stdst">Unmeasured</span></td><td class="stl"><span class="small">None recorded</span></td>'
+                     f'<td class="stl">{gate_html or "<span class=small>no task names it</span>"}</td></tr>')
+    std_note = ("" if std_src.exists() else
+                f'<div class="blocked"><b>Unmeasured:</b> no standard has a measurement source. <code>config/standards.toml</code> '
+                f'(named by the dashboard v2 spec) does not exist, so there are no bars or checks to read; nothing here is estimated.</div>')
 
     def row(t):
         if t["est"]:  # the time and cost lead the line; the full line (who waits, basis) is the hover text
@@ -202,43 +202,76 @@ def main():
         if c.get("task") is not None:
             need_by.setdefault(c["task"], []).append(c)
     n_need = sum(1 for t in tasks if t["k"] in ("active", "steven", "review", "ready", "blocked", "parked") and t["n"] in need_by)
-    filters = (f'<button type="button" data-k="needyou" aria-pressed="false"><span class="jneed">Needs you</span> <b>{n_need}</b></button>' if n_need else "") + "".join(f'<button type="button" data-k="{k}" aria-pressed="false">{chip(k)} <b>{counts[k]}</b></button>' for k in ("active", "steven", "review", "ready", "blocked", "parked") if counts[k])
+    filters = f'<button type="button" data-k="needyou" aria-pressed="false"><span class="jneed">Needs you</span> <b>{n_need}</b></button>' + "".join(f'<button type="button" data-k="{k}" aria-pressed="false">{chip(k)} <b>{counts[k]}</b></button>' for k in ("active", "steven", "review", "ready", "blocked", "parked") if counts[k])
     rows = "".join(row(t) for t in open_tasks)
     # Agile board (Steven 2026-12-11): epics on the left, the selected epic's tasks on the right. Every task that is
     # not done, in state order (in progress, needs Steven, to accept, ready, waiting, parked), then priority.
     BOARD_K = ["active", "steven", "review", "ready", "blocked", "parked"]
     board_tasks = [t for t in tasks if t["k"] in BOARD_K]
     board_tasks.sort(key=lambda t: (BOARD_K.index(t["k"]), rank.get(t["n"], 999), t["n"]))
+    # Items per epic: open tasks, experiments without an open task, and the needs-Steven items that are not tasks
+    # (Steven 2026-12-11: "remove the "needs steven" block, instead add this to the Open tasks block, as an item"),
+    # which live under "Decisions"; Jobs fills that epic from the same ranked list as the tab title.
+    KO = BOARD_K + ["done"]
     epics = {}
     for t in board_tasks:
         epics.setdefault(t["epic"], []).append(t)
+    for x in exps:
+        if not x["t"] or x["t"]["k"] not in BOARD_K:
+            epics.setdefault(x["t"]["epic"] if x["t"] else "AAA pipeline", []).append(
+                {"n": -1, "k": x["t"]["k"] if x["t"] else "blocked", "proposed": False})
+    n_dec = sum(1 for c in jn["cards"] if c.get("task") is None and c["kind"] != "session") + sum(1 for x in jn["sources"] if not x["ok"])
+    epics["Decisions"] = epics.get("Decisions", []) + [{"n": -1, "k": "steven", "proposed": False}] * n_dec
     def epic_key(e):
-        ts = epics[e]
-        return (e == "Unsorted", min(BOARD_K.index(t["k"]) for t in ts), min(rank.get(t["n"], 999) for t in ts), e)
+        ts = epics[e] or [{"n": -1, "k": "steven"}]
+        return (e == "Unsorted", e != "Decisions", min(KO.index(t["k"]) for t in ts), min(rank.get(t["n"], 999) for t in ts), e)
     epic_names = sorted(epics, key=epic_key)
     n_prop = sum(1 for t in board_tasks if t["proposed"])
     def bar(ts):
-        return "".join(f'<i class="k-{k}" style="flex:{sum(1 for t in ts if t["k"] == k)}" title="{sum(1 for t in ts if t["k"] == k)} {k}"></i>' for k in BOARD_K if any(t["k"] == k for t in ts))
-    epic_list = f'<li><button type="button" data-epic="" aria-pressed="false"><span class="en">All epics</span><span class="ec">{len(board_tasks)}</span><span class="eb">{bar(board_tasks)}</span></button></li>' + "".join(
+        return "".join(f'<i class="k-{k}" style="flex:{sum(1 for t in ts if t["k"] == k)}" title="{sum(1 for t in ts if t["k"] == k)} {k}"></i>' for k in KO if any(t["k"] == k for t in ts))
+    epic_list = f'<li><button type="button" data-epic="" aria-pressed="false"><span class="en">All epics</span><span class="ec">{sum(len(v) for v in epics.values())}</span><span class="eb">{bar([t for v in epics.values() for t in v])}</span></button></li>' + "".join(
         f'<li><button type="button" data-epic="{esc(e)}" aria-pressed="false"><span class="en">{esc(e)}'
         f'{(" <span class=small>(proposed)</span>" if all(t["proposed"] for t in epics[e]) else " <span class=small>(partly proposed)</span>") if any(t["proposed"] for t in epics[e]) else ""}</span>'
         f'<span class="ec">{len(epics[e])}</span><span class="eb">{bar(epics[e])}</span></button></li>' for e in epic_names)
+    def qpos(n):
+        return (f'<br><span class="qpos" title="Position {rank[n] + 1} in the queue\'s priority order">#{rank[n] + 1}</span>' if n in rank else "")
+    def xbadge(x):
+        tip = f'{x["e"]}: {x["name"]}. Done when: {x["done"]} Spend: {x["spend"]}.' + (f' After {", ".join(x["after"])}.' if x["after"] else "")
+        return f' <span class="xbadge" title="{esc(tip)}">Experiment {x["e"]}</span>'
     def brow(t):
         cs = need_by.get(t["n"], [])
         tip = "\n".join(c["action"] + " (why you: " + c["why"] + ")" for c in cs)
         mark = (' <span class="jneed" title="' + esc(tip) + '">Needs you</span>') if cs else ""
+        if t.get("sent_back"):
+            mark += f' <span class="sentback" title="{esc("Steven sent it back: " + t["sent_back"])}">Sent back</span>'
+        if t["n"] in exp_of:
+            mark += xbadge(exp_of[t["n"]])
         est = f'<span title="{esc(t["est"])}">{esc(clip(t["est"], 70))}</span>' if t["est"] else '<span class="small">not estimated</span>'
-        return (f'<tr class="trow{" needyou" if cs else ""}" data-epic="{esc(t["epic"])}" data-k="{t["k"]}" data-task="{t["n"]}" aria-expanded="false"><td class="num">T{t["n"]}</td>'
+        return (f'<tr class="trow{" needyou" if cs else ""}" id="T{t["n"]}" data-epic="{esc(t["epic"])}" data-k="{t["k"]}" data-task="{t["n"]}" aria-expanded="false"><td class="num">T{t["n"]}{qpos(t["n"])}</td>'
                 f'<td><button type="button" class="xpand" aria-label="Expand task {t["n"]}">&#9656;</button><span title="{esc(clip(t["status"], 300))}">{esc(t["title"])}</span>{mark}'
                 f'{"<br><span class=prop>epic proposed: " + esc(t["epic"]) + "</span>" if t["proposed"] else ""}</td>'
                 f'<td>{chip(t["k"])}</td><td class="stl">{esc(clip(t["owner"], 60)) or "<span class=small>none named</span>"}</td><td class="stl">{est}</td>'
                 f'<td class="acts"><button type="button" class="kbtn" data-act="playtest" data-task="{t["n"]}" data-title="{esc(t["title"])}">Playtest</button>'
                 f'<button type="button" class="kbtn" data-act="review" data-task="{t["n"]}" data-title="{esc(t["title"])}">Review</button></td></tr>')
-    board_rows = "".join(brow(t) for t in board_tasks)
+    def xrow(x):
+        t = x["t"]
+        k = t["k"] if t else "blocked"
+        rep = sorted(r for r in reports if t and re.match(rf"{t['n']}-", r))
+        detail = (f'{x["e"]}: {x["name"]}\nOwner: {x["owner"]}' + (f"; judged by {x['judges']}" if x["judges"] else "") +
+                  f'\nInputs: {x["input"]}\nDone when: {x["done"]}\nSpend: {x["spend"]}' + (f'\nAfter: {", ".join(x["after"])}' if x["after"] else "") +
+                  f'\nSource: docs/aaa-workflow-plan.md line {x["line"]}, section 4' +
+                  (f"\nTask: T{t['n']}, {t['status']}" if t else "\nNo queue task yet.") + (f"\nResults: {', '.join(rep)}" if rep else ""))
+        res = (f'<br><span class="small">Results: {esc(", ".join(rep[:3]))}</span>' if rep else "")
+        return (f'<tr class="trow xrow" data-epic="{esc(t["epic"] if t else "AAA pipeline")}" data-k="{k}"' + (f' data-task="{t["n"]}"' if t else "") +
+                f' data-detail="{esc(detail)}" aria-expanded="false"><td class="num">{x["e"]}' + (f'<br><span class="small">T{t["n"]}</span>' if t else "") + '</td>'
+                f'<td><button type="button" class="xpand" aria-label="Expand experiment {x["e"]}">&#9656;</button><span title="{esc("Done when: " + x["done"])}">{esc(x["name"])}</span>'
+                f' <span class="xbadge">Experiment</span>{res}</td><td>{chip(k) if t else "<span class=small>no task yet</span>"}</td>'
+                f'<td class="stl">{esc(clip(x["owner"], 60))}</td><td class="stl"><span title="{esc(x["spend"])}">Spend: {esc(clip(x["spend"], 50))}</span></td><td class="acts"></td></tr>')
+    x_rows = [x for x in exps if not x["t"] or x["t"]["k"] not in BOARD_K]
+    board_rows = "".join(brow(t) for t in board_tasks) + "".join(xrow(x) for x in x_rows)
     first_epic = epic_names[0] if epic_names else ""
     done_tasks = [t for t in tasks if t["k"] == "done"]
     archive = "".join(row(t) for t in done_tasks)
-    dec_html = "".join(f"<li>{esc(re.sub(r'[*`]', '', d))[:420]}</li>" for d in reversed(decisions))
     thead = '<thead><tr><th>ID</th><th>Epic</th><th>Task</th><th>State</th><th>Estimate (time, cost)</th><th>Status line</th></tr></thead>'
     n_est = sum(1 for t in open_tasks if t["est"])
 
@@ -254,15 +287,13 @@ def main():
 <div class="board"><ul class="epics" role="group" aria-label="Epics">{epic_list}</ul>
 <div class="bright"><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
 <div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th><th>Actions</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div>
-<p class="small"><span class="jneed">Needs you</span> marks every task with something for you (hover it for what and why; the Jobs line above lists the rest). Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest launches a build named in the task's reports (or the latest main build) when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p>
+<p class="small"><span class="jneed">Needs you</span> marks every item with something for you (hover it for what and why); items that are not tasks (Steven-only items, decisions, spend, held runs, blocked sources) are under <b>Decisions</b>. <span class="qpos">#3</span> is a task's position in the queue's priority order. Experiments from the workflow plan are cards under their epic. Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest launches a build named in the task's reports (or the latest main build) when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p>
 {f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}</section>
 <div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{jn["count"]}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
-<section id="experiments"><h2>Experiments</h2><p class="small">The AAA PBR experiments from the engine's workflow plan (<code>docs/aaa-workflow-plan.md</code>), each with a done test and a spend cap Steven approves. State from the queue. Order: <a href="engine/pipeline.html#order">Pipeline</a>.</p><ul class="exps">{exp_html}</ul></section>
-<section id="build"><h2>Engine build order</h2><p class="small">A step counts as done when its report is in the engine repo's <code>reports/</code>.</p><ol class="steps">{steps_html}</ol></section>
-<section id="standards"><h2>Standards</h2><p class="small">From the workflow plan. Every later asset is judged against them; Steven approves each.</p><div class="tablewrap"><table class="t"><thead><tr><th>#</th><th>Standard</th><th>Owner</th><th>What it fixes</th><th>State</th></tr></thead><tbody>{std_html}</tbody></table></div></section>
+<section id="standards"><h2>Standards <span class="cnt">{len(plan_table("S"))}</span></h2><p class="small">From the workflow plan (<code>docs/aaa-workflow-plan.md</code>, section 2): every later asset is judged against them, and Steven approves each. Per standard: what it requires, where it is written, the measured value against its bar, its status (passing, failing or unmeasured), the last check, and the tasks and experiments it gates.</p>{std_note}
+<div class="tablewrap"><table class="t std"><thead><tr><th>#</th><th>Standard</th><th>Requires</th><th>Source</th><th>Measured vs bar</th><th>Status</th><th>Last check</th><th>Gates</th></tr></thead><tbody>{std_rows}</tbody></table></div></section>
 <section id="archive"><details><summary><h2>Archive <span class="cnt">{len(done_tasks)} done</span></h2></summary>
 <div class="tablewrap"><table class="t">{thead}<tbody>{archive}</tbody></table></div></details></section>
-<section id="decisions"><h2>Latest decisions</h2><ul class="dec">{dec_html}</ul></section>
 <p class="small">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
     script = """<style>
 .band-in{padding:8px 28px 10px}.band h1{font-size:30px;max-width:none}.seam{height:8px}
@@ -290,9 +321,9 @@ main#main-content{padding-top:10px}
 </style><script>
 (function(){
 var eb=[].slice.call(document.querySelectorAll('#alltasks ul.epics button')),bs=[].slice.call(document.querySelectorAll('#alltasks .filters button')),
-    rs=[].slice.call(document.querySelectorAll('#tasks tbody tr')),ep=null,k=null;
+    rs=[],ep=null,k=null;   // rows are read on each draw: Jobs adds the Decisions rows live
 function m(r,x){return x==='needyou'?r.classList.contains('needyou'):r.dataset.k===x}
-function draw(){rs.forEach(function(r){r.hidden=(ep&&r.dataset.epic!==ep)||(k&&!m(r,k));
+function draw(){rs=[].slice.call(document.querySelectorAll('#tasks tbody tr.trow'));rs.forEach(function(r){r.hidden=(ep&&r.dataset.epic!==ep)||(k&&!m(r,k));
   var n=r.nextElementSibling; if(n&&n.classList.contains('detrow')) n.hidden=r.hidden;});
   eb.forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.epic||null)===ep))});
   bs.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k));
@@ -310,7 +341,8 @@ document.getElementById('tasks').addEventListener('click',function(ev){if(ev.tar
   if(n&&n.classList.contains('detrow')){ n.remove(); r.setAttribute('aria-expanded','false'); return; }
   n=document.createElement('tr'); n.className='detrow'; n.innerHTML='<td colspan="6"><div class="kdet"></div></td>'; r.after(n);
   r.setAttribute('aria-expanded','true');
-  if(window.kmAct) window.kmAct.detail(r.dataset.task, n.querySelector('.kdet'));
+  if(r.dataset.detail&&!r.dataset.task){ var p=document.createElement('p'); p.className='ndet'; p.textContent=r.dataset.detail; n.querySelector('.kdet').appendChild(p); }
+  else if(window.kmAct) window.kmAct.detail(r.dataset.task, n.querySelector('.kdet'));
   else n.querySelector('.kdet').textContent='Task details need the view server.';});
 var saved=null;try{saved=localStorage.kmEpic}catch(e){}
 ep=(saved!=null&&(saved===''||eb.some(function(b){return b.dataset.epic===saved})))?(saved||null):(FIRST||null);draw();

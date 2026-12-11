@@ -35,9 +35,25 @@ EPICS_PROPOSED = {
 EPIC_PROPOSED_OF = {n: e for e, ns in EPICS_PROPOSED.items() for n in ns}
 
 
+SENT_BACK = re.compile(r"Steven, sent back \(dashboard, (\d{4}-\d\d-\d\d)[^)]*\): (.*)")
+
+
+def sent_back(status, body):
+    """The reason of Steven's latest send-back, while it still stands: the task's Status line carries no later date
+    (a builder who redoes the work writes a new dated Status). None when nothing was sent back, or it was redone."""
+    sb = SENT_BACK.findall(body)
+    if not sb:
+        return None
+    when, why = sb[-1]
+    dates = re.findall(r"\d{4}-\d\d-\d\d", status)
+    return None if dates and max(dates) > when else why.strip()
+
+
 def classify(status, body):
     s = status.lower()
     accepted = bool(re.search(r"^\s*-?\s*Accepted:\s*Steven", body, re.M))
+    if s.startswith("done") and not accepted and sent_back(status, body) is not None:
+        return "ready"   # sent back by Steven (dashboard): back with its builder, no longer awaiting acceptance
     if s.startswith("done"):
         if "superseded" in s or "by integrator" in s:
             return "done"
@@ -76,7 +92,8 @@ def parse_queue(text):
         # A task's own "- Estimate:" line, or the latest "  - Estimate (who, date):" line in its notes.
         es = re.findall(r"^\s*- Estimate(?: \([^)]*\))?: (.*)$", body, re.M)
         tasks.append({"n": n, "title": title, "status": status, "epic": epic, "k": classify(status, body),
-                      "est": es[-1].strip() if es else "", "proposed": proposed, "owner": ow.group(1).strip() if ow else ""})
+                      "est": es[-1].strip() if es else "", "proposed": proposed, "owner": ow.group(1).strip() if ow else "",
+                      "sent_back": sent_back(status, body)})
     dec = re.findall(r"^- (?:\*\*)?(?:2026-\d\d-\d\d|[A-Z][^.]*\(Steven, chat 2026-\d\d-\d\d\)).*$", text, re.M)
     return tasks, dec[-6:]
 
