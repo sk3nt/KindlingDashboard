@@ -27,6 +27,30 @@ STEPS = [
     (9, "Work repo and one-click merge into main", "step9"),
     (10, "Production agents, then judges, then the watcher", "step10"),
 ]
+LOCK_API = "http://127.0.0.1:8771/api/locks"   # Kindling tools/lock_view_server.py on the bench PC (task 107)
+
+
+def lock_panel():
+    """Locks panel (task 107). Live from the bench PC's lock view server when it runs; otherwise the snapshot taken
+    here at build time, labelled as not live. Built away from the bench PC (no lock dir), there is no snapshot."""
+    try:
+        sys.path.insert(0, str(ROOT))
+        from kindling import lockview
+    except Exception as exc:   # engine without task 107: say so rather than show nothing
+        return f'<section id="locks"><h2>Locks</h2><p class="small">No lock view: the engine at {esc(str(ROOT))} has no kindling/lockview.py ({esc(type(exc).__name__)}).</p></section>', ""
+    try:
+        snap = lockview.snapshot()   # None away from the bench PC (no lock dir there)
+    except Exception:
+        snap = None
+    css = "<style>" + lockview.CSS + "</style>"
+    html_ = (f'<section id="locks"><h2>Locks</h2><p class="small">Who holds each shared lock (gpu, unity-work, gaea, ...) and who is '
+             f'waiting, with their own time estimates. Read-only. Live while <code>tools/lock_view_server.py</code> runs on the bench PC; '
+             f'otherwise the snapshot from this build.</p>{css}<div id="kmlocks" class="kml">Loading...</div></section>')
+    js = ("<script>" + lockview.RENDER_JS + lockview.POLL_JS +
+          f"kmLockPoll(document.getElementById('kmlocks'), {json.dumps(LOCK_API)}, {json.dumps(snap)});</script>")
+    return html_, js
+
+
 # Standards S1 to S9 and experiments E1 to E9 come from the engine repo's docs/aaa-workflow-plan.md tables (one source).
 # Experiment state comes from the queue task whose title starts with the experiment number.
 PLAN = ROOT / "docs/aaa-workflow-plan.md"
@@ -178,11 +202,13 @@ def main():
     dec_html = "".join(f"<li>{esc(re.sub(r'[*`]', '', d))[:420]}</li>" for d in reversed(decisions))
     thead = '<thead><tr><th>ID</th><th>Epic</th><th>Task</th><th>State</th><th>Status line</th></tr></thead>'
 
+    locks_html, locks_js = lock_panel()
     body = f"""<p class="lede">Snapshot of the Kindling task queue in git, built from queue commit {esc(commit)}. Claude Code's own status edits stay uncommitted on the PC, so rows it is working on can lag here.</p>
 <p class="small" style="margin:0 0 14px">How a change becomes a build and a merge into main, today and proposed: <a href="dev-builds.html">Builds</a>.</p>
 <div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{len(todo)}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
 <section id="needs"><h2>Needs Steven <span class="cnt">{len(todo)}</span></h2><p class="small">Ranked, from the queue's "Steven's to-do" list. Each line says what to do and why only you can.</p><ul class="needs ntodo">{todo_html}</ul>
 <h3 class="nsub">Queue tasks waiting on you <span class="cnt">{len(needs)}</span></h3><ul class="needs">{needs_html}</ul></section>
+{locks_html}
 <section id="experiments"><h2>Experiments</h2><p class="small">The AAA PBR experiments from the engine's workflow plan (<code>docs/aaa-workflow-plan.md</code>), each with a done test and a spend cap Steven approves. State from the queue. Order: <a href="engine/pipeline.html#order">Pipeline</a>.</p><ul class="exps">{exp_html}</ul></section>
 <section id="build"><h2>Engine build order</h2><p class="small">A step counts as done when its report is in the engine repo's <code>reports/</code>.</p><ol class="steps">{steps_html}</ol></section>
 <section id="standards"><h2>Standards</h2><p class="small">From the workflow plan. Every later asset is judged against them; Steven approves each.</p><div class="tablewrap"><table class="t"><thead><tr><th>#</th><th>Standard</th><th>Owner</th><th>What it fixes</th><th>State</th></tr></thead><tbody>{std_html}</tbody></table></div></section>
@@ -195,7 +221,7 @@ def main():
     script = """<script>
 var bs=[].slice.call(document.querySelectorAll('.filters button')),rs=[].slice.call(document.querySelectorAll('#tasks tbody tr'));
 bs.forEach(function(b){b.addEventListener('click',function(){var on=b.getAttribute('aria-pressed')!=='true';bs.forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed',on?'true':'false');rs.forEach(function(r){r.hidden=on&&r.dataset.k!==b.dataset.k})})});
-</script>"""
+</script>""" + locks_js
     S.write("dev-dashboard.html", body, scripts=script, do_lift=True)
     summary = {"commit": commit, "todo": [{"kind": k, "what": w} for k, w, _ in todo], "needs": [{"n": t["n"], "title": t["title"], "k": t["k"]} for t in needs],
                "counts": counts, "total": total}
