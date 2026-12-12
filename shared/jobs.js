@@ -336,6 +336,42 @@ var kmJobs = (function(){
       (off.length?'<span class="tl-off">'+esc(off.join(' · '))+'</span>':'')+'<span><i class="sw act"></i>ran so far</span><span><i class="sw fc"></i>forecast</span><span><i class="sw wait"></i>waiting</span><span><i class="sw over"></i>over estimate</span>'+(past.length?'<span><i class="sw pastrun"></i>runner job (actual)</span>':'')+'</div>';
     return h+'<p class="small jsrc">One lane per agent, named as lock.py --by names it. Past bars are the job runner\'s jobs from logs/events.jsonl; lock holds are not logged, so a lock run shows from its start. Hover a bar for its details.</p></section>';
   }
+  // Branches and where their builds are, below the playtest asks (Steven 2026-12-12). From /api/branches: git for the
+  // branch, head and ahead/behind game main; the checkout's Builds folder for the newest build. Information only:
+  // Play stays on the ask card above, and only a current ask has one.
+  var BR=null, brAt=0, brBusy=false;
+  function loadBranches(force){
+    if(brBusy || (!force && BR && Date.now()-brAt<120000) || !live) return;
+    brBusy=true; fetch(base+'/api/branches',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      .then(function(j){ BR=j; brAt=Date.now(); }).catch(function(e){ BR={error:String(e.message||e)}; brAt=Date.now(); })
+      .then(function(){ brBusy=false; var x=document.getElementById('jbranches'); if(x) x.outerHTML=branchesHtml(); });
+  }
+  function brWatch(){ if(document.body.dataset.page==='playtests') loadBranches(false); }
+  function branchesHtml(){
+    var h='<section class="wf-card" id="jbranches" data-pg="playtests"><h3>Branches and their builds'+(BR&&BR.rows?' <span class="cnt">'+BR.rows.length+'</span>':'')+'</h3>';
+    if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>';
+    if(!BR) return h+'<p class="small">Reading git and the Builds folders…</p></section>';
+    if(BR.error) return h+'<div class="jblocked"><b>Blocked:</b> branches unreadable: '+esc(BR.error)+'</div></section>';
+    h+='<p class="small">Every game checkout on this PC: the game itself and each Kindling copy. Ahead and behind are counted against game main '+esc(BR.game_main)+'. A build is the newest player in the checkout\'s Builds folder. Information only: Play is on the ask card above, and only where a task asks.</p>';
+    h+='<div class="wf-qt-wrap"><table class="wf-qt wf-br"><thead><tr><th>Branch</th><th>Head</th><th>Newest build</th><th>Playtest</th></tr></thead><tbody>';
+    BR.rows.forEach(function(r){
+      var b=r.build, rel;
+      if(r.ahead==null) rel='<span class="jna">not from game main\'s history</span>';
+      else if(r.merged) rel='<span class="wf-pill fr">merged</span> '+(r.behind?r.behind+' behind main':'at main');
+      else rel='<b>'+r.ahead+'</b> ahead, '+r.behind+' behind main';
+      h+='<tr'+(b?'':' class="nob"')+'><td><b class="mono">'+esc(r.branch||('detached at '+r.head))+'</b><br><span class="small">'+esc(r.repo)+'</span>'+
+        (r.task?'<br><a href="#T'+esc(r.task)+'" class="small">Task '+esc(r.task)+'</a>':'<br><span class="small jna">task not named in the queue</span>')+'</td>'+
+        '<td><span class="mono" title="'+esc(r.head_subject)+'">'+esc(r.head)+'</span><br><span class="small">'+esc(ago(r.head_time))+'</span><br><span class="small">'+rel+'</span></td>';
+      if(!b) h+='<td><span class="jna">no build</span></td>';
+      else h+='<td><span class="mono path" title="'+esc(b.folder)+'">'+esc(b.where)+(r.repo==='game'?' <span class="small">(game)</span>':'')+'</span><br><span class="small">'+esc(b.exe)+' · built '+esc(hm(b.built))+' · '+(b.commit?'from '+esc(b.commit):'commit not recorded')+(r.builds>1?' · '+r.builds+' builds in this checkout':'')+'</span><br>'+
+        (b.stale?'<span class="wf-flag stop">stale</span> ':'<span class="wf-pill fr">current</span> ')+'<span class="small">'+esc(b.why)+'</span></td>';
+      h+='<td>'+(r.ask_task?'<a class="toask" href="#/playtests" data-j="toask">Asked: task '+esc(r.ask_task)+', play it above</a>':
+        r.ask_task_other_build?'<span class="small">Task '+esc(r.ask_task_other_build)+' asks for another build</span>':'<span class="small jna">No ask</span>')+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+    if(BR.not_git&&BR.not_git.length) h+='<p class="small jsrc">Not git checkouts, so not listed: '+esc(BR.not_git.join(', '))+'.</p>';
+    return h+'<p class="small jsrc">From git and the Builds folders, read '+esc(hm(BR.at))+' (refreshed every 2 min on this page). Builds carry no commit stamp: a folder named for a commit (main-d5b4fc1) counts as one; otherwise a build is stale when the branch head was committed after it was built.</p></section>';
+  }
   function liveOnly(t, id){ return '<section class="jpart wf-card"'+(id?' id="'+id+'"':'')+(id==='jplay'?' data-pg="dashboard playtests"':'')+'><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>'; }
 
   function render(){
@@ -346,7 +382,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast;
-    var centre = statsHtml(n, ct) + slimHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + (M ? runsHtml(M) : '');
+    var centre = statsHtml(n, ct) + slimHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
     if(elT) elT.innerHTML = top; else side = top + side;
@@ -369,7 +405,7 @@ var kmJobs = (function(){
 
   function refresh(){
     return fetch(base+'/api/jobs', {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-      .then(function(j){ live=true; data=j; if(!busy()) render(); })
+      .then(function(j){ live=true; data=j; if(!busy()) render(); brWatch(); })
       .catch(function(){ live=false; if(snap){ data=snap; render(); } else el.innerHTML='<p class="jsnap">Not live, and this page has no snapshot.</p>'; });
   }
 
@@ -417,6 +453,8 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.addEventListener('click', onClick);
     var tb=document.getElementById('tasks'); if(tb) tb.addEventListener('click', onClick, true); el.addEventListener('change', keep);
     refresh(); timer=setInterval(refresh, 15000);
+    addEventListener('hashchange', function(){ setTimeout(brWatch, 0); }); setInterval(brWatch, 15000); setTimeout(brWatch, 1500);
+    el.addEventListener('click', function(ev){ var a=ev.target.closest&&ev.target.closest('[data-j=toask]'); if(!a) return; ev.preventDefault(); var c=document.getElementById('jplay'); if(c) c.scrollIntoView({behavior:'smooth'}); });
   }
   return {init:init, refresh:refresh};
 })();

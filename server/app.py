@@ -191,6 +191,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"token": dashactions.TOKEN})
         elif path == "/api/jobs":
             self._json(200, jobs_payload())
+        elif path == "/api/branches":
+            self._json(200, jobs.branches())
         elif path == "/api/thread":
             try:
                 self._json(200, {"thread": jobs.thread((q.get("target") or [""])[0])})

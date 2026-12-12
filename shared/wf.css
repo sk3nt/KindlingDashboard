@@ -362,3 +362,10 @@ body.wf[data-page=queue] #jbench{grid-row:1/7}
 .wf-tl{overflow:hidden}
 .wf-tl .bar em.out{left:calc(100% + 6px)}
 .wf-tl .bar.over em.out{color:#a42626}
+/* Branches and their builds, on the Playtests page */
+.wf-br td{white-space:normal!important}
+.wf-br .mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.wf-br .path{overflow-wrap:anywhere}
+.wf-br tr.nob td{color:var(--wf-soft)}
+.wf-br a.toask{font-weight:600;color:#a8400f}
+.wf-br th:nth-child(1){width:24%}.wf-br th:nth-child(2){width:16%}.wf-br th:nth-child(4){width:13%}

@@ -400,3 +400,36 @@ def test_forecast_follows_lock_order_and_never_guesses(dash):
     after = [x for x in f["items"] if x["resource"] == "unity-work"][1]
     assert after["start"] == iso(0) and after["earliest"] and not gpu[1]["earliest"]  # behind an overrun: earliest possible
     assert f["items"][f["next"]]["agent"] == "ivar"                                   # the overrun one has no known end
+
+
+def test_branches_from_git_and_builds_folders(dash, monkeypatch):
+    import subprocess
+    def git(repo, *a, date="2026-12-12T10:00:00+00:00"):
+        env = dict(os.environ, GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
+        return subprocess.run(["git", "-C", str(repo), "-c", "safe.directory=*", "-c", "user.name=t", "-c", "user.email=t@t",
+                               "-c", "commit.gpgsign=false", *a], check=True, capture_output=True, text=True, env=env).stdout.strip()
+    game = dash["game"]
+    git(game, "init", "-q", "-b", "main"); (game / "a.txt").write_text("1"); git(game, "add", "a.txt"); git(game, "commit", "-qm", "one")
+    first = git(game, "rev-parse", "--short=7", "HEAD")
+    (game / "Builds" / f"main-{first}").mkdir(); (game / "Builds" / f"main-{first}" / "Game.exe").write_bytes(b"MZ")
+    (game / "a.txt").write_text("2"); git(game, "commit", "-qam", "two")                 # main moved past its build
+    copies = dash["root"] / "copies"; copies.mkdir()
+    c1, c2 = copies / "c1", copies / "c2"
+    git(dash["root"], "clone", "-q", str(game), str(c1)); git(dash["root"], "clone", "-q", str(game), str(c2))
+    git(c1, "checkout", "-qb", "x/5-thing"); (c1 / "b.txt").write_text("b"); git(c1, "add", "b.txt"); git(c1, "commit", "-qm", "work")
+    bf = c1 / "Builds" / "try-1"; bf.mkdir(parents=True); (bf / "Try.exe").write_bytes(b"MZ")
+    os.utime(bf / "Try.exe", (datetime(2026, 12, 12, 11, tzinfo=timezone.utc).timestamp(),) * 2)  # built 11:00
+    (c1 / "b.txt").write_text("c"); git(c1, "commit", "-qam", "more", date="2026-12-12T12:00:00+00:00")    # head 12:00
+    (copies / "notgit").mkdir()
+    monkeypatch.setattr(jobs, "playtests", lambda sources=None: [{"task": 5, "build": {"exe": str(bf / "Try.exe")}}])
+    d = jobs.branches(force=True)
+    rows = {r["repo"]: r for r in d["rows"]}
+    g = rows["game"]
+    assert g["branch"] == "main" and g["merged"] and g["build"]["commit"] == first and g["build"]["stale"]
+    assert "1 commit past" in g["build"]["why"]
+    r1 = rows["copies/c1"]
+    assert r1["branch"] == "x/5-thing" and r1["ahead"] == 2 and r1["behind"] == 0 and not r1["merged"] and r1["task"] == "5"
+    assert r1["build"]["commit"] == "" and r1["build"]["stale"] and r1["build"]["where"].replace("\\", "/") == "copies/c1/Builds/try-1"
+    assert r1["ask_task"] == 5
+    assert rows["copies/c2"]["build"] is None and rows["copies/c2"]["behind"] == 0 and rows["copies/c2"]["merged"] and rows["copies/c2"]["ask_task"] is None
+    assert "notgit" in d["not_git"]

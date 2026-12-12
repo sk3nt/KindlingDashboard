@@ -785,3 +785,134 @@ def forecast(view: dict | None = None, now: datetime | None = None, past_hours: 
         x["end_unknown"] = x["end"] is None
     return {"at": _iso(now), "items": items, "past": past, "next": nxt, "past_hours": past_hours,
             "day_end": _iso(day_end), "hard_stop": _iso(stop), "sources": srcs}
+
+
+# --- Branches and their builds (Steven 2026-12-12: "the playtests main page, show branches and where current playtest
+# builds exist, below the top section asking for feedback on a specific playtest") ------------------------------------
+# One row per checkout: the game itself (its main) and each Kindling copy that is a git checkout. Everything comes from
+# git (branch, head, ahead/behind game main) and the checkout's own Builds folder (newest player .exe). Builds carry no
+# commit stamp; a folder name that names a commit of that repo (main-d5b4fc1) counts as one, otherwise the commit is
+# "not recorded" and staleness is judged by time: the branch head committed after the build was made.
+_BR_CACHE: dict = {}
+BRANCH_CACHE_S = 120
+
+
+def _git(repo: Path, *args, timeout: int = 20) -> str:
+    import subprocess
+    r = subprocess.run(["git", "-C", str(repo), "-c", "safe.directory=*", *args], capture_output=True, text=True,
+                       timeout=timeout)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def _newest_build(repo: Path) -> tuple[dict | None, int]:
+    b, best, n = repo / "Builds", None, 0
+    if not b.is_dir():
+        return None, 0
+    for d in b.iterdir():
+        if not d.is_dir():
+            continue
+        exes = [e for e in d.glob("*.exe") if "crash" not in e.name.lower()]
+        if not exes:
+            continue
+        n += 1
+        e = max(exes, key=lambda p: p.stat().st_mtime)
+        c = {"folder": str(d), "exe": str(e), "mtime": e.stat().st_mtime}
+        if best is None or c["mtime"] > best["mtime"]:
+            best = c
+    return best, n
+
+
+def _branch_task(branch: str, copy: str, tasks: list, bodies: dict) -> str | None:
+    """The task a checkout belongs to: the number in the branch name (rasmus/96-urt) if that task exists, else the
+    newest task naming the branch, else the newest naming the copy folder (copies/animmain). None when nothing says."""
+    have = {str(t["n"]) for t in tasks}
+    newest = lambda ns: str(max(ns, key=lambda n: int(re.sub(r"\D", "", str(n)) or 0)))
+    m = re.search(r"(?:^|/)(\d{1,3})-", branch or "")
+    if m and m.group(1) in have:
+        return m.group(1)
+    if branch and branch not in ("main", "master"):
+        hits = [t["n"] for t in tasks if branch in bodies.get(t["n"], "")]
+        if hits:
+            return newest(hits)
+    if copy:
+        pat = re.compile(r"copies[\\/]" + re.escape(copy) + r"\b")
+        hits = [t["n"] for t in tasks if pat.search(bodies.get(t["n"], ""))]
+        if hits:
+            return newest(hits)
+    return None
+
+
+def branches(now: float | None = None, force: bool = False) -> dict:
+    import time
+    now = now or time.time()
+    if not force and _BR_CACHE.get("at") and now - _BR_CACHE["at"] < BRANCH_CACHE_S:
+        return _BR_CACHE["data"]
+    sources: list = []
+    _, tasks, bodies = queue(sources)
+    game = dashactions.GAME_ROOT
+    gm = _git(game, "rev-parse", "main")
+    asks = {}
+    try:
+        for p in playtests(sources):
+            asks[str(Path(p["build"]["exe"]).parent).lower()] = p["task"]
+            asks.setdefault("task:" + str(p["task"]), p["task"])
+    except Exception as exc:                                   # the rows still show; the ask link is what is lost
+        sources.append(_src("playtest asks", root() / "handover/queue", False, f"unreadable: {exc}"))
+    repos = [("game", game)]
+    copies = jobview.shared_root() / "copies"
+    skipped = []
+    if copies.is_dir():
+        for d in sorted(p for p in copies.iterdir() if p.is_dir()):
+            if (d / ".git").exists():
+                repos.append((f"copies/{d.name}", d))
+            else:
+                skipped.append(d.name)
+    rows = []
+    for label, repo in repos:
+        head = _git(repo, "rev-parse", "HEAD")
+        if not head:
+            skipped.append(label)
+            continue
+        br = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+        row = {"repo": label, "path": str(repo), "branch": br if br and br != "HEAD" else "", "head": head[:9],
+               "head_time": _git(repo, "log", "-1", "--format=%cI", "HEAD"), "head_subject": _git(repo, "log", "-1", "--format=%s", "HEAD")[:120]}
+        ab = _git(repo, "rev-list", "--left-right", "--count", f"HEAD...{gm}") if gm else ""
+        if ab:
+            a, b = (int(x) for x in ab.split())
+            row.update(ahead=a, behind=b, merged=(a == 0))
+        else:
+            row.update(ahead=None, behind=None, merged=None)
+        row["task"] = _branch_task(row["branch"], label.split("/", 1)[1] if label.startswith("copies/") else "", tasks, bodies)
+        bld, nb = _newest_build(repo)
+        row["builds"] = nb
+        if bld:
+            name = Path(bld["folder"]).name
+            m = re.search(r"\b([0-9a-f]{7,10})\b", name)
+            commit = m.group(1) if m and _git(repo, "rev-parse", "--verify", "--quiet", m.group(1) + "^{commit}") else ""
+            built = datetime.fromtimestamp(bld["mtime"]).astimezone()
+            ht = _ts(row["head_time"])
+            if commit:
+                full = _git(repo, "rev-parse", commit)
+                moved = int(_git(repo, "rev-list", "--count", f"{full}..HEAD") or 0) if full != head else 0
+                stale, why = moved > 0, (f"the branch head is {moved} commit{'s' if moved != 1 else ''} past this build" if moved else "built from the branch head")
+            else:
+                stale = bool(ht and ht > built)
+                why = ("the branch head was committed after this build" if stale else
+                       "built after the branch head was committed (commit not recorded)")
+            try:
+                rel = str(Path(bld["folder"]).relative_to(repo if label == "game" else jobview.shared_root()))
+            except ValueError:
+                rel = str(Path(bld["folder"]))
+            row["build"] = {"folder": str(bld["folder"]), "where": rel, "exe": Path(bld["exe"]).name, "built": built.isoformat(timespec="minutes"),
+                            "commit": commit, "stale": stale, "why": why}
+            row["ask_task"] = asks.get(str(bld["folder"]).lower())
+        else:
+            row["build"], row["ask_task"] = None, None
+        if not row["ask_task"] and row["task"] and ("task:" + row["task"]) in asks:
+            row["ask_task_other_build"] = row["task"]
+        rows.append(row)
+    rows.sort(key=lambda r: (r["repo"] != "game", -(datetime.fromisoformat(r["build"]["built"]).timestamp() if r["build"] else 0)))
+    data = {"rows": rows, "game_main": gm[:9], "not_git": skipped, "sources": sources,
+            "at": datetime.now().astimezone().isoformat(timespec="seconds")}
+    _BR_CACHE.update(at=now, data=data)
+    return data
