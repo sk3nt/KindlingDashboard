@@ -421,3 +421,6 @@ body.wf[data-page=decisions] #tasks td:nth-child(3),body.wf[data-page=decisions]
 .wf-done .nx.t-task{background:#e8f0fb;color:#1f4f99}
 .wf-hist td,.wf-hist th{white-space:nowrap}
 .wf-done .nx{white-space:normal;max-width:100%}
+/* Ask badge on Branches (Steven 2026-12-12) */
+.wf-ask{display:inline-block;font:800 11.5px/1.7 "Archivo",system-ui,sans-serif;background:#fde9de;color:#a8400f;border:1px solid #f5c3a6;border-radius:6px;padding:0 7px;text-decoration:none;white-space:nowrap;align-self:start}
+a.wf-ask:hover{background:#fbd9c6}

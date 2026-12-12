@@ -1029,6 +1029,41 @@ def _branch_task(branch: str, copy: str, tasks: list, bodies: dict) -> str | Non
     return None
 
 
+def _playtest_records(sources: list) -> tuple[list, dict]:
+    """Play launches from the dashboard (dashboard.action playtest, launched or queued) in time order, and the latest
+    score per task (score events, with the time)."""
+    launches, scores = [], {}
+    for e in _read_events(sources):
+        p = e.get("payload") or {}
+        if e.get("type") == "dashboard.action" and p.get("action") == "playtest" and p.get("result") in ("launched", "queued for the gpu lock") and p.get("exe"):
+            launches.append({"ts": e.get("ts"), "exe": p["exe"], "task": str(p.get("task") or ""), "result": p.get("result")})
+        elif e.get("type") == "score" and p.get("task"):
+            scores[str(p["task"])] = {"ts": e.get("ts"), "fun": p.get("fun"), "look": p.get("look"), "note": p.get("note") or "",
+                                      "played": p.get("played") or ""}
+    return launches, scores
+
+
+def _latest_playtest(repo: Path, task: str, launches: list, scores: dict, newest_folder: str | None) -> dict | None:
+    """This checkout's latest playtest from the records (Steven 2026-12-12: "list latest playtests, even if there's no
+    ask"): the newest Play launch of a build inside it, with that task's score if given after the launch; or, with no
+    launch, a score for the branch's task played elsewhere. None when nothing records one."""
+    root_s = str(repo).lower().rstrip("\\/") + "\\"
+    mine = [l for l in launches if str(l["exe"]).lower().replace("/", "\\").startswith(root_s)]
+    if mine:
+        l = mine[-1]; sc = scores.get(l["task"])
+        if sc and (_ts(sc["ts"]) or datetime.min.replace(tzinfo=timezone.utc)) < (_ts(l["ts"]) or datetime.min.replace(tzinfo=timezone.utc)):
+            sc = None
+        folder = str(Path(l["exe"]).parent)
+        return {"played": l["ts"], "how": "Play on the dashboard" + (" (queued for the gpu)" if l["result"] != "launched" else ""),
+                "task": l["task"], "build": Path(folder).name, "exe": Path(l["exe"]).name,
+                "newest": bool(newest_folder) and folder.lower() == str(newest_folder).lower(), "score": sc}
+    sc = scores.get(task) if task else None
+    if sc:
+        return {"played": sc["ts"], "how": "scored, played elsewhere" if sc.get("played") == "elsewhere" else "scored",
+                "task": task, "build": "", "exe": "", "newest": None, "score": sc}
+    return None
+
+
 def branches(now: float | None = None, force: bool = False) -> dict:
     import time
     now = now or time.time()
@@ -1045,6 +1080,7 @@ def branches(now: float | None = None, force: bool = False) -> dict:
             asks.setdefault("task:" + str(p["task"]), p["task"])
     except Exception as exc:                                   # the rows still show; the ask link is what is lost
         sources.append(_src("playtest asks", root() / "handover/queue", False, f"unreadable: {exc}"))
+    launches, scores = _playtest_records(sources)
     repos = [("game", game)]
     copies = jobview.shared_root() / "copies"
     skipped = []
@@ -1097,6 +1133,7 @@ def branches(now: float | None = None, force: bool = False) -> dict:
             row["build"], row["ask_task"] = None, None
         if not row["ask_task"] and row["task"] and ("task:" + row["task"]) in asks:
             row["ask_task_other_build"] = row["task"]
+        row["playtest"] = _latest_playtest(repo, row["task"] or "", launches, scores, row["build"]["folder"] if row["build"] else None)
         rows.append(row)
     rows.sort(key=lambda r: (r["repo"] != "game", -(datetime.fromisoformat(r["build"]["built"]).timestamp() if r["build"] else 0)))
     data = {"rows": rows, "game_main": gm[:9], "not_git": skipped, "sources": sources,

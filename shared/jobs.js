@@ -389,8 +389,17 @@ var kmJobs = (function(){
     if(!b) h+='<td><span class="jna">no build</span></td>';
     else h+='<td><span class="mono path" title="'+esc(b.folder)+'">'+esc(b.where)+(r.repo==='game'?' <span class="small">(game)</span>':'')+'</span><br><span class="small">'+esc(b.exe)+' · built '+esc(hm(b.built))+' · '+(b.commit?'from '+esc(b.commit):'commit not recorded')+(r.builds>1?' · '+r.builds+' builds in this checkout':'')+'</span><br>'+
       (b.stale?'<span class="wf-flag stop">stale</span> ':'<span class="wf-pill fr">current</span> ')+'<span class="small">'+esc(b.why)+'</span></td>';
-    return h+'<td>'+(r.ask_task?'<a class="toask" href="#/playtests" data-j="toask">Asked: task '+esc(r.ask_task)+', play it on Playtests</a>':
-      r.ask_task_other_build?'<span class="small">Task '+esc(r.ask_task_other_build)+' asks for another build</span>':'<span class="small jna">No ask</span>')+'</td></tr>';
+    return h+'<td>'+(r.ask_task?'<a class="wf-ask" href="#/playtests" data-j="toask" title="Task '+esc(r.ask_task)+' asks you to play this build: Play is on its ask card">Ask · task '+esc(r.ask_task)+'</a><br>':
+      r.ask_task_other_build?'<span class="small">Task '+esc(r.ask_task_other_build)+' asks for another build</span><br>':'')+ptHtml(r.playtest)+'</td></tr>';
+  }
+  // Latest playtest of a checkout (Steven 2026-12-12: "list latest playtests, even if there's no ask"), from Play
+  // launches and scores in logs/events.jsonl (server: _latest_playtest).
+  function ptHtml(t){
+    if(!t) return '<span class="small jna">never playtested</span>';
+    var sc=t.score, h='<span class="small"><b>'+esc(hm(t.played))+'</b> · '+esc(t.how)+(t.task?' · task '+esc(t.task):'')+'</span>';
+    if(t.build) h+='<br><span class="small mono">'+esc(t.build)+'</span>'+(t.newest===false?' <span class="small jna">(not the newest build)</span>':'');
+    h+='<br>'+(sc?'<span class="small">Fun <b>'+esc(sc.fun)+'</b> · Look <b>'+esc(sc.look)+'</b>'+(sc.note?' · “'+esc(clip(sc.note,120))+'”':'')+'</span>':'<span class="small jna">not scored</span>');
+    return h;
   }
   function brSplit(){
     var R=(BR&&BR.rows)||[], work=R.filter(function(r){ return r.ahead>0; });
@@ -403,8 +412,8 @@ var kmJobs = (function(){
     if(!BR) return h+'</h3><p class="small">Reading git and the Builds folders…</p></section>';
     if(BR.error) return h+'</h3><div class="jblocked"><b>Blocked:</b> branches unreadable: '+esc(BR.error)+'</div></section>';
     var S=brSplit();
-    h+=' <span class="cnt">'+S.work.length+' with work</span></h3><p class="small">Every game checkout on this PC: the game itself and each Kindling copy, latest commit first. Behind and ahead are counted against game main '+esc(BR.game_main)+' (amber from 20 behind, red from 100). A build is the newest player in the checkout\'s Builds folder. Information only: Play is on the ask card on Playtests, and only where a task asks.</p>';
-    var head='<div class="wf-qt-wrap"><table class="wf-qt wf-br"><thead><tr><th>Branch</th><th>Against main</th><th>Head</th><th>Newest build</th><th>Playtest</th></tr></thead><tbody>';
+    h+=' <span class="cnt">'+S.work.length+' with work</span></h3><p class="small">Every game checkout on this PC: the game itself and each Kindling copy, latest commit first. Behind and ahead are counted against game main '+esc(BR.game_main)+' (amber from 20 behind, red from 100). A build is the newest player in the checkout\'s Builds folder. Latest playtest: the newest Play of a build in that checkout, with its Fun and Look if scored afterwards, from logs/events.jsonl. <b>Ask</b> marks a build a task asks you to play now; Play is only on its ask card on Playtests.</p>';
+    var head='<div class="wf-qt-wrap"><table class="wf-qt wf-br"><thead><tr><th>Branch</th><th>Against main</th><th>Head</th><th>Newest build</th><th>Latest playtest</th></tr></thead><tbody>';
     h+=head+S.work.map(brRow).join('')+'</tbody></table></div>';
     if(S.done.length) h+='<details class="wf-bm"><summary class="small">'+S.done.length+' merged, nothing ahead</summary>'+head+S.done.map(brRow).join('')+'</tbody></table></div></details>';
     if(S.other.length) h+='<details class="wf-bm"><summary class="small">'+S.other.length+' not from game main\'s history ('+esc(S.other.map(function(r){ return r.repo; }).join(', '))+')</summary>'+head+S.other.map(brRow).join('')+'</tbody></table></div></details>';
@@ -417,8 +426,11 @@ var kmJobs = (function(){
     if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
     if(!BR||BR.error) return h+'<p class="small">'+(BR?'Blocked: '+esc(BR.error):'Reading git…')+' <a href="#/branches">Branches</a></p></section>';
     var S=brSplit(), asked=(BR.rows||[]).filter(function(r){ return r.ask_task; }), stale=S.work.filter(function(r){ return r.build&&r.build.stale; }).length;
-    h+='<p class="small">'+S.work.length+' branches with work not in main; '+stale+' of them have a stale newest build. <a href="#/branches"><b>All branches and their builds</b></a></p>';
-    if(asked.length) h+='<ul class="wf-bl">'+asked.map(function(r){ return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span>'+(r.ahead!=null?brBehind(r):'')+'<span class="small">'+esc(r.repo)+' · asked by task '+esc(r.ask_task)+(r.build?' · build '+(r.build.stale?'stale':'current'):' · no build')+'</span></a></li>'; }).join('')+'</ul>';
+    var played=(BR.rows||[]).filter(function(r){ return r.playtest; }).sort(function(a,b){ return (tOf(b.playtest.played)||0)-(tOf(a.playtest.played)||0); });
+    h+='<p class="small">'+S.work.length+' branches with work not in main; '+stale+' of them have a stale newest build. '+played.length+' of '+(BR.rows||[]).length+' checkouts have a recorded playtest; the rest were never playtested. <a href="#/branches"><b>All branches and their builds</b></a></p>';
+    if(played.length) h+='<p class="small">Latest playtests:</p><ul class="wf-bl">'+played.slice(0,3).map(function(r){ var t=r.playtest;
+      return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span>'+(r.ask_task?'<span class="wf-ask">Ask</span>':'<span></span>')+'<span class="small">'+esc(r.repo)+' · '+esc(hm(t.played))+(t.task?' · task '+esc(t.task):'')+' · '+(t.score?'Fun '+esc(t.score.fun)+', Look '+esc(t.score.look):'not scored')+'</span></a></li>'; }).join('')+'</ul>';
+    if(asked.length) h+='<p class="small">Asked now:</p><ul class="wf-bl">'+asked.map(function(r){ return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span><span class="wf-ask">Ask · task '+esc(r.ask_task)+'</span><span class="small">'+esc(r.repo)+(r.build?' · build '+(r.build.stale?'stale':'current'):' · no build')+' · '+(r.playtest?'last played '+esc(hm(r.playtest.played)):'never playtested')+'</span></a></li>'; }).join('')+'</ul>';
     else h+='<p class="small">No playtest ask points at a branch build right now.</p>';
     return h+'</section>';
   }

@@ -527,3 +527,20 @@ def test_no_lock_history_says_why(dash):
     dash["events"].write_text("", encoding="utf-8")
     c = jobs.completed()
     assert "coord/116-lock-log" in c["lock_note"] and c["history"]["since"] is None
+
+
+def test_latest_playtest_per_checkout_from_records(tmp_path):
+    repo = tmp_path / "copies" / "anim52"; other = tmp_path / "copies" / "vfx"
+    b1 = repo / "Builds" / "r4" / "Gym.exe"; b2 = repo / "Builds" / "r5" / "Gym.exe"
+    launches = [{"ts": "2026-12-12T07:00:00+00:00", "exe": str(b1), "task": "52", "result": "launched"},
+                {"ts": "2026-12-12T08:00:00+00:00", "exe": str(b2), "task": "52", "result": "launched"}]
+    scores = {"52": {"ts": "2026-12-12T08:30:00+00:00", "fun": 7, "look": 6, "note": "jump lands well", "played": "dashboard"},
+              "91": {"ts": "2026-12-12T09:00:00+00:00", "fun": 4, "look": 5, "note": "", "played": "elsewhere"}}
+    t = jobs._latest_playtest(repo, "52", launches, scores, str(b2.parent))
+    assert t["build"] == "r5" and t["newest"] is True and t["score"]["fun"] == 7
+    old = dict(scores, **{"52": dict(scores["52"], ts="2026-12-12T07:30:00+00:00")})   # scored before the latest Play
+    assert jobs._latest_playtest(repo, "52", launches, old, str(b2.parent))["score"] is None
+    assert jobs._latest_playtest(repo, "52", launches[:1], {}, str(b2.parent))["newest"] is False
+    e = jobs._latest_playtest(other, "91", launches, scores, None)                      # no launch: a score played elsewhere
+    assert e["how"] == "scored, played elsewhere" and e["build"] == ""
+    assert jobs._latest_playtest(other, "", launches, scores, None) is None              # nothing recorded: never playtested
