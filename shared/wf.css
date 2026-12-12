@@ -480,3 +480,15 @@ a.wf-ask:hover{background:#fbd9c6}
 .jj-grey{color:#888}.jj-grey li{margin:2px 0}
 .jj-mini{margin:4px 0 0;padding-left:18px}.jj-mini li{margin:3px 0}
 .jj-play{margin:8px 0}
+/* To unblock progress (Steven 2026-12-12) */
+.uq-g{margin:0 0 18px}.uq-g>h3{margin:14px 0 4px}
+.uq-down{margin:0 0 6px}
+.uq-item{border:1px solid var(--wf-line,#e3e3e3);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:#fff}
+.uq-item.deciding{opacity:.5}
+.uq-q{font-size:14px;line-height:1.45}
+.uq-k{display:inline-block;font:700 11px/1 "Archivo",system-ui,sans-serif;text-transform:uppercase;letter-spacing:.03em;padding:3px 6px;border-radius:5px;background:#eef1f5;color:#445;margin-right:4px}
+.uq-k.k-review{background:#e9f7ef;color:#1f7a47}.uq-k.k-accept{background:#eaf1fc;color:#2f6fd0}.uq-k.k-delete{background:#fdecea;color:#b3261e}
+.uq-k.k-merge,.uq-k.k-push{background:#fff1e6;color:#b4500b}.uq-k.k-stevoonly{background:#f3eefb;color:#6b4bb5}.uq-k.k-session{background:#eef1f5;color:#445}
+.uq-ub{margin:6px 0}
+.uq-note{display:block;width:100%;box-sizing:border-box;margin:6px 0;font:inherit;font-size:13px}
+.uq-clear{columns:2 320px;margin:4px 0 0;padding-left:18px;font-size:13px}.uq-clear li{break-inside:avoid;margin:2px 0}

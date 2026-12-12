@@ -59,6 +59,7 @@ ACTIONS = {
     "/api/action/approve": lambda b: jobs.approve(str(b.get("estimate_id") or "")),
     "/api/action/decide": lambda b: jobs.decide(str(b.get("key") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
     "/api/action/undo": lambda b: jobs.undo(str(b.get("reply_id") or "")),
+    "/api/action/ask": lambda b: jobs.ask_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
     "/api/action/judge": lambda b: jobs.judge_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
 }
 
@@ -97,7 +98,11 @@ def jobs_payload() -> dict:
         tj = jobs.to_judge()
     except Exception as exc:  # noqa: BLE001 - the page says the list is unreadable, never an empty "nothing to judge"
         tj = {"error": f"{type(exc).__name__}: {exc}"}
-    return {"to_judge": tj, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "playtests": jobs.playtests(srcs),
+    try:
+        ub = jobs.unblock(nd, tj if "error" not in tj else {})
+    except Exception as exc:  # noqa: BLE001 - said on the page, never an empty "nothing blocks"
+        ub = {"error": f"{type(exc).__name__}: {exc}"}
+    return {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "playtests": jobs.playtests(srcs),
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
             "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view), "forecast": jobs.forecast(view), "completed": jobs.completed(),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},

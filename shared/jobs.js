@@ -121,8 +121,9 @@ var kmJobs = (function(){
     if(t.with_judge&&t.with_judge.length) h+='<p class="small jna">Still with the judge, not for you yet: '+t.with_judge.map(function(w){ return esc(w.what)+' ('+esc(w.judge)+')'; }).join(', ')+'.</p>';
     return h+'</section>';
   }
-  function judgeItem(x){
-    var h='<article class="jj-item" id="jj-'+esc(x.id)+'"><h4>'+esc(x.what)+'</h4><p class="small">'+(x.task?'<a href="#T'+esc(x.task)+'">T'+esc(x.task)+'</a> '+esc(x.task_title||'')+' · ':'')+
+  function judgeItem(x){ return '<article class="jj-item" id="jj-'+esc(x.id)+'"><h4>'+esc(x.what)+'</h4>'+reviewBody(x, true)+'</article>'; }
+  function reviewBody(x, acts){
+    var h='<p class="small">'+(x.task?'<a href="#T'+esc(x.task)+'">T'+esc(x.task)+'</a> '+esc(x.task_title||'')+' · ':'')+
       'Judge <b>'+esc(x.judge)+'</b>: <b>'+esc(x.verdict)+'</b>'+(x.score?' · '+esc(x.score):'')+(x.commit?' · verdict commit <span class="mono">'+esc(x.commit)+'</span>':'')+' · listed '+esc(hm(x.ts))+'</p>';
     if(x.note) h+='<p class="small">'+md(x.note)+'</p>';
     if(x.steven_said) h+='<div class="jj-said"><b>You already said “'+esc(x.steven_said)+'”</b> outside the dashboard, with no notes. Write what needs to change below and send it, or Pass if you have changed your mind.</div>';
@@ -136,10 +137,55 @@ var kmJobs = (function(){
       if(x.play==='main') h+='<p class="small"><b>Latest playtest of main:</b> '+mainLatest(x.latest)+'</p>';
     }
     if(x.look_for&&x.look_for.length) h+='<div class="jj-look"><b>Look for</b><ul>'+x.look_for.map(function(l){ return '<li>'+md(l)+'</li>'; }).join('')+'</ul></div>';
-    if(live) h+='<div class="jj-acts">'+btn('<span class="rec">Recommended</span> Pass','jpass',A('id',x.id),'go')+
+    if(live&&acts) h+='<div class="jj-acts">'+btn('<span class="rec">Recommended</span> Pass','jpass',A('id',x.id),'go')+
       '<details class="jj-nc"'+(x.steven_said?' open':'')+'><summary class="jb">Needs changes…</summary><textarea class="jnote" data-id="'+esc(x.id)+'" rows="3" placeholder="What needs to change (goes to the coordinator, for the judge and the owner)" aria-label="Notes for '+esc(x.what)+'">'+esc(drafts['j:'+x.id]||'')+'</textarea>'+
       btn('Send: needs changes','jneedch',A('id',x.id))+'</details></div>';
-    return h+'</article>';
+    return h;
+  }
+  // Steven 2026-12-12, widening To judge: "to unblock progress" / "for all open tasks". One list of everything that
+  // waits on him, grouped by task, tasks others wait on first; each item one question, lettered options with the
+  // recommended one first, a notes box and what answering unblocks. Tasks with nothing waiting on him are one line each.
+  // Server: jobs.unblock (Decisions cards, judge-passed reviews, steven.ask events from tools/judge.py ask).
+  var LET='abcdefgh';
+  function uqItem(it){
+    var opts=(it.options||[]).slice().sort(function(a,b){ return (b.rec?1:0)-(a.rec?1:0); }), via=it.answer.via;
+    var h='<article class="uq-item" id="uq-'+esc(it.id.replace(/[^\w-]/g,'_'))+'"><div class="uq-q"><span class="uq-k k-'+esc(it.kind.replace(/\W/g,''))+'">'+esc(it.label)+'</span> '+md(it.question)+'</div>';
+    if(it.review) h+=reviewBody(it.review, false);
+    if(it.note) h+='<p class="small">'+md(it.note)+'</p>';
+    h+='<p class="small uq-ub">'+(it.unblocks?'<b>Answering unblocks:</b> '+md(it.unblocks):it.cost?'<b>Until you answer:</b> '+md(it.cost):'<span class="jna">What it unblocks is not written in the source.</span>')+'</p>';
+    if(live){
+      var bs=opts.map(function(o,i){ var lab='('+LET[i]+') '+esc(String(o.label).replace(/^\(\w\)\s*/,''))+(o.note?'…':'');
+        if(via==='decide') return btn((o.rec?'<span class="rec">Recommended</span> ':'')+lab,'dec',A('key',it.answer.key)+' '+A('choice',o.label)+' '+A('mech',o.mech||'')+' '+A('note',o.note?1:'')+' '+A('ask',it.question),o.rec?'go':'');
+        return btn((o.rec?'<span class="rec">Recommended</span> ':'')+lab,via==='ask'?'uask':'ujudge',A('id',it.answer.id)+' '+A('choice',o.label)+' '+A('note',o.note?1:''),o.rec?'go':''); }).join('');
+      if(via!=='judge') bs+=btn('Other (use the notes)…',via==='ask'?'uask':'dec-other',(via==='ask'?A('id',it.answer.id)+' '+A('choice','Other'):A('key',it.answer.key)+' '+A('ask',it.question)));
+      if(it.target&&it.target!=='coordinator'&&via==='decide') bs+=btn('Reply','reply',A('target',it.target)+' '+A('label',it.session||it.target)+' '+A('ask',it.question));
+      h+='<textarea class="jnote uq-note" data-id="'+esc(it.id)+'" rows="2" placeholder="Notes (sent with the button you press; needed for Other and Needs changes)" aria-label="Notes">'+esc(drafts['j:'+it.id]||'')+'</textarea><div class="jdec">'+bs+'</div>';
+      if(!opts.length) h+='<span class="wf-flag noopt" title="The ask names no options; the fix is upstream, in how the ask is written.">no options written</span>';
+    }
+    return h+'<p class="small jsrc">'+esc(it.source||'')+(it.options_from?' · options from '+esc(it.options_from):'')+'</p></article>';
+  }
+  function ubTop(d){
+    var u=d.unblock, h='<section class="wf-card jpart jjtop" id="jjudgetop" data-pg="dashboard"><h3><a href="#/judge">To judge: what unblocks progress</a> <span class="cnt">'+(u&&!u.error?u.count:'?')+'</span></h3>';
+    if(!u) return h+'<p class="small">Loading…</p></section>';
+    if(u.error) return h+'<div class="jblocked"><b>Blocked:</b> the list is unreadable: '+esc(u.error)+'</div></section>';
+    h+='<ul class="jj-mini">'+u.groups.slice(0,6).map(function(g){ return '<li><a href="#/judge" data-j="tojudge" data-id="'+esc(g.task==null?'none':g.task)+'"><b>'+(g.task!=null?'T'+esc(g.task)+' ':'')+esc(clip(g.title,70))+'</b></a> <span class="small">'+g.items.length+' waiting on you'+(g.downstream.length?' · '+g.downstream.length+' task'+(g.downstream.length>1?'s':'')+' wait on it':'')+'</span></li>'; }).join('')+'</ul>';
+    return h+'<p class="small">'+u.clear.length+' of '+u.open_tasks+' open tasks are not blocked on you. <a href="#/judge">See all</a></p></section>';
+  }
+  function ubHtml(d){
+    var u=d.unblock, h='<section class="wf-card jpart" id="jjudge" data-pg="judge">';
+    if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
+    if(!u) return h+'<p class="small">Loading…</p></section>';
+    if(u.error) return h+'<div class="jblocked"><b>Blocked:</b> the list is unreadable: '+esc(u.error)+'</div></section>';
+    h+='<p class="small"><b>'+u.count+' items</b> wait on you across '+u.groups.length+' groups; '+u.clear.length+' of '+u.open_tasks+' open tasks are not blocked on you (listed at the end). Tasks other tasks wait on come first.</p>';
+    h+=u.groups.map(function(g){
+      return '<div class="uq-g" id="uqg-'+esc(g.task==null?'none':g.task)+'"><h3>'+(g.task!=null?'<a href="#T'+esc(g.task)+'">T'+esc(g.task)+'</a> ':'')+esc(g.title)+' <span class="cnt">'+g.items.length+'</span></h3>'+
+        (g.downstream.length?'<p class="small uq-down">Tasks waiting on it: '+g.downstream.map(function(n){ return '<a href="#T'+n+'">T'+n+'</a>'; }).join(', ')+'</p>':'')+g.items.map(uqItem).join('')+'</div>'; }).join('');
+    var t=d.to_judge; if(t&&t.with_judge&&t.with_judge.length) h+='<h3>Still with the judge, not for you yet</h3><ul class="jj-grey">'+t.with_judge.map(function(w){ return '<li><b>'+esc(w.what)+'</b> · with '+esc(w.judge)+(w.task?' · T'+esc(w.task):'')+(w.note?' · '+esc(w.note):'')+'</li>'; }).join('')+'</ul>';
+    if(t&&t.answered&&t.answered.length) h+='<h3>Answered today</h3><ul class="wf-dd">'+t.answered.map(function(a){
+      var st=a.status==='open'?'<span class="wf-pill wt">waiting for pickup</span>':'<span class="wf-pill fr">picked up</span> <span class="small">by '+esc(a.read_by||'?')+'</span>';
+      return '<li><div class="dq">'+esc(clip(a.what,160))+'</div><div><b>'+esc(a.choice)+'</b>'+(a.text&&a.text!==a.choice?' <span class="small">“'+esc(clip(a.text,200))+'”</span>':'')+' <span class="small">at '+esc(hm(a.ts))+'</span></div><div>'+st+' '+(a.undo_left_s>0?btn('Undo ('+Math.ceil(a.undo_left_s/60)+' min left)','undo',A('id',a.id)):'')+'</div></li>'; }).join('')+'</ul>';
+    h+='<h3>Not blocked on you <span class="cnt">'+u.clear.length+'</span></h3><ul class="uq-clear">'+u.clear.map(function(c){ return '<li><a href="#T'+c.task+'">T'+c.task+'</a> '+esc(clip(c.title,90))+' <span class="small">— not blocked on you'+(c.k==='parked'?' (parked)':'')+(c.downstream.length?' · '+c.downstream.length+' wait on it':'')+'</span></li>'; }).join('')+'</ul>';
+    return h+'<p class="small jsrc">From the Decisions cards (answered as on Decisions), judge-passed reviews and questions posted with the engine\'s <code>py -3 tools/judge.py ask --id … --task … --kind decision|delete|merge|push|accept --question … --option "&lt;recommended&gt;" --option … --unblocks …</code> (steven.ask in logs/events.jsonl). Every answer is a decision reply in logs/steven-replies.jsonl for the coordinator. "Tasks waiting on it" reads "waiting on task N" in status lines and Depends on lines.</p></section>';
   }
   function judgeHtml(d){
     var t=d.to_judge, h='<section class="wf-card jpart" id="jjudge" data-pg="judge">';
@@ -633,7 +679,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast; fcData=F;
-    var centre = (live ? judgeTopHtml(d) : '') + judgeHtml(d) + statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = (live ? ubTop(d) : '') + ubHtml(d) + statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
@@ -653,7 +699,7 @@ var kmJobs = (function(){
     markBoard(n);
     if(live){ var asked={}; d.playtests.forEach(function(p){ asked[String(p.task)]=1; });   // a board Playtest only where a task asks
       document.querySelectorAll('#tasks button[data-act="playtest"]').forEach(function(x){ x.hidden=!asked[x.getAttribute('data-task')]; }); }
-    var nj=document.querySelector('.wf-side [data-n="judge"]'); if(nj) nj.textContent=live&&d.to_judge&&d.to_judge.count?d.to_judge.count:'';
+    var nj=document.querySelector('.wf-side [data-n="judge"]'); if(nj) nj.textContent=live&&d.unblock&&d.unblock.count?d.unblock.count:'';
     var np=document.querySelector('.wf-side [data-n="play"]'); if(np) np.textContent=live&&d.playtests.length?d.playtests.length:'';
     var nd=document.querySelector('.wf-side [data-n="decisions"]'); if(nd){ var c=document.querySelectorAll('#tasks tr.nrow').length; nd.textContent=c||''; }
   }
@@ -676,7 +722,7 @@ var kmJobs = (function(){
     var j=b.getAttribute('data-j'), K=window.kmAct;
     if(j==='tlr'){ tlRange=b.getAttribute('data-r'); var tc=document.getElementById('jtl'); if(tc){ tc.outerHTML=timelineHtml(fcData, data.pending); tlScroll(); } return; }
     if(j==='tojudge'){ var jid=b.getAttribute('data-id'); if(window.kmGo) window.kmGo('judge'); else location.hash='#/judge';
-      setTimeout(function(){ var a=document.getElementById('jj-'+jid); if(a) a.scrollIntoView({block:'start', behavior:'instant'}); }, 350); return; }
+      setTimeout(function(){ var a=document.getElementById('uqg-'+jid)||document.getElementById('jj-'+jid); if(a) a.scrollIntoView({block:'start', behavior:'instant'}); }, 350); return; }
     if(j==='todec'){ if(window.kmGo) window.kmGo('decisions'); else location.hash='#/decisions'; return; }
     if(j==='tobr'){ var rp=b.getAttribute('data-repo'); if(window.kmGo) window.kmGo('branches'); else location.hash='#/branches';
       [350, 800].forEach(function(ms){ setTimeout(function(){ var tr=document.querySelector('#jbranches tr[data-repo="'+rp.replace(/"/g,'')+'"]'); if(!tr) return;   // after the page switch has scrolled
@@ -692,14 +738,23 @@ var kmJobs = (function(){
     if(j==='reply') return K.replyTo(b.getAttribute('data-target'), b.getAttribute('data-label'), b.getAttribute('data-ask'));
     if(j==='dec' || j==='dec-other'){
       var key=b.getAttribute('data-key'), ask=b.getAttribute('data-ask')||'', ch=j==='dec'?b.getAttribute('data-choice'):'Other', mech=b.getAttribute('data-mech'), note='';
-      if(j==='dec-other'){ note=window.prompt('Your decision on:\n'+ask+'\n\nIt goes to the owner verbatim.'); if(!note||!note.trim()) return; }
-      else if(b.getAttribute('data-note')){ note=window.prompt(ch+': what should change? (goes to the session)\n'+ask); if(!note||!note.trim()) return; }
+      var uta=b.closest('.uq-item'); uta=uta&&uta.querySelector('textarea.uq-note');
+      if(uta){ note=uta.value.trim(); if((j==='dec-other'||b.getAttribute('data-note'))&&!note){ uta.focus(); window.alert('Write it in the notes box first.'); return; } }
+      else if(j==='dec-other'){ note=window.prompt('Your decision on:\n'+ask+'\n\nIt goes to the owner verbatim.'); if(!note||!note.trim()) return; }
+      else if(!uta&&b.getAttribute('data-note')){ note=window.prompt(ch+': what should change? (goes to the session)\n'+ask); if(!note||!note.trim()) return; }
       var go=function(){ return K.post('/api/action/decide',{key:key, choice:ch, note:note}); };
       if(mech==='accept') return confirmAct('Accept', esc(ask)+'<br>Writes <code>Accepted: Steven</code> to the task file and logs it, then records your decision. The page cannot undo this.', go);
       if(mech==='approve') return confirmAct('Approve spend', esc(ask)+'<br>Writes the one-time approval file, then records your decision. The page cannot undo this.', go);
       if(mech==='sendback') return confirmAct('Send back', esc(ask)+'<br><i>'+esc(note)+'</i><br>Adds a signed line to the task\'s notes and a reply for its session.', go);
       b.disabled=true; var row=b.closest('tr'); if(row) row.classList.add('deciding');   // one click: Undo covers a mis-click
       return go().then(function(){ refresh(); }).catch(function(e){ b.disabled=false; if(row) row.classList.remove('deciding'); window.alert('Not recorded: '+e.message); });
+    }
+    if(j==='uask' || j==='ujudge'){
+      var qid=b.getAttribute('data-id'), ch2=b.getAttribute('data-choice'), it2=b.closest('.uq-item'), ta2=it2&&it2.querySelector('textarea.uq-note'), nt2=ta2?ta2.value.trim():'';
+      if((ch2==='Other'||b.getAttribute('data-note'))&&!nt2){ if(ta2) ta2.focus(); window.alert('Write it in the notes box first.'); return; }
+      b.disabled=true; if(it2) it2.classList.add('deciding');
+      return K.post(j==='uask'?'/api/action/ask':'/api/action/judge',{id:qid, choice:ch2, note:nt2}).then(function(){ if(ta2) delete drafts['j:'+ta2.getAttribute('data-id')]; refresh(); })
+        .catch(function(e){ b.disabled=false; if(it2) it2.classList.remove('deciding'); window.alert('Not recorded: '+e.message); });
     }
     if(j==='jpass' || j==='jneedch'){
       var iid=b.getAttribute('data-id'), ta=j==='jneedch'?b.closest('.jj-nc').querySelector('textarea'):null, nt=ta?ta.value.trim():'';

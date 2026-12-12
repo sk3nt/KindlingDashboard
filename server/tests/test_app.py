@@ -685,3 +685,35 @@ def test_to_judge_lists_judge_passed_work_and_takes_steven_answer(dash, tmp_path
     _t.sleep(1.1)                                                  # the judge passes a new round: back on the list
     judgeq.ready("b1-jump", "Batch 1 jump reel, round 3", "Albin", "PASS", media=[str(clip)], path=dash["events"])
     assert [x["what"] for x in jobs.to_judge()["items"]] == ["Batch 1 jump reel, round 3"]
+
+
+def test_unblock_groups_everything_waiting_on_steven_by_task(dash):
+    from kindling import judgeq
+    root = dash["root"]
+    (root / "handover/queue/tasks/7.md").write_text("### 7. Later thing\n- Status: ready, waiting on task 5\n- Claude Code notes:\n", encoding="utf-8")
+    (root / "handover/queue/order.txt").write_text("5\n6\n7\n", encoding="utf-8")
+    judgeq.ask("del-batch", "Delete these 2 scratch folders (1.4 GB)?", ["Yes, delete both", "Keep them"], "delete",
+               unblocks="1.4 GB back on D:", source="reports/evening.md", path=dash["events"])
+    judgeq.ask("t5-merge", "Merge task 5's branch?", ["Merge now", "Wait"], "merge", task="5",
+               unblocks="task 7 can start", path=dash["events"])
+    judgeq.ask("gone", "Old question?", ["a", "b"], "other", path=dash["events"])
+    judgeq.withdraw_ask("gone", path=dash["events"])
+    with pytest.raises(ValueError):
+        judgeq.ask("one", "Only one option?", ["a"], "decision", path=dash["events"])
+    u = jobs.unblock()
+    by = {g["task"]: g for g in u["groups"]}
+    assert by[None]["items"][0]["id"] == "ask:del-batch" and by[None]["items"][0]["options"][0] == {"label": "Yes, delete both", "rec": True}
+    assert by[5]["downstream"] == [7] and by[5]["items"][0]["unblocks"] == "task 7 can start"
+    assert [i["kind"] for i in by[6]["items"]] == ["accept"] and by[6]["items"][0]["answer"]["via"] == "decide"
+    assert u["groups"][0]["task"] is None and u["groups"][1]["task"] == 5            # not tied to a task, then most blocking
+    assert [c["task"] for c in u["clear"]] == [7] and u["count"] == 3
+    with pytest.raises(ValueError):
+        jobs.ask_answer("del-batch", "Other", "")                                     # Other needs notes
+    with pytest.raises(ValueError):
+        jobs.ask_answer("del-batch", "Maybe")
+    out = jobs.ask_answer("t5-merge", "Merge now", "after the smoke")
+    rec = next(r for r in replies.entries() if r["id"] == out["reply_id"])
+    assert rec["decides"] == "ask:t5-merge" and rec["text"] == "Merge now: after the smoke" and rec["target"] == "coordinator"
+    u = jobs.unblock()
+    assert 5 not in {g["task"] for g in u["groups"]} and 5 in {c["task"] for c in u["clear"]}
+    assert jobs.to_judge()["answered"][0]["choice"] == "Merge now"

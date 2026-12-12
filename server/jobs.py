@@ -1742,13 +1742,13 @@ def to_judge(now: datetime | None = None) -> dict:
     sources: list = []
     folded = judgeq.items(_read_events(sources))
     try:
-        answers = [r for r in replies.entries() if str(r.get("decides") or "").startswith("judge:")]
+        answers = [r for r in replies.entries() if str(r.get("decides") or "").startswith(("judge:", "ask:"))]
     except (replies.RepliesError, OSError) as exc:
         sources.append(_src("Steven's answers", replies.path(), False, f"unreadable: {exc}"))
         answers = []
     last = {}
     for r in answers:
-        if r["status"] != "withdrawn":
+        if r["status"] != "withdrawn" and r["decides"].startswith("judge:"):
             last[r["decides"][6:]] = r
     ready, with_judge, answered = [], [], []
     mp = None
@@ -1784,7 +1784,7 @@ def to_judge(now: datetime | None = None) -> dict:
         ts = _ts(r.get("ts"))
         if not ts or ts.astimezone().date() != today or r["status"] == "withdrawn":
             continue
-        answered.append({"id": r["id"], "item": r["decides"][6:], "what": r.get("ask") or "", "choice": r.get("choice"),
+        answered.append({"id": r["id"], "item": r["decides"].split(":", 1)[1], "what": r.get("ask") or "", "choice": r.get("choice"),
                          "text": r.get("text"), "ts": r.get("ts"), "status": r["status"],
                          "read_by": r.get("read_by") or r.get("answered_by"),
                          "undo_left_s": max(0, int(replies.UNDO_S - (now - ts).total_seconds())) if r["status"] == "open" else 0})
@@ -1825,3 +1825,131 @@ def judge_media_file(item_id: str, n: int) -> Path:
     if p.suffix.lower() not in judgeq.MEDIA_EXT or not p.is_file():
         raise PermissionError("To judge media missing or not media")
     return p
+
+
+# --- To unblock progress (Steven 2026-12-12: "to unblock progress" / "for all open tasks") ---------------------------
+# The To judge page widened into the one-stop list: for every open task, whatever waits on Steven, grouped by task and
+# ordered by how much it blocks (tasks that other open tasks wait on first). Sources, all records: the Decisions cards
+# (jobs.needs, answered through jobs.decide), judge-passed reviews (to_judge), and steven.ask events (tools/judge.py
+# ask, answered through ask_answer). Tasks with nothing waiting on him are one "not blocked on you" line each.
+_TASK_REF = re.compile(r"\b(?:task|T)\s?(\d{1,3})\b", re.I)
+_WAITS_ON = re.compile(r"\b(?:waiting on|waits on|after|depends on|blocked on|blocked by|until|once)\s+(?:the\s+)?(?:tasks?\s+|T)(\d{1,3})\b", re.I)
+ASK_KIND_LABEL = {"decision": "Decision", "delete": "Delete", "merge": "Merge", "push": "Push", "accept": "Accept",
+                  "review": "Review", "other": "Question"}
+
+
+def _downstream(tasks: list, bodies: dict) -> dict:
+    """Task number -> open tasks that wait on it (status 'waiting on task N' or a Depends on line)."""
+    open_t = [t for t in tasks if t.get("k") not in ("done", "parked")]
+    ids = {t["n"] for t in open_t}
+    down: dict = {}
+    for u in open_t:
+        refs = {int(x) for x in _WAITS_ON.findall(u.get("status") or "")}
+        dep = _DEP_RE.search(bodies.get(u["n"]) or "")
+        if dep:
+            refs |= {int(x) for x in re.findall(r"\b(\d{1,3})\b", dep.group(1))}
+        for n in refs:
+            if n in ids and n != u["n"]:
+                down.setdefault(n, set()).add(u["n"])
+    return {k: sorted(v) for k, v in down.items()}
+
+
+def _answered_ids(prefix: str) -> dict:
+    out = {}
+    for r in replies.entries():
+        d = str(r.get("decides") or "")
+        if d.startswith(prefix) and r["status"] != "withdrawn":
+            out[d[len(prefix):]] = r
+    return out
+
+
+def _open_asks(evs: list, now: datetime) -> list:
+    from kindling import judgeq
+    done = _answered_ids("ask:")
+    out = []
+    for i, a in judgeq.asks(evs).items():
+        r, ats = done.get(i), _ts(a.get("ts"))
+        if r and (_ts(r.get("ts")) or now) >= (ats.replace(microsecond=0) if ats else now):
+            continue
+        out.append(a)
+    return out
+
+
+def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetime | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    sources: list = []
+    _, tasks, bodies = queue(sources)
+    evs = _read_events(sources)
+    n = needs_view if needs_view is not None else needs()
+    tj = tj if tj is not None else to_judge(now)
+    down = _downstream(tasks, bodies)
+    groups: dict = {}
+
+    def put(task, item):
+        key = int(task) if str(task or "").isdigit() else None
+        groups.setdefault(key, []).append(item)
+
+    for x in tj.get("items") or []:
+        put(x.get("task"), {"kind": "review", "label": "Review", "id": "judge:" + x["id"],
+                            "question": f"{x['what']}: does it pass?",
+                            "options": [{"label": "Pass", "rec": True}, {"label": "Needs changes", "rec": False, "note": True}],
+                            "answer": {"via": "judge", "id": x["id"]},
+                            "unblocks": x.get("unblocks") or ("your pass lets the work go on to its next step; with notes it goes back to the owner and the judge"),
+                            "source": f"{x['judge']} {x['verdict']}" + (f", verdict {x['commit']}" if x.get("commit") else ""),
+                            "review": x})
+    for a in _open_asks(evs, now):
+        put(a.get("task"), {"kind": a["kind"], "label": ASK_KIND_LABEL.get(a["kind"], "Question"), "id": "ask:" + a["id"],
+                            "question": a["question"], "options": [{"label": o, "rec": i == 0} for i, o in enumerate(a["options"])],
+                            "answer": {"via": "ask", "id": a["id"]}, "unblocks": a.get("unblocks") or "",
+                            "source": a.get("source") or ("asked by " + str(a.get("by") or "the coordinator")),
+                            "note": a.get("note") or "", "ts": a.get("ts")})
+    for c in n.get("cards") or []:
+        if c["kind"] == "play":
+            continue                                   # playtest asks are on Playtests (and main is a review here)
+        task = c.get("task")
+        if task is None:
+            m = _TASK_REF.search((c.get("session") or "") + " " + (c.get("action") or ""))
+            task = m.group(1) if m else None
+        put(task, {"kind": c["kind"], "label": {"stevo-only": "Steven only", "session": "Session", "task": "Decision",
+                                                 "accept": "Accept", "approve": "Spend", "held run": "Held run"}.get(c["kind"], "Decision"),
+                   "id": c["key"], "question": c["action"],
+                   "options": [{"label": o["label"], "rec": bool(o.get("rec")), "note": bool(o.get("note")), "mech": o.get("mech") or ""}
+                               for o in c.get("options") or []],
+                   "answer": {"via": "decide", "key": c["key"]}, "unblocks": "", "cost": c.get("cost") or "",
+                   "options_from": c.get("options_from"), "source": c.get("source") or "",
+                   "target": c.get("target"), "session": c.get("session"), "why": c.get("why")})
+    titles = {t["n"]: t for t in tasks}
+    out, clear = [], []
+    for key, items in groups.items():
+        t = titles.get(key) if key is not None else None
+        out.append({"task": key, "title": (t or {}).get("title") or (_title(key) if key else "Not tied to one task"),
+                    "k": (t or {}).get("k"), "downstream": down.get(key, []) if key else [], "items": items})
+    out.sort(key=lambda g: (g["task"] is not None, -len(g["downstream"]), -len(g["items"]), g["task"] or 0))
+    for t in tasks:
+        if t.get("k") == "done" or t["n"] in groups:
+            continue
+        clear.append({"task": t["n"], "title": _plain(t.get("title") or "")[:160], "k": t.get("k"),
+                      "status": _plain(t.get("status") or "")[:160], "downstream": down.get(t["n"], [])})
+    clear.sort(key=lambda c: (c["k"] == "parked", -len(c["downstream"]), c["task"]))
+    count = sum(len(g["items"]) for g in out)
+    return {"groups": out, "clear": clear, "count": count, "open_tasks": sum(1 for t in tasks if t.get("k") != "done"),
+            "sources": sources + list(tj.get("sources") or [])}
+
+
+def ask_answer(ask_id: str, choice: str, note: str = "") -> dict:
+    """Steven's answer to one steven.ask question: a decision reply for the coordinator, logged."""
+    a = next((x for x in _open_asks(_read_events([]), datetime.now(timezone.utc)) if x["id"] == ask_id), None)
+    if a is None:
+        raise ValueError("this question is no longer open (answered already or withdrawn): reload the page")
+    note = dashactions._one_line(note or "", 2000)
+    if choice == "Other":
+        if not note:
+            raise ValueError("write your answer in the notes box")
+    elif choice not in a["options"]:
+        raise ValueError(f"{choice!r} is not one of this question's options")
+    text = note if choice == "Other" else choice + (f": {note}" if note else "")
+    task = a.get("task")
+    rec = replies.add("decision", "coordinator", text, task=task, title=_title(task), decides="ask:" + ask_id,
+                      choice=choice, ask=a["question"][:600], card_kind="ask:" + a["kind"], options=a["options"])
+    dashactions.log("ask", {"reply_id": rec["id"], "ask": ask_id, "choice": choice, "task": task, "kind": a["kind"]})
+    return {"reply_id": rec["id"], "ask": ask_id, "choice": choice, "text": text}

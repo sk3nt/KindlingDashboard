@@ -421,7 +421,7 @@ ep=(saved&&saved!=='Decisions'&&eb.some(function(b){return b.dataset.epic===save
 // page of its own at #/<page> (linkable, back button works); the top bar and sidebar stay. Dashboard is the overview.
 var PAGES={dashboard:'Dashboard',tasks:'Open tasks',judge:'To judge',playtests:'Playtests',branches:'Branches',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive'},
     SUB={dashboard:'Kindling engine work: what needs you, the open tasks, and what holds the bench.',tasks:'Every task that is not done, by epic, with what needs you marked.',
-      judge:'Work a judge has passed for your eye (Albin for animation, Tor for water and sky): watch or play it, then Pass or say what needs changing.',
+      judge:'Everything waiting on you across the open tasks, one question each, tasks others wait on first: reviews a judge passed, decisions, deletes, merges and pushes. Tasks not blocked on you are listed at the end.',
       playtests:'Builds a task is asking you to play now, with what to look for.',branches:'Every branch with work not in game main, across the game and the Kindling copies: how far behind, its task, its newest build and any playtest ask.',decisions:'Items for you that are not tasks: Steven-only items, decisions, spend, held runs, sessions waiting on you.',
       queue:'The bench: what holds each lock and why, who waits, the job runner, spend and recent activity.',standards:'Standards from the workflow plan, and what they gate.',archive:'Tasks that are done.'},
     keepEp=ep, pending=null;
