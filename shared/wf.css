@@ -250,3 +250,56 @@ body.wf #jplay.noask{padding:12px 20px}body.wf #jplay.noask h3{margin:0 0 4px;fo
 .wf-tm dt{color:var(--wf-soft)}.wf-tm dd{margin:0;font-weight:700}
 @media (max-width:1700px){.wf-tm{grid-template-columns:1fr}}
 @media (max-width:860px){.wf-runs{grid-template-columns:1fr}.wf-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.wf-rng button{min-height:40px}}
+
+/* ---------- pages (Steven 2026-12-12: "sidebar selection has own main page") ----------
+   body[data-page] is set by the router (#/tasks, #/queue, ...). A part shows on the pages its data-pg names. */
+body.wf[data-page] [data-pg]{display:none}
+body.wf[data-page=dashboard] [data-pg~=dashboard],body.wf[data-page=tasks] [data-pg~=tasks],body.wf[data-page=decisions] [data-pg~=decisions],
+body.wf[data-page=playtests] [data-pg~=playtests],body.wf[data-page=standards] [data-pg~=standards],body.wf[data-page=archive] [data-pg~=archive],
+body.wf[data-page=queue] [data-pg~=queue]{display:block}
+body.wf[data-page=dashboard] .wf-stats[data-pg]{display:grid}
+/* the right column is the Dashboard's; on Queued and running it is the page; elsewhere the centre takes the room */
+body.wf[data-page]:not([data-page=dashboard]):not([data-page=queue]) .wf-shell{grid-template-columns:var(--wf-side) minmax(0,1fr)}
+body.wf[data-page]:not([data-page=dashboard]):not([data-page=queue]) .wf-right{display:none}
+body.wf[data-page=queue] .wf-shell{grid-template-columns:var(--wf-side) minmax(0,1fr)}
+body.wf[data-page=queue] main#main-content{padding-bottom:0}
+body.wf[data-page=queue] main#main-content>#kmjobs{display:none}
+body.wf[data-page=queue] .wf-right{grid-column:2;padding-top:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-content:start}
+body.wf[data-page=queue] .wf-right>h2.wf-rh{display:none}
+body.wf[data-page=queue] .wf-right>#kmjobsT,body.wf[data-page=queue] .wf-right>#kmjobsR{display:contents}
+body.wf[data-page=queue] .wf-tiles{grid-column:1/-1;grid-template-columns:repeat(6,minmax(0,1fr))}
+body.wf[data-page=queue] #jbench{grid-row:span 3}
+body.wf[data-page=queue] #jruns[data-pg]{display:none}
+@media (max-width:1180px){body.wf[data-page=dashboard] .wf-right{grid-column:2}}
+@media (max-width:1100px){body.wf[data-page=queue] .wf-right{grid-template-columns:1fr}body.wf[data-page=queue] .wf-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:860px){body.wf[data-page=queue] .wf-right{display:block}body.wf[data-page=queue] .wf-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- the bench: one panel per lock (locked or free, who, why, time against estimate, waiters) ---------- */
+.wf-bench{list-style:none;margin:0;padding:0}
+.wf-bench>li{padding:11px 0;border-bottom:1px solid #f0f1f3}
+.wf-bench>li:first-child{padding-top:2px}.wf-bench>li:last-child{border-bottom:0;padding-bottom:0}
+.wf-bench .bh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
+.wf-bench .nm{font-weight:700;font-size:14px}
+.wf-pill{font:700 11.5px/1 "Archivo",system-ui,sans-serif;border-radius:999px;padding:4px 10px}
+.wf-pill.lk{background:#eaf1fd;color:#1f5fc9}.wf-pill.fr{background:#f1f2f4;color:var(--wf-soft)}
+.wf-bench p{margin:2px 0;font-size:13px;line-height:1.4}
+.wf-bench .why{color:var(--wf-ink)}.wf-bench .tm{color:var(--wf-soft)}.wf-bench .tm.over{color:#b3261e;font-weight:600}
+.wf-bench .pb{display:block;height:6px;border-radius:3px;background:#eef0f2;margin:6px 0 2px;overflow:hidden}
+.wf-bench .pb i{display:block;height:100%;background:#2f6fd6;border-radius:3px}.wf-bench .pb i.over{background:#dc3c3d}
+.wf-bench .wq{margin-top:8px;font-weight:600;font-size:12.5px;color:var(--wf-soft)}
+.wf-bench .wl{margin:2px 0 0;padding-left:20px;font-size:13px}.wf-bench .wl li{margin:3px 0}
+.wf-flag{display:inline-block;font:700 11px/1 "Archivo",system-ui,sans-serif;border-radius:999px;padding:3px 8px;background:#fdf0e3;color:#9a4a00}
+.wf-flag.bad{background:#fde8e8;color:#b3261e}
+body.wf[data-page=queue] .wf-side{grid-row:1/span 2}
+body.wf[data-page=queue] main#main-content{grid-row:1}
+body.wf[data-page=queue] .wf-right{grid-row:2}
+@media (max-width:1180px){body.wf[data-page=dashboard] .wf-side{grid-row:1/span 2}}
+body.wf[data-page=queue] .wf-right .wf-card{align-self:start}
+body.wf[data-page=queue] main .wf-foot{display:none}
+body.wf[data-page=queue] .wf-right{grid-template-rows:auto repeat(4,auto) 1fr}
+body.wf[data-page=queue] #jbench{grid-column:1;grid-row:2/7}
+body.wf[data-page=queue] .wf-right #jlanes,body.wf[data-page=queue] .wf-right #jtimes,body.wf[data-page=queue] .wf-right #jcost,body.wf[data-page=queue] .wf-right #jfeed{grid-column:2}
+@media (max-width:1100px){body.wf[data-page=queue] .wf-right{grid-template-rows:none}body.wf[data-page=queue] #jbench,body.wf[data-page=queue] .wf-right #jlanes,body.wf[data-page=queue] .wf-right #jtimes,body.wf[data-page=queue] .wf-right #jcost,body.wf[data-page=queue] .wf-right #jfeed{grid-column:auto;grid-row:auto}}
+body.wf[data-page=tasks] #alltasks>h2,body.wf[data-page=decisions] #alltasks>h2{display:none}
+body.wf[data-page=decisions] #alltasks ul.epics{display:none}
+body.wf[data-page=decisions] #alltasks .board{display:block}

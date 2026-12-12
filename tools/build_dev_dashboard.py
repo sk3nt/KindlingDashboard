@@ -79,13 +79,13 @@ def lock_panel():
     # on him), with everything else folded, above the board. Actions (reply, playtest, review) come from the view server.
     acss, ajs = getattr(lockview, "ACTIONS_CSS", ""), getattr(lockview, "ACTIONS_JS", "")
     css = "<style>" + lockview.CSS + acss + "</style>"
-    html_ = (f'{css}<section id="locks" class="wf-card" aria-labelledby="locks-h"><h3 id="locks-h">Bench detail and sessions</h3>'
-             f'<div id="kmlocks" class="kmv" data-compact="1">Loading...</div></section>')
+    # Steven 2026-12-12: "combine locks and bench into one ... remove "waiting for you", "new reply", "working", "stale"
+    # list from bench." The bench panel is now jobs.js's (from /api/jobs); lockview gives the actions and dialogs only.
+    html_ = css
     # The page served by the dashboard server itself (any local port but the static preview's) talks to that server.
     base = ("var kmBase=(function(l){return /^(127\\.0\\.0\\.1|localhost)$/.test(l.hostname)&&l.port&&l.port!=='8772'"
             f"?l.origin:{json.dumps(LOCK_VIEW)}}})(location);")
-    js = ("<script>" + base + ajs + ("kmAct.init(kmBase);" if ajs else "") + lockview.RENDER_JS + lockview.STREAM_JS +
-          f"kmStream(document.getElementById('kmlocks'), kmBase, {json.dumps(snap)});</script>")
+    js = "<script>" + base + ajs + ("kmAct.init(kmBase);" if ajs else "") + "</script>"
     return html_, js
 
 
@@ -131,13 +131,13 @@ def _ic(d):
     return f'<svg class="wf-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>'
 
 
-SIDE = [("General", [("Dashboard", "#top", _ic('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>'), ""),
-                     ("Open tasks", "#alltasks", _ic('<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.5" cy="5" r=".8"/><circle cx="3.5" cy="10" r=".8"/><circle cx="3.5" cy="15" r=".8"/>'), "tasks"),
-                     ("Playtests", "#jplay", _ic('<path d="M6 4.5v11l9-5.5z"/>'), "play"),
-                     ("Decisions", "#alltasks", _ic('<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>'), "decisions")]),
-        ("Bench", [("Queued and running", "#queued", _ic('<path d="M3 6h14M3 10h9M3 14h5"/><circle cx="15" cy="14" r="2.5"/>'), "")]),
-        ("Reference", [("Standards", "#standards", _ic('<path d="M4 16V4h12v12z"/><path d="M7 8h6M7 12h4"/>'), ""),
-                       ("Archive", "#archive", _ic('<rect x="3" y="4" width="14" height="4" rx="1"/><path d="M4.5 8v8h11V8M8 11h4"/>'), ""),
+SIDE = [("General", [("Dashboard", "#/", _ic('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>'), "dashboard"),
+                     ("Open tasks", "#/tasks", _ic('<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.5" cy="5" r=".8"/><circle cx="3.5" cy="10" r=".8"/><circle cx="3.5" cy="15" r=".8"/>'), "tasks"),
+                     ("Playtests", "#/playtests", _ic('<path d="M6 4.5v11l9-5.5z"/>'), "play"),
+                     ("Decisions", "#/decisions", _ic('<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>'), "decisions")]),
+        ("Bench", [("Queued and running", "#/queue", _ic('<path d="M3 6h14M3 10h9M3 14h5"/><circle cx="15" cy="14" r="2.5"/>'), "queue")]),
+        ("Reference", [("Standards", "#/standards", _ic('<path d="M4 16V4h12v12z"/><path d="M7 8h6M7 12h4"/>'), "standards"),
+                       ("Archive", "#/archive", _ic('<rect x="3" y="4" width="14" height="4" rx="1"/><path d="M4.5 8v8h11V8M8 11h4"/>'), "archive"),
                        ("Builds and merges", "dev-builds.html", _ic('<path d="M10 3l7 4-7 4-7-4z"/><path d="M3 11l7 4 7-4"/>'), "")])]
 
 
@@ -151,7 +151,7 @@ def wf_page(centre, right, scripts, n_need):
             cur = ' aria-current="page"' if name == "Dashboard" else ""
             extra = f' data-side="{key}"' if key else ""
             n = f'<span class="wf-n" data-n="{key}"></span>' if key in ("play", "decisions") else ""
-            side += f'<a href="{href}"{cur}{extra}>{ic}<span>{esc(name)}</span>{n}</a>'
+            side += f'<a href="{href}"{cur}{extra}{' data-page="' + key + '"' if href.startswith("#/") else ""}>{ic}<span>{esc(name)}</span>{n}</a>'
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workflow Engine | Kindling</title>
@@ -348,21 +348,21 @@ def main():
                f'kmJobs.init(document.getElementById("kmjobs"), kmBase, {json.dumps(jobs_snap)}, document.getElementById("kmjobsR"), document.getElementById("kmjobsT"));</script>')
     centre = f"""<div class="wf-head" id="top"><div><h1>Dashboard</h1><p class="wf-sub">Kindling engine work: what needs you, the open tasks, and what holds the bench.</p></div><div class="wf-status" id="wfstatus"></div></div>
 {jobs_html}
-<section id="alltasks" class="wf-card"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
+<section id="alltasks" class="wf-card" data-pg="dashboard tasks decisions"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
 <div class="board"><ul class="epics" role="group" aria-label="Epics">{epic_list}</ul>
 <div class="bright"><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
 <div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th><th>Actions</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div>
 <details class="howto"><summary>How this board works</summary>
 <p class="small"><span class="jneed">Needs you</span> marks every item with something for you (hover it for what and why); items that are not tasks (Steven-only items, decisions, spend, held runs, blocked sources) are under <b>Decisions</b>. <span class="qpos">#3</span> is a task's position in the queue's priority order. Experiments from the workflow plan are cards under their epic. Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic (on the left, or in the row above the table when the page is narrower); its tasks are listed in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest shows only on a task that is asking you to play it now, and launches only the build that ask names (else the task's newest), when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p></details>
 {f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}</section>
-<section id="standards" class="wf-card"><h2>Standards <span class="cnt">{n_std}</span></h2>{std_line}
+<section id="standards" class="wf-card" data-pg="standards"><h2>Standards <span class="cnt">{n_std}</span></h2>{std_line}
 <details class="stdfold"{'' if std_line else ' open'}><summary>{'The standards table' if std_line else 'Hide the standards table'}</summary>
 <p class="small">From the workflow plan (<code>docs/aaa-workflow-plan.md</code>, section 2): every later asset is judged against them, and Steven approves each. Per standard: what it requires, where it is written (under its name; hover the name), the measured value against its bar, its status (passing, failing or unmeasured), the last check, and the tasks and experiments it gates.</p>{std_note}
 <div class="tablewrap"><table class="t std"><thead><tr>{std_head}</tr></thead><tbody>{std_rows}</tbody></table></div></details></section>
-<section id="archive" class="wf-card"><details><summary><h2>Archive <span class="cnt">{len(done_tasks)} done</span></h2></summary>
+<section id="archive" class="wf-card" data-pg="archive"><details><summary><h2>Archive <span class="cnt">{len(done_tasks)} done</span></h2></summary>
 <div class="tablewrap"><table class="t">{thead}<tbody>{archive}</tbody></table></div></details></section>
 <p class="wf-foot">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
-    right = (f'<h2 class="wf-rh" id="queued">Queued and running</h2><div id="kmjobsT"></div>{locks_html}'
+    right = (f'<h2 class="wf-rh" id="queued">Queued and running</h2>{locks_html}<div id="kmjobsT"></div>'
              '<div id="kmjobsR"><p class="small">Loading...</p></div>')
     script = """<style>
 #alltasks{padding-top:18px}#tasks tr.trow{cursor:pointer}#tasks tr.trow:hover td{background:#1d6fd608}
@@ -412,12 +412,30 @@ document.getElementById('tasks').addEventListener('click',function(ev){if(ev.tar
   if(r.dataset.detail&&!r.dataset.task){ var p=document.createElement('p'); p.className='ndet'; p.textContent=r.dataset.detail; n.querySelector('.kdet').appendChild(p); }
   else if(window.kmAct) window.kmAct.detail(r.dataset.task, n.querySelector('.kdet'));
   else n.querySelector('.kdet').textContent='Task details need the view server.';});
-// The sidebar (Steven 2026-12-12 layout): Decisions opens the board on its epic; Open tasks on all epics.
-[].forEach.call(document.querySelectorAll('.wf-side a'),function(a){a.addEventListener('click',function(){
-  [].forEach.call(document.querySelectorAll('.wf-side a'),function(x){x.removeAttribute('aria-current')});a.setAttribute('aria-current','page');
-  var s=a.dataset.side; if(s==='decisions'){ep='Decisions';k=null;draw();} else if(s==='tasks'){ep=null;k=null;draw();}});});
 var saved=null;try{saved=localStorage.kmEpic}catch(e){}
-ep=(saved!=null&&(saved===''||eb.some(function(b){return b.dataset.epic===saved})))?(saved||null):(FIRST||null);draw();
+// Decisions has its own page now (Steven 2026-12-12), so the board opens on all epics unless one was picked.
+ep=(saved&&saved!=='Decisions'&&eb.some(function(b){return b.dataset.epic===saved}))?saved:null;draw();
+// Steven 2026-12-12: "sidebar selection has own main page, not a section of the main page." Each sidebar item is a
+// page of its own at #/<page> (linkable, back button works); the top bar and sidebar stay. Dashboard is the overview.
+var PAGES={dashboard:'Dashboard',tasks:'Open tasks',playtests:'Playtests',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive'},
+    SUB={dashboard:'Kindling engine work: what needs you, the open tasks, and what holds the bench.',tasks:'Every task that is not done, by epic, with what needs you marked.',
+      playtests:'Builds a task is asking you to play now, with what to look for.',decisions:'Items for you that are not tasks: Steven-only items, decisions, spend, held runs, sessions waiting on you.',
+      queue:'The bench: what holds each lock and why, who waits, the job runner, spend and recent activity.',standards:'Standards from the workflow plan, and what they gate.',archive:'Tasks that are done.'},
+    keepEp=ep, pending=null;
+function route(){ var h=location.hash, pg='dashboard', target=null;
+  if(/^#\\/?$/.test(h)||!h) pg='dashboard'; else if(h.slice(0,2)==='#/') pg=PAGES[h.slice(2)]?h.slice(2):'dashboard';
+  else { target=document.getElementById(h.slice(1)); var c=target&&target.closest('[data-pg]'); pg=c?c.getAttribute('data-pg').split(' ').pop():(target&&target.closest('.wf-right')?'queue':'dashboard'); if(pg==='decisions') pg='tasks'; }
+  var was=document.body.getAttribute('data-page'); document.body.setAttribute('data-page',pg);
+  [].forEach.call(document.querySelectorAll('.wf-side a'),function(a){ if(a.dataset.page===pg) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  var sd=document.querySelector('.wf-side'), cu=sd&&sd.querySelector('[aria-current]'); if(cu&&sd.scrollWidth>sd.clientWidth) sd.scrollLeft=Math.max(0,cu.offsetLeft-16);   // phone: the row shows the current page
+  var h1=document.querySelector('.wf-head h1'); if(h1) h1.textContent=PAGES[pg]; var sb=document.querySelector('.wf-head .wf-sub'); if(sb) sb.textContent=SUB[pg];
+  if(pg==='decisions'){ if(was!=='decisions') keepEp=ep; ep='Decisions'; k=null; } else if(was==='decisions'){ ep=keepEp; }
+  if(pg==='tasks'){ if(pending!=null){ k=pending; ep=null; pending=null; } else if(was&&was!=='tasks') k=null; }
+  if(pg==='archive'){ var d=document.querySelector('#archive>details'); if(d) d.open=true; }
+  draw(); if(target) target.scrollIntoView(); else if(was&&was!==pg) window.scrollTo(0,0); }
+window.addEventListener('hashchange', route); route();
+// Jobs' count cards and Needs-you link open the Open tasks page with a state filter on (all epics).
+window.kmGo=function(pg, filt){ pending=filt; if(location.hash==='#/'+pg) route(); else location.hash='#/'+pg; };
 })();
 </script>""".replace("FIRST", json.dumps(first_epic)) + locks_js + jobs_js
     (SITE / "dev-dashboard.html").write_text(wf_page(centre, right, script, n_need), encoding="utf-8")

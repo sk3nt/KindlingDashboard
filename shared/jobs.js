@@ -30,18 +30,18 @@ var kmJobs = (function(){
   function clip(x, k){ x=String(x||''); return x.length<=k ? x : x.slice(0,k).replace(/\s+\S*$/,'')+'…'; }
   function boardRows(){ var m={}; document.querySelectorAll('#tasks tr.trow[data-task]').forEach(function(r){ m[r.getAttribute('data-task')]=r; }); return m; }
   function onBoard(c, rows){ return c.task!=null && rows[String(c.task)]; }
-  function others(n){ var rows=boardRows(); return n.cards.filter(function(c){ return !onBoard(c, rows) && c.kind!=='session'; }); }
+  function others(n){ var rows=boardRows(); return n.cards.filter(function(c){ return !onBoard(c, rows); }); }
   function slimHtml(n){
     var rows=boardRows(), nb=n.cards.filter(function(c){ return onBoard(c, rows); }).length, ns=n.cards.filter(function(c){ return c.kind==='session'; }).length;
     var no=others(n).length+(n.sources||[]).filter(function(s){return !s.ok}).length;
-    return '<div class="jpart jslim" id="jneeds"><p class="jslimhead"><b>Needs you '+n.count+'</b>: '+
-      '<a href="#alltasks" data-j="needs">'+(nb+no)+' items on the board</a> ('+nb+' tasks, '+no+' under Decisions)'+
-      (ns?', '+ns+' session'+(ns>1?'s':'')+' waiting under Bench and sessions':'')+'.</p></div>';
+    return '<div class="jpart jslim" id="jneeds" data-pg="dashboard"><p class="jslimhead"><b>Needs you '+n.count+'</b>: '+
+      '<a href="#/tasks" data-j="needs">'+(nb+no)+' items</a> ('+nb+' tasks on the board, <a href="#/decisions">'+no+' under Decisions</a>'+(ns?', '+ns+' of them session'+(ns>1?'s':'')+' waiting on you':'')+').</p></div>';
   }
-  var KIND={'stevo-only':'Steven only','watcher to-do':'To-do','blocked step':'Step','decision':'Decision','approve':'Spend','held run':'Held run','task':'Task','accept':'Accept'};
+  var KIND={'session':'Session','stevo-only':'Steven only','watcher to-do':'To-do','blocked step':'Step','decision':'Decision','approve':'Spend','held run':'Held run','task':'Task','accept':'Accept'};
   function decRows(n){
     var rs=others(n).map(function(c){
-      var b=(live&&c.kind==='approve')?btn('Approve '+esc((c.action.match(/\$[\d.]+/)||[''])[0]),'approve',A('est',c.estimate_id)+' '+A('what',c.action),'go'):'';
+      var b=(live&&c.kind==='approve')?btn('Approve '+esc((c.action.match(/\$[\d.]+/)||[''])[0]),'approve',A('est',c.estimate_id)+' '+A('what',c.action),'go'):
+        (live&&c.kind==='session'&&c.target)?btn('Reply','reply',A('target',c.target)+' '+A('label',c.session||'session')+' '+A('ask',c.action)):'';
       var det=c.action+'\nWhy you: '+c.why+'\nWaiting costs: '+c.cost+'\nSource: '+c.source;
       return '<tr class="trow nrow needyou" data-epic="Decisions" data-k="steven" data-detail="'+esc(det)+'" aria-expanded="false"><td class="num">'+esc(KIND[c.kind]||(/^to-do/.test(c.kind)?'To-do':c.kind))+'</td>'+
         '<td><button type="button" class="xpand" aria-label="Expand">&#9656;</button><span title="'+esc(det)+'">'+md(c.action)+'</span> <span class="jneed">Needs you</span></td>'+
@@ -81,7 +81,7 @@ var kmJobs = (function(){
   }
 
   function playHtml(d){
-    var h='<section class="jpart wf-card'+(d.playtests.length?'':' noask')+'" id="jplay"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
+    var h='<section class="jpart wf-card'+(d.playtests.length?'':' noask')+'" id="jplay" data-pg="dashboard playtests"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
     if(d.playtests.length) h+= d.gpu_busy ? '<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU. In the late-evening lane (17:45 to 22:00) you can choose to queue for it instead.</div>' : '<p class="small ok">GPU free.</p>';
     if(!d.playtests.length) h+='<p class="small">No task is asking you to playtest now. A card appears only when a task asks, with the build it names; Play never offers an older build.</p>';
     h+=d.playtests.map(function(p){
@@ -110,9 +110,6 @@ var kmJobs = (function(){
       return '<li><span>'+esc(l.name)+'</span><span class="n'+(a.length?' on':'')+'">'+(a.length?a.length+' running or queued':'idle')+'</span>'+
         a.map(function(j){ return '<span class="wf-job"><b>'+esc(j.step)+'</b>, '+esc(j.state)+(j.eta?', ETA '+hm(j.eta):'')+(j.model?', '+esc(j.model):'')+(j.estimate_usd!=null?', est. '+usd(j.estimate_usd):'')+'</span>'; }).join('')+'</li>';
     }).join('')+'</ul>';
-    if(!document.getElementById('kmlocks')){ var rs=(d.resources||[]);   // no bench card on this page: list the locks here
-      h+='<h4>Locks</h4><ul class="jlocks">'+rs.map(function(r){ var w=(r.queue||r.waiters||[]);
-        return '<li><b>'+esc(r.name)+'</b> '+(r.held?'held by '+esc(r.by):'<span class="ok">free</span>')+(w.length?' · '+w.length+' waiting (next '+esc(w[0].by)+')':'')+'</li>'; }).join('')+'</ul>'; }
     h+=(d.blocked||[]).map(function(b){return '<div class="jblocked"><b>Blocked: '+esc(b.source)+'</b> '+esc(b.reason)+'</div>'}).join('');
     return h+'</section>';
   }
@@ -157,13 +154,13 @@ var kmJobs = (function(){
     return '<span class="sb">'+parts.filter(function(p){return p[1]>0}).map(function(p){ return '<i class="'+p[0]+'" style="width:'+(100*p[1]/t)+'%" title="'+esc(p[2]||'')+'"></i>'; }).join('')+'</span>'; }
   function statsHtml(n, ct){
     var g=n.groups||{}, T=n.group_titles||{}, gs=['blocking','spend','accept','decide'];
-    var h='<div class="wf-stats">'+
-      '<a class="wf-stat need" href="#alltasks" data-j="needs"><span class="l">Needs you</span><span class="v">'+n.count+'</span>'+
+    var h='<div class="wf-stats" data-pg="dashboard">'+
+      '<a class="wf-stat need" href="#/tasks" data-j="needs"><span class="l">Needs you</span><span class="v">'+n.count+'</span>'+
       bar(gs.map(function(k){return ['g-'+k, g[k]||0, (g[k]||0)+' '+(T[k]||k)]}))+
       '<span class="c">'+(gs.filter(function(k){return g[k]}).map(function(k){return g[k]+' '+String(T[k]||k).toLowerCase()}).join(', ')||'nothing waiting on you')+'</span></a>';
     if(ct){ var open=ct.total-ct.done;
-      h+='<a class="wf-stat" href="#alltasks" data-j="f-active"><span class="l">In progress</span><span class="v">'+ct.active+'</span>'+bar([['k-active',ct.active,'in progress'],['k-rest',open-ct.active,'other open tasks']])+'<span class="c">of '+open+' open tasks</span></a>'+
-         '<a class="wf-stat" href="#alltasks" data-j="f-ready"><span class="l">Ready</span><span class="v">'+ct.ready+'</span>'+bar([['k-ready',ct.ready,'ready'],['k-rest',open-ct.ready,'other open tasks']])+'<span class="c">ready to start, of '+open+' open</span></a>'+
+      h+='<a class="wf-stat" href="#/tasks" data-j="f-active"><span class="l">In progress</span><span class="v">'+ct.active+'</span>'+bar([['k-active',ct.active,'in progress'],['k-rest',open-ct.active,'other open tasks']])+'<span class="c">of '+open+' open tasks</span></a>'+
+         '<a class="wf-stat" href="#/tasks" data-j="f-ready"><span class="l">Ready</span><span class="v">'+ct.ready+'</span>'+bar([['k-ready',ct.ready,'ready'],['k-rest',open-ct.ready,'other open tasks']])+'<span class="c">ready to start, of '+open+' open</span></a>'+
          '<div class="wf-stat"><span class="l">Done</span><span class="v">'+ct.done+'<small>of '+ct.total+'</small></span>'+bar([['k-done',ct.done,'done or to accept'],['k-rest',open,'open']])+'<span class="c">'+Math.round(100*ct.done/Math.max(1,ct.total))+'% of all tasks, done or to accept</span></div>'; }
     return h+'</div>';
   }
@@ -184,22 +181,41 @@ var kmJobs = (function(){
       ['sent','Sent back',t.sent_back,'open tasks Steven sent back'],['need','Needs Steven',need,'the Needs-you list']];
     return '<div class="wf-tiles">'+T.map(function(x){ return '<div class="wf-tile t-'+x[0]+'" title="'+esc(x[3])+'"><span class="l"><i aria-hidden="true"></i>'+x[1]+'</span><b>'+x[2]+'</b></div>'; }).join('')+'</div>';
   }
-  function lockBars(m){
-    var mx=Math.max(1, m.locks.reduce(function(a,l){ return Math.max(a, (l.held?1:0)+l.waiting); },0));
-    var h='<section class="wf-card" id="jlockbars"><h3>Locks</h3><ul class="wf-lk">';
-    h+=m.locks.map(function(l){ var w=l.waiting-l.long, segs=[];
-      if(l.held) segs.push(['lk-h',1,(l.over?'held, over its estimate':'held')+' by '+l.by]);
-      if(w>0) segs.push(['lk-w',w,w+' waiting']); if(l.long) segs.push(['lk-l',l.long,l.long+' waiting over '+m.long_min+' min']);
-      var tot=(l.held?1:0)+l.waiting;
-      return '<li><span class="nm">'+esc(l.name)+'</span><span class="fig">'+(l.held?'held'+(l.over?' (over)':''):'free')+(l.waiting?', '+l.waiting+' waiting':'')+'</span>'+
-        '<span class="trk">'+segs.map(function(sg){ return '<i class="'+sg[0]+'" style="width:'+(100*sg[1]/mx)+'%" title="'+esc(l.name+': '+sg[2])+'">'+(100*sg[1]/mx>=12?sg[1]:'')+'</i>'; }).join('')+(tot?'':'<em>free</em>')+'</span></li>'; }).join('');
-    return h+'</ul><p class="wf-lgd"><span><i class="lk-h"></i>holding</span><span><i class="lk-w"></i>waiting</span><span><i class="lk-l"></i>waiting over '+m.long_min+' min</span></p></section>';
+  // The bench (Steven 2026-12-12: "combine locks and bench into one. Show which bench is locked and why, and for how
+  // long estimate."): per lock, locked or free, who holds it, why in plain words, held for how long against its
+  // estimate (lock.py --est-min), then who waits and their estimates. No session states here.
+  function plain(x){ return String(x||'').replace(/(?:[A-Za-z]:)?[\\\/](?:[^\s\\\/]+[\\\/])+([^\s\\\/]+)/g,'$1').replace(/\s--?[a-z][\w-]*(?:\s+(?!--)\S+)?/gi,'').trim(); }
+  function mins(a,b){ return Math.max(0, Math.round((b-a)/60000)); }
+  function hmS(d){ return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); }
+  function benchCard(d, M){
+    var now=new Date(), L=(M&&M.long_min)||30, R=d.resources||[], nh=R.filter(function(r){return r.held}).length;
+    var h='<section class="wf-card" id="jbench"><h3>Bench <span class="cnt">'+nh+' of '+R.length+' locked</span></h3>';
+    if(!R.length) h+='<p class="small">No locks to show.</p>';
+    h+='<ul class="wf-bench">'+R.map(function(r){
+      var Q=r.queue||r.waiters||[], body='';
+      if(r.held){
+        var since=new Date(r.since), ran=mins(since,now), est=r.est_min, end=est!=null?new Date(since.getTime()+est*60000):null;
+        var why = r.job ? (r.job.step+(r.why?': '+plain(r.why):'')) : plain(r.why);
+        var time = est==null ? 'Held '+ran+' min; no estimate given' :
+          end>now ? 'Held '+ran+' min of about '+est+' min; about '+mins(now,end)+' min left (ends about '+hmS(end)+')' :
+          'Held '+ran+' min; '+mins(end,now)+' min over its '+est+' min estimate';
+        body='<p class="who"><b>'+esc(r.by)+'</b>'+(r.kind==='job'?' <span class="small">(runner job)</span>':'')+(r.stale?' <span class="wf-flag bad">stale</span>':'')+'</p>'+
+          '<p class="why">'+(why?esc(why):'<span class="jna">no reason given</span>')+'</p>'+
+          '<p class="tm'+(end&&end<now?' over':'')+'">'+time+(r.pid?'':(r.until?'; manual lock, expires '+hmS(new Date(r.until)):''))+'</p>'+
+          (est!=null?'<span class="pb"><i'+(end<now?' class="over"':'')+' style="width:'+Math.min(100, 100*ran/Math.max(1,est))+'%"></i></span>':'');
+      } else body='<p class="small">'+(Q.length?'Free; the next waiter takes it at its next poll.':'Free.')+'</p>';
+      if(Q.length) body+='<p class="wq">'+Q.length+' waiting, in the order they get it:</p><ol class="wl">'+Q.map(function(w){ var wt=mins(new Date(w.enqueued),now);
+        return '<li><b>'+esc(w.by)+'</b>'+(w.why?': '+esc(plain(w.why)):'')+'<br><span class="small">'+(w.est_min!=null?'needs about '+w.est_min+' min':'no estimate')+', waiting '+wt+' min'+
+          (w.priority?', priority':'')+'</span>'+(wt>L?' <span class="wf-flag">waiting over '+L+' min</span>':'')+'</li>'; }).join('')+'</ol>';
+      return '<li class="'+(r.held?'held':'free')+'"><div class="bh"><span class="nm">'+esc(r.name)+'</span><span class="wf-pill '+(r.held?'lk':'fr')+'">'+(r.held?'Locked':'Free')+'</span></div>'+body+'</li>';
+    }).join('')+'</ul>';
+    return h+'<p class="small jsrc">From the shared locks (tools/lock.py); estimates are the holder\'s and waiters\' own --est-min.</p></section>';
   }
   var KN={active:'In progress',steven:'Needs Steven',review:'To accept',ready:'Ready',blocked:'Waiting on work',parked:'Parked',done:'Done'};
   var RANGES=[['24h','24 h',24*3600e3,3600e3],['7d','7 days',7*864e5,864e5],['30d','30 days',30*864e5,864e5],['90d','90 days',90*864e5,7*864e5],['all','All',0,7*864e5]];
   function runsHtml(m){
     var b=m.board||{}, ks=['active','steven','review','ready','blocked','parked','done'], tot=ks.reduce(function(a,k){return a+(b[k]||0)},0)||1;
-    var h='<section class="wf-card" id="jruns"><h3>Tasks and runs</h3><div class="wf-runs">';
+    var h='<section class="wf-card" id="jruns" data-pg="dashboard queue"><h3>Tasks and runs</h3><div class="wf-runs">';
     h+='<div class="wf-sbar"><p class="wf-mh">Tasks by state <span class="small">'+tot+' in the queue</span></p><div class="seg">'+ks.filter(function(k){return b[k]}).map(function(k){
       return '<i class="k-'+k+'" style="flex:'+b[k]+'" title="'+esc(KN[k]+': '+b[k])+'"></i>'; }).join('')+'</div><p class="wf-lgd">'+
       ks.filter(function(k){return b[k]}).map(function(k){ return '<span><i class="k-'+k+'"></i>'+KN[k]+' <b>'+b[k]+'</b></span>'; }).join('')+'</p></div>';
@@ -234,7 +250,7 @@ var kmJobs = (function(){
       return '<div><p class="wf-mh">'+x[0]+' <span class="small">'+x[1]+(v?', '+v.n+' jobs':'')+'</span></p>'+(v?'<dl><dt>Min</dt><dd>'+dur(v.min)+'</dd><dt>Median</dt><dd>'+dur(v.median)+'</dd><dt>Max</dt><dd>'+dur(v.max)+'</dd></dl>':'<p class="small">No pairs of events to time.</p>')+'</div>'; }).join('')+
       '</div><p class="small jsrc">Runner jobs '+esc(span)+', from logs/events.jsonl. No lock history is logged, so lock waits and holds are not timed.</p></section>';
   }
-  function liveOnly(t, id){ return '<section class="jpart wf-card"'+(id?' id="'+id+'"':'')+'><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>'; }
+  function liveOnly(t, id){ return '<section class="jpart wf-card"'+(id?' id="'+id+'"':'')+(id==='jplay'?' data-pg="dashboard playtests"':'')+'><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>'; }
 
   function render(){
     var d=data, n=d.needs;
@@ -244,7 +260,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var centre = statsHtml(n, ct) + slimHtml(n) + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + (M ? runsHtml(M) : '');
-    var top = M ? tilesHtml(M, n.count) + lockBars(M) : '';
+    var top = live ? (M ? tilesHtml(M, n.count) : '') + benchCard(d, M) : liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
     if(elT) elT.innerHTML = top; else side = top + side;
     if(elR){ el.innerHTML = centre; elR.innerHTML = side; }
@@ -276,6 +292,7 @@ var kmJobs = (function(){
     if(!b || !(el.contains(b) || (tb && tb.contains(b)) || (elR && elR.contains(b)) || (st && st.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
     var j=b.getAttribute('data-j'), K=window.kmAct;
     if(j==='range'){ range=b.getAttribute('data-r'); render(); return; }
+    if((j==='needs' || j.slice(0,2)==='f-') && window.kmGo){ window.kmGo('tasks', j==='needs'?'needyou':j.slice(2)); return; }
     if(j==='needs' || j.slice(0,2)==='f-'){ if(window.kmBoard) window.kmBoard.filter(j==='needs'?'needyou':j.slice(2)); var at=document.querySelector('#alltasks .filters')||document.getElementById('alltasks');   // past the epic list on phones
       if(at) window.scrollTo({top:at.getBoundingClientRect().top+window.scrollY-64, behavior:'instant'}); return; }
     if(!K){ return; }
