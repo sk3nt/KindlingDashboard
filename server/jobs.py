@@ -574,3 +574,59 @@ def thread(target: str) -> list[dict]:
     if m:
         return replies.for_task(m.group(1))
     return [r for r in replies.entries() if r.get("target") == target]
+
+
+# The page's right column (Steven 2026-12-12, "Queued and running"): the latest events as a feed, one plain line each.
+# Paths and command lines stay out of it: the line names the task, step or estimate, never a file or an argument list.
+_FEED_KIND = {"job": "job", "runner": "job", "spend": "spend", "budget": "spend", "approval": "spend", "acceptance": "accept",
+              "score": "play", "dashboard": "action", "todo": "todo", "gate": "gate", "step": "step", "build": "build",
+              "reconcile": "check"}
+
+
+def _feed_line(e: dict) -> str:
+    t, p = e.get("type", ""), e.get("payload") or {}
+    if t == "dashboard.action":
+        a = p.get("action", "action")
+        if a == "playtest":
+            return (f"Playtest T{p.get('task')} " + ("launched" if p.get("result") == "launched" else
+                    "refused: " + "; ".join(p.get("refused_because") or [])[:120] if p.get("result") == "refused" else str(p.get("result", ""))))
+        return f"{a.capitalize()}" + (f" T{p['task']}" if p.get("task") else "") + (f": {p['result']}" if p.get("result") else "")
+    if t == "acceptance":
+        return f"T{p.get('task')} " + ("accepted" if p.get("verdict") == "accepted" else "sent back") + (f": {p['reason'][:100]}" if p.get("reason") else "")
+    if t == "score":
+        return f"Score T{p.get('task')}: fun {p.get('fun')}, look {p.get('look')}"
+    if t.startswith("job."):
+        what = p.get("title") or p.get("step") or "job"
+        return f"Job {t[4:]}: {what}" + (f" ({p['status']})" if p.get("status") else "")
+    if t == "runner.job":
+        return f"Runner job {p.get('state') or p.get('status') or 'recorded'}" + (f": {p['step']}" if p.get("step") else "")
+    if t == "runner.action":
+        return f"Runner {p.get('action', 'action')}" + (f" from {p['source']}" if p.get("source") else "")
+    if t == "spend.recorded":
+        return f"Spend recorded: {p.get('run_kind', 'run')} ${float(p.get('cost_usd') or 0):.2f}"
+    if t == "approval.saved":
+        return f"Spend approved up to ${float(p.get('max_usd') or 0):.2f}"
+    if t == "budget.hold":
+        return f"Run held: {p.get('reason', '')[:100]}"
+    if t.startswith("todo."):
+        return ("To-do opened: " + str(p.get("action", ""))[:100]) if t == "todo.opened" else f"To-do closed: {p.get('todo_id', '')}"
+    if t == "gate.failed":
+        return f"Gate failed: {p.get('request_id', '')}"
+    if t == "step.status":
+        return f"Step {p.get('step_no')}: {str(p.get('state', '')).replace('_', ' ')}"
+    if t == "build.recorded":
+        return f"Build {p.get('build_id', '')}: smoke {p.get('smoke', '')}"
+    if t == "reconcile.check":
+        return f"Reconcile {p.get('level', '')}: {p.get('result', '')}"
+    return t
+
+
+def feed(limit: int = 12) -> dict:
+    """The latest `limit` events, newest first: {"items": [{ts, type, kind, line}], "source": path} or a named block."""
+    srcs: list = []
+    ev = _read_events(srcs)
+    if srcs and not srcs[0]["ok"]:
+        return {"items": [], "source": srcs[0]["path"], "blocked": srcs[0]["reason"]}
+    ev = sorted((e for e in ev if e.get("ts")), key=lambda e: e["ts"])[-limit:][::-1]
+    return {"items": [{"ts": e["ts"], "type": e.get("type", ""), "kind": _FEED_KIND.get(e.get("type", "").split(".")[0], "event"),
+                       "line": _feed_line(e)} for e in ev], "source": str(_events_path())}

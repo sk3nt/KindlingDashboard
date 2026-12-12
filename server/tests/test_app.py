@@ -333,3 +333,20 @@ def test_a_standing_send_back_takes_the_task_off_to_accept():
     assert QS.classify(redone, body.replace(st, redone)) == "review" and QS.sent_back(redone, body) is None
     assert QS.classify(st, body + "- Accepted: Steven, 2026-12-12 (dashboard)\n") == "done"
     assert QS.classify(st, f"- Status: {st}\n") == "review"
+
+
+def test_feed_is_newest_first_plain_lines_and_names_a_bad_log(dash):
+    ev = Path(os.environ["KINDLING_EVENTS"])
+    rows = [{"ts": "2026-12-12T08:00:00+00:00", "type": "acceptance", "payload": {"task": "6", "verdict": "accepted"}},
+            {"ts": "2026-12-12T09:00:00+00:00", "type": "dashboard.action",
+             "payload": {"action": "playtest", "task": "5", "result": "launched", "exe": "D:\\secret\\path\\Demo.exe",
+                         "command": ["lock.py", "run", "gpu"]}},
+            {"ts": "2026-12-12T07:00:00+00:00", "type": "score", "payload": {"task": "5", "fun": 7, "look": 6}}]
+    ev.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    f = jobs.feed(limit=2)
+    assert [i["line"] for i in f["items"]] == ["Playtest T5 launched", "T6 accepted"]
+    assert [i["kind"] for i in f["items"]] == ["action", "accept"]
+    assert "secret" not in json.dumps(f["items"]) and "lock.py" not in json.dumps(f["items"])   # no paths, no commands
+    ev.write_text("{not json\n", encoding="utf-8")
+    bad = jobs.feed()
+    assert bad["items"] == [] and "unreadable" in bad["blocked"]

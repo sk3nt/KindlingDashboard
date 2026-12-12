@@ -79,7 +79,8 @@ def lock_panel():
     # on him), with everything else folded, above the board. Actions (reply, playtest, review) come from the view server.
     acss, ajs = getattr(lockview, "ACTIONS_CSS", ""), getattr(lockview, "ACTIONS_JS", "")
     css = "<style>" + lockview.CSS + acss + "</style>"
-    html_ = (f'{css}<section id="locks" class="strip" aria-label="Bench and sessions"><div id="kmlocks" class="kmv" data-compact="1">Loading...</div></section>')
+    html_ = (f'{css}<section id="locks" class="wf-card" aria-labelledby="locks-h"><h3 id="locks-h">Bench and sessions</h3>'
+             f'<div id="kmlocks" class="kmv" data-compact="1">Loading...</div></section>')
     # The page served by the dashboard server itself (any local port but the static preview's) talks to that server.
     base = ("var kmBase=(function(l){return /^(127\\.0\\.0\\.1|localhost)$/.test(l.hostname)&&l.port&&l.port!=='8772'"
             f"?l.origin:{json.dumps(LOCK_VIEW)}}})(location);")
@@ -120,6 +121,61 @@ def clip(s, n):
 
 def esc(s):
     return html.escape(s, quote=True)
+
+
+# Steven 2026-12-12, "focus on the dashboard. ui like this:": his wireframe (a top bar of four tabs: Kindling, Workflow
+# Engine, Discovery Game, Blog; a sidebar with Dashboard first; Open tasks in the centre; Queued and running on the
+# right) in the look of his style reference (shared/wf.css). The page has its own top bar, so the site bar
+# (sitenav.js) and the site band are not loaded here; the tabs link the site's existing spaces.
+def _ic(d):
+    return f'<svg class="wf-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>'
+
+
+SIDE = [("General", [("Dashboard", "#top", _ic('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>'), ""),
+                     ("Open tasks", "#alltasks", _ic('<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.5" cy="5" r=".8"/><circle cx="3.5" cy="10" r=".8"/><circle cx="3.5" cy="15" r=".8"/>'), "tasks"),
+                     ("Playtests", "#jplay", _ic('<path d="M6 4.5v11l9-5.5z"/>'), "play"),
+                     ("Decisions", "#alltasks", _ic('<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>'), "decisions")]),
+        ("Bench", [("Queued and running", "#queued", _ic('<path d="M3 6h14M3 10h9M3 14h5"/><circle cx="15" cy="14" r="2.5"/>'), "")]),
+        ("Reference", [("Standards", "#standards", _ic('<path d="M4 16V4h12v12z"/><path d="M7 8h6M7 12h4"/>'), ""),
+                       ("Archive", "#archive", _ic('<rect x="3" y="4" width="14" height="4" rx="1"/><path d="M4.5 8v8h11V8M8 11h4"/>'), ""),
+                       ("Builds and merges", "dev-builds.html", _ic('<path d="M10 3l7 4-7 4-7-4z"/><path d="M3 11l7 4 7-4"/>'), "")])]
+
+
+def wf_page(centre, right, scripts, n_need):
+    sys.path.insert(0, str(SITE / "tools"))
+    import site_lib as S
+    side = ""
+    for grp, items in SIDE:
+        side += f'<p class="wf-grp">{esc(grp)}</p>'
+        for name, href, ic, key in items:
+            cur = ' aria-current="page"' if name == "Dashboard" else ""
+            extra = f' data-side="{key}"' if key else ""
+            n = f'<span class="wf-n" data-n="{key}"></span>' if key in ("play", "decisions") else ""
+            side += f'<a href="{href}"{cur}{extra}>{ic}<span>{esc(name)}</span>{n}</a>'
+    return f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workflow Engine | Kindling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="{S.FONT}" rel="stylesheet">
+<link rel="stylesheet" href="shared/site.css"><link rel="stylesheet" href="shared/jobs.css"><link rel="stylesheet" href="shared/wf.css">
+<script src="shared/lightbox.js" defer></script>
+</head>
+<body class="wf">
+<a class="skip" href="#main-content">Skip to content</a>
+<header class="wf-top"><a class="wf-logo" href="index.html"><span class="wf-mark" aria-hidden="true">K</span>Kindling</a>
+<nav class="wf-tabs" aria-label="Kindling spaces"><a href="dev-dashboard.html" aria-current="page">Workflow Engine</a><a href="discovery/index.html">Discovery Game</a><a href="blog/index.html">Blog</a></nav>
+<div class="wf-topr" id="wftop"></div></header>
+<div class="wf-shell" id="jobs">
+<nav class="wf-side" aria-label="Dashboard">{side}<p class="wf-sidefoot">Live state and actions need the dashboard server on the bench PC (<code>python -m server</code>).</p></nav>
+<main id="main-content">
+{centre}
+</main>
+<aside class="wf-right" aria-labelledby="queued">
+{right}
+</aside>
+</div>
+{scripts}</body></html>
+'''
 
 
 def main():
@@ -287,37 +343,31 @@ def main():
     jobs_snap = {"needs": jn, "snapshot_of": f"the queue at commit {commit}", "steven_token": {},
                  "counts": {"active": counts["active"], "ready": counts["ready"],
                             "done": counts["done"] + counts["review"], "total": total}}
-    jobs_html = ('<link rel="stylesheet" href="shared/jobs.css"><section id="jobs" aria-label="Jobs"><div id="kmjobs">'
-                 '<p class="jsnap">Loading Jobs...</p></div></section>')
+    jobs_html = '<div id="kmjobs"><p class="jsnap">Loading Jobs...</p></div>'
     jobs_js = (f'<script src="shared/jobs.js"></script><script>window.kmTitleOwner=true;'
-               f'kmJobs.init(document.getElementById("kmjobs"), kmBase, {json.dumps(jobs_snap)});</script>')
-    body = f"""{jobs_html}
-{locks_html}
-<section id="alltasks"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
+               f'kmJobs.init(document.getElementById("kmjobs"), kmBase, {json.dumps(jobs_snap)}, document.getElementById("kmjobsR"));</script>')
+    centre = f"""<div class="wf-head" id="top"><div><h1>Dashboard</h1><p class="wf-sub">Kindling engine work: what needs you, the open tasks, and what holds the bench.</p></div><div class="wf-status" id="wfstatus"></div></div>
+{jobs_html}
+<section id="alltasks" class="wf-card"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
 <div class="board"><ul class="epics" role="group" aria-label="Epics">{epic_list}</ul>
 <div class="bright"><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
 <div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th><th>Actions</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div>
 <details class="howto"><summary>How this board works</summary>
-<p class="small"><span class="jneed">Needs you</span> marks every item with something for you (hover it for what and why); items that are not tasks (Steven-only items, decisions, spend, held runs, blocked sources) are under <b>Decisions</b>. <span class="qpos">#3</span> is a task's position in the queue's priority order. Experiments from the workflow plan are cards under their epic. Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest shows only on a task that is asking you to play it now, and launches only the build that ask names (else the task's newest), when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p></details>
+<p class="small"><span class="jneed">Needs you</span> marks every item with something for you (hover it for what and why); items that are not tasks (Steven-only items, decisions, spend, held runs, blocked sources) are under <b>Decisions</b>. <span class="qpos">#3</span> is a task's position in the queue's priority order. Experiments from the workflow plan are cards under their epic. Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic (on the left, or in the row above the table when the page is narrower); its tasks are listed in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest shows only on a task that is asking you to play it now, and launches only the build that ask names (else the task's newest), when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p></details>
 {f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}</section>
-<section id="standards"><h2>Standards <span class="cnt">{n_std}</span></h2>{std_line}
+<section id="standards" class="wf-card"><h2>Standards <span class="cnt">{n_std}</span></h2>{std_line}
 <details class="stdfold"{'' if std_line else ' open'}><summary>{'The standards table' if std_line else 'Hide the standards table'}</summary>
 <p class="small">From the workflow plan (<code>docs/aaa-workflow-plan.md</code>, section 2): every later asset is judged against them, and Steven approves each. Per standard: what it requires, where it is written (under its name; hover the name), the measured value against its bar, its status (passing, failing or unmeasured), the last check, and the tasks and experiments it gates.</p>{std_note}
 <div class="tablewrap"><table class="t std"><thead><tr>{std_head}</tr></thead><tbody>{std_rows}</tbody></table></div></details></section>
-<section id="archive"><details><summary><h2>Archive <span class="cnt">{len(done_tasks)} done</span></h2></summary>
+<section id="archive" class="wf-card"><details><summary><h2>Archive <span class="cnt">{len(done_tasks)} done</span></h2></summary>
 <div class="tablewrap"><table class="t">{thead}<tbody>{archive}</tbody></table></div></details></section>
-<p class="small">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
+<p class="wf-foot">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
+    right = (f'<h2 class="wf-rh" id="queued">Queued and running</h2>{locks_html}'
+             '<div id="kmjobsR"><p class="small">Loading...</p></div>')
     script = """<style>
-.band-in{padding:8px 28px 10px}.band h1{font-size:30px;max-width:none}.seam{height:8px}
-.shell.has-tree{grid-template-columns:1fr;padding-top:8px}.shell>.tree{display:none}.shell:not(:has(main)){display:none}
-#locks.strip{margin:0 0 6px;padding:0;border:0}.strip .kmv .attn{margin:0 0 4px}.strip .kmv .state{margin:0 0 2px}
-#alltasks{padding-top:6px}#tasks tr.trow{cursor:pointer}#tasks tr.trow:hover td{background:#1d6fd608}
+#alltasks{padding-top:18px}#tasks tr.trow{cursor:pointer}#tasks tr.trow:hover td{background:#1d6fd608}
 #tasks .xpand{border:0;background:none;cursor:pointer;padding:0 4px 0 0;font-size:12px;color:#666;transition:transform .15s}
 #tasks tr[aria-expanded=true] .xpand{transform:rotate(90deg);color:#1d6fd6}#tasks tr.detrow>td{padding:0;max-width:0;white-space:normal}#alltasks h2{margin:2px 0 8px}#alltasks td.acts{white-space:nowrap}
-main#main-content{padding:10px 24px 0;max-width:1440px;margin:0 auto;box-sizing:border-box;width:100%}
-@media(max-width:600px){main#main-content{padding:10px 14px 0}}
-main#main-content h2,#alltasks h2,#jobs .jhead h2,#archive>details>summary h2{font-size:24px;line-height:1.2}
-main#main-content table.t{font-size:14px}
 #alltasks details.howto,#standards details.stdfold{margin:8px 0}
 #alltasks details.howto>summary,#standards details.stdfold>summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;display:flex;align-items:center}
 #standards .stdline{margin:0 0 4px}
@@ -362,11 +412,15 @@ document.getElementById('tasks').addEventListener('click',function(ev){if(ev.tar
   if(r.dataset.detail&&!r.dataset.task){ var p=document.createElement('p'); p.className='ndet'; p.textContent=r.dataset.detail; n.querySelector('.kdet').appendChild(p); }
   else if(window.kmAct) window.kmAct.detail(r.dataset.task, n.querySelector('.kdet'));
   else n.querySelector('.kdet').textContent='Task details need the view server.';});
+// The sidebar (Steven 2026-12-12 layout): Decisions opens the board on its epic; Open tasks on all epics.
+[].forEach.call(document.querySelectorAll('.wf-side a'),function(a){a.addEventListener('click',function(){
+  [].forEach.call(document.querySelectorAll('.wf-side a'),function(x){x.removeAttribute('aria-current')});a.setAttribute('aria-current','page');
+  var s=a.dataset.side; if(s==='decisions'){ep='Decisions';k=null;draw();} else if(s==='tasks'){ep=null;k=null;draw();}});});
 var saved=null;try{saved=localStorage.kmEpic}catch(e){}
 ep=(saved!=null&&(saved===''||eb.some(function(b){return b.dataset.epic===saved})))?(saved||null):(FIRST||null);draw();
 })();
 </script>""".replace("FIRST", json.dumps(first_epic)) + locks_js + jobs_js
-    S.write("dev-dashboard.html", body, scripts=script, otp=False)
+    (SITE / "dev-dashboard.html").write_text(wf_page(centre, right, script, n_need), encoding="utf-8")
     summary = {"commit": commit, "needs_you": jn["count"], "todo": [{"kind": k, "what": w} for k, w, _ in todo], "needs": [{"n": t["n"], "title": t["title"], "k": t["k"]} for t in needs],
                "counts": counts, "total": total}
     (SITE / "shared" / "dev-summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

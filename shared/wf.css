@@ -1,0 +1,206 @@
+/* Workflow Engine dashboard shell (Steven 2026-12-12: "focus on the dashboard. ui like this:"). His wireframe for the
+   layout: a top bar of four tabs, a left sidebar with Dashboard first, Open tasks in the centre, Queued and running on
+   the right. His style reference for the look: white cards with soft shadows on a light grey page, one accent colour,
+   small grey group labels, big numbers, status pills, an activity feed. Scoped to body.wf; site.css still loads for the
+   state chips and the shared tables. */
+body.wf{
+  --wf-bg:#f4f5f7; --wf-card:#fff; --wf-line:#e6e8ec; --wf-ink:#1d2329; --wf-soft:#5d6670; --wf-faint:#8a929b;
+  --wf-accent:#e0561b; --wf-accent-ink:#b23f0c; --wf-accent-bg:#fdf0e9;
+  --wf-r:14px; --wf-shadow:0 1px 2px rgba(16,24,40,.04),0 2px 8px rgba(16,24,40,.05);
+  --wf-side:216px; --wf-right:344px; --wf-top:60px; --bar:var(--wf-top);
+  background:var(--wf-bg);color:var(--wf-ink);font:400 14.5px/1.5 "Archivo",system-ui,sans-serif;font-variation-settings:"wdth" 100;padding-top:0!important}
+body.wf h1,body.wf h2,body.wf h3,body.wf h4{font-variation-settings:"wdth" 100;letter-spacing:-.01em;line-height:1.2}
+body.wf p{max-width:none}
+body.wf .small{font-size:13px;color:var(--wf-soft)}
+body.wf code{background:#f1f2f4;border-radius:4px;font-size:12.5px}
+body.wf section{padding-top:0}
+body.wf :target{outline:none}
+body.wf [id]{scroll-margin-top:calc(var(--wf-top) + 14px)}
+
+/* ---------- top bar: four tabs (his wireframe) ---------- */
+.wf-top{position:sticky;top:0;z-index:40;height:var(--wf-top);display:flex;align-items:center;gap:8px;padding:0 20px;background:#fff;border-bottom:1px solid var(--wf-line)}
+.wf-logo{display:flex;align-items:center;gap:10px;width:calc(var(--wf-side) - 20px);flex:none;font:800 20px/1 "Archivo",system-ui,sans-serif;color:var(--wf-ink);text-decoration:none}
+.wf-mark{width:30px;height:30px;border-radius:9px;background:var(--wf-accent);color:#fff;display:flex;align-items:center;justify-content:center;font:800 16px/1 "Archivo",system-ui,sans-serif;flex:none}
+.wf-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0}.wf-tabs::-webkit-scrollbar{display:none}
+.wf-tabs a{display:flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;color:var(--wf-soft);text-decoration:none;font-weight:500;white-space:nowrap}
+.wf-tabs a:hover{background:#f3f4f6;color:var(--wf-ink)}
+.wf-tabs a[aria-current]{color:var(--wf-ink);font-weight:700;background:var(--wf-accent-bg);box-shadow:inset 0 -2px 0 var(--wf-accent)}
+.wf-topr{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--wf-soft);white-space:nowrap}
+
+/* ---------- the three columns ---------- */
+.wf-shell{display:grid;grid-template-columns:var(--wf-side) minmax(0,1fr) var(--wf-right);gap:22px;padding:0 22px 0 0;max-width:2200px;margin:0 auto;align-items:start}
+.wf-side{position:sticky;top:var(--wf-top);height:calc(100vh - var(--wf-top));overflow:auto;background:#fff;border-right:1px solid var(--wf-line);padding:18px 12px}
+.wf-grp{margin:14px 10px 6px;font:600 11.5px/1 "Archivo",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--wf-faint)}
+.wf-grp:first-child{margin-top:2px}
+.wf-side a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;margin:0 0 2px;border-radius:10px;color:var(--wf-soft);text-decoration:none;font-weight:500}
+.wf-side a:hover{background:#f3f4f6;color:var(--wf-ink)}
+.wf-side a[aria-current]{background:var(--wf-accent-bg);color:var(--wf-accent-ink);font-weight:700}
+.wf-side a[aria-current] .wf-ic{color:var(--wf-accent)}
+.wf-ic{width:18px;height:18px;flex:none;color:var(--wf-faint)}
+.wf-side .wf-n{margin-left:auto;font:700 11.5px/1 "Archivo",system-ui,sans-serif;background:var(--wf-accent);color:#fff;border-radius:999px;padding:3px 7px}
+.wf-side .wf-n:empty{display:none}
+.wf-sidefoot{margin:18px 10px 0;font-size:12px;color:var(--wf-faint);line-height:1.45}
+body.wf main#main-content{padding:22px 0 30px;max-width:none;margin:0;min-width:0}
+.wf-right{padding:22px 0 30px;min-width:0}
+
+/* ---------- page head ---------- */
+.wf-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin:0 0 18px}
+.wf-head h1{font-size:28px;font-weight:800;margin:0}
+.wf-sub{margin:4px 0 0;color:var(--wf-soft);font-size:14.5px}
+.wf-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wf-live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#1d7a4f;background:#e9f7f0;border-radius:999px;padding:5px 11px}
+.wf-live::before{content:"";width:7px;height:7px;border-radius:50%;background:#22a06b}
+.wf-snap{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#9a4a00;background:#fff4e5;border-radius:999px;padding:5px 11px;max-width:60ch;white-space:normal}
+
+/* ---------- cards ---------- */
+.wf-card{background:var(--wf-card);border:1px solid var(--wf-line);border-radius:var(--wf-r);box-shadow:var(--wf-shadow);padding:18px 20px;margin:0 0 18px;min-width:0}
+.wf-card>h2,.wf-card>details>summary h2,.wf-ch{font-size:19px!important;font-weight:700;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.wf-card h2 .cnt,.wf-ch .cnt{font-size:12.5px;font-weight:700;color:var(--wf-soft);background:#f1f2f4;border-radius:999px;padding:2px 9px;margin:0}
+.wf-right .wf-card{padding:16px 16px}
+.wf-right h2.wf-rh{font-size:19px;font-weight:700;margin:0 0 14px}
+.wf-right h3{font-size:15px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+
+/* summary cards: big bold numbers, a one-line bar of real counts under each (no history series exists for a trend) */
+.wf-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.wf-stat{display:block;background:#fff;border:1px solid var(--wf-line);border-radius:var(--wf-r);box-shadow:var(--wf-shadow);padding:14px 16px 12px;color:inherit;text-decoration:none;min-width:0}
+a.wf-stat:hover{border-color:#d3d7dd;box-shadow:0 2px 10px rgba(16,24,40,.08)}
+.wf-stat .l{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--wf-soft)}
+.wf-stat .v{display:block;font:800 30px/1.1 "Archivo",system-ui,sans-serif;margin:6px 0 8px;color:var(--wf-ink)}
+.wf-stat .v small{font-size:14px;font-weight:600;color:var(--wf-faint);margin-left:4px}
+.wf-stat .sb{display:flex;height:6px;border-radius:3px;overflow:hidden;background:#eef0f2}
+.wf-stat .sb i{display:block;height:100%}
+.wf-stat .c{display:block;margin-top:8px;font-size:12.5px;line-height:1.35;color:var(--wf-faint)}
+.wf-stat.need .v{color:var(--wf-accent-ink)}
+.sb .g-blocking{background:#d4380d}.sb .g-spend{background:#7c3aed}.sb .g-accept{background:#1d8a5a}.sb .g-decide{background:#2f6fd6}
+.sb .k-active{background:#22a06b}.sb .k-ready{background:#3b82f6}.sb .k-done{background:#9aa3ad}.sb .k-rest{background:#e3e6ea}
+
+/* status pills (the shared state chip, worn as a pill here) */
+body.wf .st{background:color-mix(in srgb,var(--k,#55606A) 11%,#fff);border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;gap:6px;font-variation-settings:"wdth" 100}
+body.wf .st::before{width:8px;height:8px;border-width:1.5px}
+
+/* buttons: one accent for the primary */
+body.wf #jobs .jb,body.wf .kmv .kbtn,body.wf .kmd .kbtn,body.wf .kdet .kbtn,body.wf #tasks .kbtn{border-radius:9px;border-color:#d6dae0;background:#fff;color:var(--wf-ink)}
+body.wf #jobs .jb.go,body.wf .kmd .kbtn.go,body.wf .kdet .kbtn.go{background:var(--wf-accent);border-color:var(--wf-accent);color:#fff}
+body.wf #jobs .jb.go:hover,body.wf .kmd .kbtn.go:hover{background:var(--wf-accent-ink)}
+body.wf .wf-status .jb{min-height:38px;padding:0 14px;font:600 13.5px "Archivo",system-ui,sans-serif;border:1px solid var(--wf-accent);border-radius:9px;background:var(--wf-accent);color:#fff;cursor:pointer}
+body.wf .wf-status .ok,body.wf .wf-status .bad{font-size:13px}
+
+/* ---------- Open tasks (the board) inside its card ---------- */
+body.wf #alltasks{container-type:inline-size}
+body.wf #alltasks .board{grid-template-columns:minmax(190px,232px) minmax(0,1fr);gap:18px}
+body.wf #alltasks ul.epics button{border-radius:10px;padding:7px 10px}
+body.wf #alltasks ul.epics button[aria-pressed=true]{background:var(--wf-accent-bg);border-color:transparent;color:var(--wf-accent-ink)}
+body.wf .filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+body.wf .filters button{border:1px solid var(--wf-line);background:#fff;border-radius:999px;padding:4px 11px;font:600 12.5px "Archivo",system-ui,sans-serif;color:var(--wf-soft);cursor:pointer;min-height:32px}
+body.wf .filters button[aria-pressed=true]{background:var(--wf-ink);border-color:var(--wf-ink);color:#fff}
+body.wf .filters button[aria-pressed=true] .st{background:transparent}
+body.wf table.t{font-size:13.5px;margin:6px 0}
+body.wf table.t th{font-size:12px;font-weight:600;color:var(--wf-faint);border-bottom:1px solid var(--wf-line);text-transform:none;padding:8px 12px 8px 0}
+body.wf table.t td{border-bottom:1px solid #f0f1f3;padding:10px 12px 10px 0}
+body.wf #tasks tr.trow:hover td{background:#fafbfc}
+body.wf #alltasks .jneed{background:var(--wf-accent)}
+body.wf #tasks tr.needyou td:first-child{box-shadow:inset 3px 0 0 var(--wf-accent)}
+body.wf #tasks td.num{padding-left:10px}
+body.wf .kdet{background:#fafbfc;border-left-color:var(--wf-accent);border-radius:0 10px 10px 0}
+/* a narrow centre (1280 wide, three columns): the epic list becomes a row of chips over the full-width table */
+@container (max-width:880px){
+  body.wf #alltasks .board{display:block}
+  body.wf #alltasks ul.epics{position:static;display:flex;flex-wrap:nowrap;gap:6px;margin:0 0 10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;mask-image:linear-gradient(90deg,#000 92%,transparent)}
+  body.wf #alltasks ul.epics li{flex:none}
+  body.wf #alltasks ul.epics button{white-space:nowrap}
+  /* Owner goes into the expanded row at this width; the task title gets the room */
+  body.wf #tasks thead th:nth-child(4),body.wf #tasks tr.trow>td:nth-child(4){display:none}
+  body.wf #alltasks ul.epics li{flex:0 1 auto}
+  body.wf #alltasks ul.epics button{display:flex;align-items:center;gap:8px;width:auto;margin:0;border:1px solid var(--wf-line);border-radius:999px;padding:4px 12px;min-height:34px}
+  body.wf #alltasks ul.epics .eb{display:none}
+  body.wf #alltasks ul.epics .en .small{display:none}
+}
+body.wf details.howto,body.wf details.stdfold{border-top:1px solid var(--wf-line);padding-top:8px}
+body.wf #archive>details>summary{list-style:none;cursor:pointer}
+body.wf #archive>details>summary::-webkit-details-marker{display:none}
+body.wf #archive>details>summary h2{margin:0}
+body.wf #archive>details>summary h2::after{content:"Show";margin-left:auto;font-size:13px;font-weight:600;color:var(--wf-accent-ink)}
+body.wf #archive>details[open]>summary h2{margin-bottom:10px}
+body.wf #archive>details[open]>summary h2::after{content:"Hide"}
+body.wf .blocked{border-radius:10px}
+.wf-foot{color:var(--wf-faint);font-size:12.5px;margin:4px 2px 0}
+
+/* ---------- Jobs parts: Playtests in the centre; lanes, spend and the feed on the right ---------- */
+body.wf #jobs{margin:0}
+body.wf #jobs .jcard{border-radius:12px;border-color:var(--wf-line);border-left-width:4px;box-shadow:none}
+body.wf #jobs h3{font-size:19px;font-weight:700;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+body.wf #jobs .wf-right h3{font-size:15.5px;margin:0 0 10px}
+body.wf #jobs h3 .cnt,.wf-right h3 .cnt{font-size:12.5px;font-weight:700;color:var(--wf-soft);background:#f1f2f4;border-radius:999px;padding:2px 9px}
+body.wf #jobs .jslim{background:var(--wf-accent-bg);border:1px solid #f7d9c8;border-radius:12px;padding:10px 14px;margin:0 0 18px}
+body.wf #jobs .jslimhead{font-size:14px}
+body.wf #jobs .jslimhead a{color:var(--wf-accent-ink);font-weight:600}
+body.wf #jplay.wf-card{padding:18px 20px}
+body.wf .wf-right #jobs .jpart{margin:0}
+.wf-lanes{list-style:none;margin:0;padding:0}
+.wf-lanes>li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f0f1f3;font-size:13.5px}
+.wf-lanes>li:last-child{border-bottom:0}
+.wf-lanes .n{font:700 12px/1 "Archivo",system-ui,sans-serif;border-radius:999px;padding:4px 9px;background:#f1f2f4;color:var(--wf-soft)}
+.wf-lanes .n.on{background:#e9f7f0;color:#1d7a4f}
+.wf-lanes .wf-job{display:block;width:100%;font-size:12.5px;color:var(--wf-soft)}
+body.wf .wf-right #jobs .jtiles{grid-template-columns:1fr}
+body.wf .wf-right #jobs .jtile{border-radius:12px;border-color:var(--wf-line)}
+body.wf .wf-right #jobs .jruns .jcard{padding:9px 11px}
+body.wf .wf-right #jobs .jdl{grid-template-columns:auto 1fr;font-size:12.5px}
+.wf-feed{list-style:none;margin:0;padding:0}
+.wf-feed li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid #f0f1f3}
+.wf-feed li:last-child{border-bottom:0}
+.wf-feed .fi{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:700 12px/1 "Archivo",system-ui,sans-serif}
+.wf-feed .fl{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.wf-feed .ft{font-size:12px;color:var(--wf-faint);white-space:nowrap;padding-top:1px}
+.fi.k-action{background:var(--wf-accent-bg);color:var(--wf-accent-ink)}.fi.k-accept{background:#e9f7f0;color:#1d7a4f}
+.fi.k-play{background:#fff4e5;color:#9a4a00}.fi.k-job{background:#eaf1fd;color:#1f5fc9}.fi.k-spend{background:#f2ecfd;color:#6431c9}
+.fi.k-todo,.fi.k-gate,.fi.k-step,.fi.k-build,.fi.k-check,.fi.k-event{background:#f1f2f4;color:var(--wf-soft)}
+/* the bench strip (kindling/lockview.py) inside its card */
+body.wf .wf-right #locks .kmv{font-size:13.5px}
+body.wf .wf-right #locks .kmv .state{display:none}
+body.wf .wf-right #locks .kmv .attn{font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}.wf-right #locks .kmv .attn b{margin:0}
+body.wf .wf-right #locks .kmv .bchip{border-radius:999px;background:#f6f7f8;border-color:var(--wf-line)}
+body.wf .wf-right #locks .kmv .bchip.held{background:#e9f7f0;border-color:#bfe5d2}
+body.wf .wf-right #locks .kmv table.bench th{width:auto;font-size:13px}
+body.wf .wf-right #locks .kmv table.bench,body.wf .wf-right #locks .kmv table.bench tbody,body.wf .wf-right #locks .kmv table.bench tr{display:block}
+body.wf .wf-right #locks .kmv table.bench tr{padding:6px 0;border-bottom:1px solid #f0f1f3}
+body.wf .wf-right #locks .kmv table.bench th,body.wf .wf-right #locks .kmv table.bench td{display:block;border:0;padding:1px 0;width:auto}
+body.wf .wf-right #locks .kmv table.slist td.kst{width:auto}
+body.wf .wf-right #locks .kmv table.slist,body.wf .wf-right #locks .kmv table.slist tbody,body.wf .wf-right #locks .kmv table.slist tr{display:block}
+body.wf .wf-right #locks .kmv table.slist tr{padding:6px 0;border-bottom:1px solid #f0f1f3}
+body.wf .wf-right #locks .kmv table.slist td{display:inline;border:0;padding:0 6px 0 0}
+body.wf .wf-right #locks .kmv table.slist td.kwh{display:block}
+body.wf .wf-right #locks .kmv table.slist td.kla{display:block;text-align:left;width:auto}
+
+/* ---------- narrower screens ---------- */
+@media (max-width:1700px){body.wf{--wf-right:330px}}
+@media (min-width:1800px){body.wf{--wf-side:240px;--wf-right:400px}}
+@media (max-width:1180px){
+  .wf-shell{grid-template-columns:var(--wf-side) minmax(0,1fr)}
+  .wf-right{grid-column:2;padding-top:0}
+}
+@media (max-width:860px){
+  body.wf{--wf-top:auto}
+  .wf-top{position:static;height:auto;flex-wrap:wrap;padding:10px 14px;gap:6px}
+  .wf-logo{width:auto;margin-right:6px}
+  .wf-tabs{order:3;flex:1 1 100%}
+  .wf-topr{display:none}
+  .wf-shell{display:block;padding:0 14px}
+  .wf-side{position:sticky;top:0;z-index:30;height:auto;display:flex;align-items:center;gap:4px;overflow-x:auto;padding:8px 0;margin:0 -14px;padding-left:14px;padding-right:14px;border-right:0;border-bottom:1px solid var(--wf-line);scrollbar-width:none}
+  .wf-side::-webkit-scrollbar{display:none}
+  .wf-side .wf-grp,.wf-sidefoot{display:none}
+  .wf-side a{flex:none;margin:0;min-height:44px;white-space:nowrap}
+  body.wf main#main-content{padding:16px 0 10px}
+  .wf-right{padding:0 0 24px}
+  .wf-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .wf-card{padding:14px 14px;border-radius:12px}
+  .wf-head h1{font-size:24px}
+  body.wf [id]{scroll-margin-top:72px}
+}
+@media (max-width:600px){
+  body.wf #tasks .kbtn{min-height:44px}
+  .wf-stat .v{font-size:26px}
+}
+
+/* no playtest asked: one line, not a tall card */
+body.wf #jplay.noask{padding:12px 20px}body.wf #jplay.noask h3{margin:0 0 4px;font-size:16px}body.wf #jplay.noask p{margin:0}

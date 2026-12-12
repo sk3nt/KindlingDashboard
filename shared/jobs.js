@@ -4,7 +4,7 @@
    live. Every action is Steven's (his token, rule 10), asks first, and is logged by the server. Needs kmAct
    (kindling/lockview.py ACTIONS_JS) for the token, replies, playtest dialog and posting. */
 var kmJobs = (function(){
-  var el, base, snap, data = null, timer = null, title0 = document.title, live = false, drafts = {}, lastDec = null;
+  var el, elR = null, base, snap, data = null, timer = null, title0 = document.title, live = false, drafts = {}, lastDec = null;
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}); }
   function md(s){ return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>'); }
   function usd(x){ return x==null ? '<span class="jna">not set</span>' : '$'+Number(x).toFixed(2); }
@@ -36,7 +36,7 @@ var kmJobs = (function(){
     var no=others(n).length+(n.sources||[]).filter(function(s){return !s.ok}).length;
     return '<div class="jpart jslim" id="jneeds"><p class="jslimhead"><b>Needs you '+n.count+'</b>: '+
       '<a href="#alltasks" data-j="needs">'+(nb+no)+' items on the board</a> ('+nb+' tasks, '+no+' under Decisions)'+
-      (ns?', '+ns+' session'+(ns>1?'s':'')+' in the strip below':'')+'.</p></div>';
+      (ns?', '+ns+' session'+(ns>1?'s':'')+' waiting under Bench and sessions':'')+'.</p></div>';
   }
   var KIND={'stevo-only':'Steven only','watcher to-do':'To-do','blocked step':'Step','decision':'Decision','approve':'Spend','held run':'Held run','task':'Task','accept':'Accept'};
   function decRows(n){
@@ -81,9 +81,9 @@ var kmJobs = (function(){
   }
 
   function playHtml(d){
-    var h='<div class="jpart" id="jplay"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
-    h+= d.gpu_busy ? '<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU. In the late-evening lane (17:45 to 22:00) you can choose to queue for it instead.</div>' : '<p class="small ok">GPU free.</p>';
-    if(!d.playtests.length) h+='<p class="small">No task is asking you to playtest now. A card appears only when a task asks, with the build it asks about; Play never offers an older build, the editor or a main build.</p>';
+    var h='<section class="jpart wf-card'+(d.playtests.length?'':' noask')+'" id="jplay"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
+    if(d.playtests.length) h+= d.gpu_busy ? '<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU. In the late-evening lane (17:45 to 22:00) you can choose to queue for it instead.</div>' : '<p class="small ok">GPU free.</p>';
+    if(!d.playtests.length) h+='<p class="small">No task is asking you to playtest now. A card appears only when a task asks, with the build it names; Play never offers an older build.</p>';
     h+=d.playtests.map(function(p){
       var last=[]; if(p.played) last.push('played '+hm(p.played.ts)); if(p.score) last.push('fun '+p.score.fun+', look '+p.score.look+' ('+hm(p.score.ts)+')'); if(p.acceptance) last.push(p.acceptance.verdict.replace('_',' ')+' '+hm(p.acceptance.ts));
       var opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
@@ -98,28 +98,40 @@ var kmJobs = (function(){
         p.look_for.map(function(x,i){ return '<label class="jlfa"><span class="small">'+(i+1)+'. '+esc(x)+'</span><input name="lf" data-q="'+esc(x)+'" placeholder="What you saw" aria-label="Answer to look for '+(i+1)+'"></label>'; }).join('')+
         '<input name="note" placeholder="'+(p.look_for.length?'Anything else':'Note')+'" aria-label="Score note"><label class="small"><input type="checkbox" name="elsewhere"> I played it outside the dashboard</label>'+btn('Save score','score',A('task',p.task))+'</form>':'')+'</div></div>';
     }).join('');
-    return h+'</div>';
+    return h+'</section>';
   }
 
-  function lanesHtml(d){
-    var h='<div class="jpart" id="jlanes"><h3>Queued and running</h3>';
-    h+=(d.lanes||[]).map(function(l){
-      var a=l.active||[];
-      return '<h4>'+esc(l.name)+' <span class="cnt">'+a.length+'</span></h4>'+(a.length?'<ul class="jruns">'+
-        a.map(function(j){ return '<li class="jcard"><div><b>'+esc(j.step)+'</b> <span class="small">job '+esc((j.job_id||'').slice(0,8))+'</span>'+
-          '<dl class="jdl"><dt>Version</dt><dd>'+esc(j.step_version||'not recorded')+'</dd><dt>Model</dt><dd>'+esc(j.model||'none')+'</dd><dt>State</dt><dd>'+esc(j.state)+'</dd><dt>ETA</dt><dd>'+(j.eta?hm(j.eta):'<span class="jna">not recorded</span>')+'</dd>'+
-          (j.estimate_usd!=null?'<dt>Estimate</dt><dd>'+usd(j.estimate_usd)+'</dd>':'')+'</dl></div></li>'; }).join('')+'</ul>' : '<p class="small">Nothing queued or running.</p>');
-    }).join('');
-    var rs=(d.resources||[]);
-    h+='<h4>Locks</h4><ul class="jlocks">'+rs.map(function(r){ var w=(r.queue||r.waiters||[]);
-      return '<li><b>'+esc(r.name)+'</b> '+(r.held?'held by '+esc(r.by)+(r.est_min!=null?', expects '+r.est_min+' min':'')+(r.since?' since '+hm(r.since):''):'<span class="ok">free</span>')+(w.length?' · '+w.length+' waiting (next '+esc(w[0].by)+')':'')+'</li>'; }).join('')+'</ul>';
+  // Steven 2026-12-12 layout: the right column, "Queued and running". The bench card (kindling/lockview.py) shows the
+  // lock holders, their waiters and the sessions waiting on him; this adds the runner's lanes, spend and a feed.
+  function lanesCard(d){
+    var ls=d.lanes||[], n=ls.reduce(function(a,l){return a+(l.active||[]).length},0);
+    var h='<section class="wf-card" id="jlanes"><h3>Job runner <span class="cnt">'+n+'</span></h3><ul class="wf-lanes">';
+    h+=ls.map(function(l){ var a=l.active||[];
+      return '<li><span>'+esc(l.name)+'</span><span class="n'+(a.length?' on':'')+'">'+(a.length?a.length+' running or queued':'idle')+'</span>'+
+        a.map(function(j){ return '<span class="wf-job"><b>'+esc(j.step)+'</b>, '+esc(j.state)+(j.eta?', ETA '+hm(j.eta):'')+(j.model?', '+esc(j.model):'')+(j.estimate_usd!=null?', est. '+usd(j.estimate_usd):'')+'</span>'; }).join('')+'</li>';
+    }).join('')+'</ul>';
+    if(!document.getElementById('kmlocks')){ var rs=(d.resources||[]);   // no bench card on this page: list the locks here
+      h+='<h4>Locks</h4><ul class="jlocks">'+rs.map(function(r){ var w=(r.queue||r.waiters||[]);
+        return '<li><b>'+esc(r.name)+'</b> '+(r.held?'held by '+esc(r.by):'<span class="ok">free</span>')+(w.length?' · '+w.length+' waiting (next '+esc(w[0].by)+')':'')+'</li>'; }).join('')+'</ul>'; }
     h+=(d.blocked||[]).map(function(b){return '<div class="jblocked"><b>Blocked: '+esc(b.source)+'</b> '+esc(b.reason)+'</div>'}).join('');
-    return h+'</div>';
+    return h+'</section>';
+  }
+  var FI={action:'D', accept:'\u2713', play:'P', job:'J', spend:'$', todo:'T', gate:'G', step:'S', build:'B', check:'C', event:'E'};
+  function ago(iso){ var d=new Date(iso), m=Math.round((Date.now()-d)/60000); if(isNaN(d)) return ''; if(m<1) return 'just now'; if(m<60) return m+' min ago';
+    var hh=Math.round(m/60); if(hh<24) return hh+' h ago'; return d.toLocaleDateString([], {day:'numeric', month:'short'}); }
+  function feedCard(d){
+    var f=d.feed||{}, it=f.items||[];
+    var h='<section class="wf-card" id="jfeed"><h3>Recent activity</h3>';
+    if(f.blocked) return h+'<div class="jblocked"><b>Blocked: events unreadable</b> '+esc(f.blocked)+'</div></section>';
+    if(!it.length) return h+'<p class="small">No events logged yet.</p></section>';
+    h+='<ul class="wf-feed">'+it.map(function(e){ return '<li><span class="fi k-'+esc(e.kind)+'" aria-hidden="true">'+(FI[e.kind]||'E')+'</span>'+
+      '<span class="fl" title="'+esc(e.type)+'">'+esc(e.line)+'</span><span class="ft" title="'+esc(e.ts)+'">'+ago(e.ts)+'</span></li>'; }).join('')+'</ul>';
+    return h+'<p class="small jsrc">From logs/events.jsonl, newest first.</p></section>';
   }
 
   function costHtml(d){
-    var c=d.cost||{}, h='<div class="jpart" id="jcost"><h3>Cost per run</h3>';
-    if(c.blocked) return h+'<div class="jblocked big"><b>Blocked: spend unreadable</b> '+esc(c.blocked)+'</div></div>';
+    var c=d.cost||{}, h='<section class="jpart wf-card" id="jcost"><h3>Spend</h3>';
+    if(c.blocked) return h+'<div class="jblocked big"><b>Blocked: spend unreadable</b> '+esc(c.blocked)+'</div></section>';
     h+='<div class="jtiles">'+(c.games||[]).map(function(g){
       var pct = g.ceiling_usd ? Math.min(100, 100*g.spent_today_usd/g.ceiling_usd) : 0;
       var caps = Object.keys(g.per_run_cap_usd||{}).map(function(k){return k+' '+usd(g.per_run_cap_usd[k])}).join(', ');
@@ -136,32 +148,51 @@ var kmJobs = (function(){
         '<dl class="jdl"><dt>Estimate</dt><dd>'+usd(e.estimate_usd)+'</dd><dt>Cap</dt><dd>'+usd(e.per_run_cap_usd)+'</dd><dt>State</dt><dd>'+esc(e.status)+'</dd><dt>Actual</dt><dd>'+act+'</dd></dl>'+
         (live&&e.status==='needs approval'?'<div class="jbs">'+btn('Approve '+usd(e.estimate_usd),'approve',A('est',e.estimate_id)+' '+A('what',e.what+' '+usd(e.estimate_usd)),'go')+'</div>':'')+'</div></li>';
     }).join('')+'</ul>' : '<p class="small">No estimates in the ledger.</p>');
-    return h+'<p class="small jsrc">From '+esc(c.source)+' and '+esc(c.limits)+', read '+hm(c.read_at)+'. No approval means no spend.</p></div>';
+    return h+'<p class="small jsrc">From '+esc(c.source)+' and '+esc(c.limits)+', read '+hm(c.read_at)+'. No approval means no spend.</p></section>';
   }
+
+  // Summary cards (Steven 2026-12-12 style reference: big numbers with a small line under each). The line is a bar of
+  // real counts (Needs you by group, a share of all tasks), not a trend: there is no history series to draw one from.
+  function bar(parts){ var t=parts.reduce(function(a,p){return a+p[1]},0)||1;
+    return '<span class="sb">'+parts.filter(function(p){return p[1]>0}).map(function(p){ return '<i class="'+p[0]+'" style="width:'+(100*p[1]/t)+'%" title="'+esc(p[2]||'')+'"></i>'; }).join('')+'</span>'; }
+  function statsHtml(n, ct){
+    var g=n.groups||{}, T=n.group_titles||{}, gs=['blocking','spend','accept','decide'];
+    var h='<div class="wf-stats">'+
+      '<a class="wf-stat need" href="#alltasks" data-j="needs"><span class="l">Needs you</span><span class="v">'+n.count+'</span>'+
+      bar(gs.map(function(k){return ['g-'+k, g[k]||0, (g[k]||0)+' '+(T[k]||k)]}))+
+      '<span class="c">'+(gs.filter(function(k){return g[k]}).map(function(k){return g[k]+' '+String(T[k]||k).toLowerCase()}).join(', ')||'nothing waiting on you')+'</span></a>';
+    if(ct){ var open=ct.total-ct.done;
+      h+='<a class="wf-stat" href="#alltasks" data-j="f-active"><span class="l">In progress</span><span class="v">'+ct.active+'</span>'+bar([['k-active',ct.active,'in progress'],['k-rest',open-ct.active,'other open tasks']])+'<span class="c">of '+open+' open tasks</span></a>'+
+         '<a class="wf-stat" href="#alltasks" data-j="f-ready"><span class="l">Ready</span><span class="v">'+ct.ready+'</span>'+bar([['k-ready',ct.ready,'ready'],['k-rest',open-ct.ready,'other open tasks']])+'<span class="c">ready to start, of '+open+' open</span></a>'+
+         '<div class="wf-stat"><span class="l">Done</span><span class="v">'+ct.done+'<small>of '+ct.total+'</small></span>'+bar([['k-done',ct.done,'done or to accept'],['k-rest',open,'open']])+'<span class="c">'+Math.round(100*ct.done/Math.max(1,ct.total))+'% of all tasks, done or to accept</span></div>'; }
+    return h+'</div>';
+  }
+  function statusHtml(d){
+    var tok=d.steven_token||{};
+    return (live?'<span class="wf-live" title="Live from the dashboard server">Live, '+hm(d.at)+'</span>':'<span class="wf-snap">Not live: '+esc(d.snapshot_of||'snapshot')+'. Start the dashboard server for live state and actions.</span>')+
+      (live?(tok.on?(window.kmAct&&kmAct.hasToken()?'<span class="ok jtok">Steven token set</span>':btn('Set Steven token','token','','go')):'<span class="bad jtok">Actions off: '+esc(tok.reason)+'</span>'):'');
+  }
+  function liveOnly(t, id){ return '<section class="jpart wf-card"'+(id?' id="'+id+'"':'')+'><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>'; }
 
   function render(){
     var d=data, n=d.needs;
     window.kmTitleOwner = true;
     document.title = (n.count ? '\u{1F7E0}'+n.count+' ' : '') + title0;
-    var tok = d.steven_token||{};
-    var head='<div class="jhead"><h2>Jobs</h2>'+(live?'<span class="jlive">Live, '+hm(d.at)+'</span>':'<span class="jsnap">Not live: '+esc(d.snapshot_of||'snapshot')+'. Start the dashboard server for live state and actions.</span>')+
-      (live?(tok.on?(window.kmAct&&kmAct.hasToken()?'<span class="ok jtok">Steven token set</span>':btn('Set Steven token','token','','go')):'<span class="bad jtok">Actions off: '+esc(tok.reason)+'</span>'):'')+'</div>';
-    var cs=(d.cost||{}), wait=((cs.estimates||[]).filter(function(e){return e.status==='needs approval'}).length);
-    var ct=(snap&&snap.counts)||(d.counts)||null;   // the page's task counts (UX plan step 2: one row, in the Jobs header)
-    head+='<nav class="jjump" aria-label="Jobs parts">'+(ct?'<a href="#alltasks" data-j="f-active">In progress <b>'+ct.active+'</b></a><a href="#alltasks" data-j="f-ready">Ready <b>'+ct.ready+'</b></a>':'')+
-      '<a href="#alltasks" data-j="needs" class="jneedchip">Needs you <b>'+n.count+'</b></a>'+(live?'<a href="#jplay">Playtests <b>'+d.playtests.length+'</b></a>'+
-      '<a href="#jlanes">Running <b>'+(d.lanes||[]).reduce(function(a,l){return a+(l.active||[]).length},0)+'</b></a><a href="#jcost">'+(cs.blocked?'Spend <b class="bad">blocked</b>':'Spend to approve <b>'+wait+'</b>')+'</a>':'')+(ct?'<span class="jdone">Done <b>'+ct.done+'</b> of '+ct.total+'</span>':'')+'</nav>';
-    if(live) head+='<p class="small">'+esc(d.replies_note)+'</p>';
-    var body = slimHtml(n) + (live ? playHtml(d) + lanesHtml(d) + costHtml(d) :
-      ['Playtests','Queued and running','Cost per run'].map(function(t){return '<div class="jpart"><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></div>'}).join(''));
-    el.innerHTML = head + '<div class="jgrid">'+body+'</div>';
+    var ct=(snap&&snap.counts)||(d.counts)||null;
+    var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
+    var centre = statsHtml(n, ct) + slimHtml(n) + (live ? playHtml(d) : liveOnly('Playtests','jplay'));
+    var side = live ? lanesCard(d) + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
+    if(elR){ el.innerHTML = centre; elR.innerHTML = side; }
+    else el.innerHTML = '<div class="wf-status">'+statusHtml(d)+'</div>' + centre + side;
+    var sl=el.querySelector('.jslim'); if(live&&d.replies_note&&sl) sl.insertAdjacentHTML('beforeend','<p class="small">'+esc(d.replies_note)+'</p>');
     el.querySelectorAll('form.jscore').forEach(function(f){ var d=drafts[f.getAttribute('data-task')]; if(!d) return;
       f.fun.value=d.fun; f.look.value=d.look; f.note.value=d.note; f.elsewhere.checked=d.elsewhere;
       f.querySelectorAll('input[name=lf]').forEach(function(x,i){ x.value=(d.lf||[])[i]||''; }); });
     markBoard(n);
     if(live){ var asked={}; d.playtests.forEach(function(p){ asked[String(p.task)]=1; });   // a board Playtest only where a task asks
       document.querySelectorAll('#tasks button[data-act="playtest"]').forEach(function(x){ x.hidden=!asked[x.getAttribute('data-task')]; }); }
-    var tile=document.querySelector('.counts .steven b'); if(tile) tile.textContent=n.count;   // same list as the title
+    var np=document.querySelector('.wf-side [data-n="play"]'); if(np) np.textContent=live&&d.playtests.length?d.playtests.length:'';
+    var nd=document.querySelector('.wf-side [data-n="decisions"]'); if(nd){ var c=document.querySelectorAll('#tasks tr.nrow').length; nd.textContent=c||''; }
   }
   function keep(ev){ var f=ev.target.closest && ev.target.closest('form.jscore'); if(!f) return;
     drafts[f.getAttribute('data-task')]={fun:f.fun.value, look:f.look.value, note:f.note.value, elsewhere:f.elsewhere.checked,
@@ -176,7 +207,8 @@ var kmJobs = (function(){
 
   function onClick(ev){
     var b=ev.target.closest('[data-j]'), tb=document.getElementById('tasks');
-    if(!b || !(el.contains(b) || (tb && tb.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
+    var st=document.getElementById('wfstatus');
+    if(!b || !(el.contains(b) || (tb && tb.contains(b)) || (elR && elR.contains(b)) || (st && st.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
     var j=b.getAttribute('data-j'), K=window.kmAct;
     if(j==='needs' || j.slice(0,2)==='f-'){ if(window.kmBoard) window.kmBoard.filter(j==='needs'?'needyou':j.slice(2)); var at=document.querySelector('#alltasks .filters')||document.getElementById('alltasks');   // past the epic list on phones
       if(at) window.scrollTo({top:at.getBoundingClientRect().top+window.scrollY-64, behavior:'instant'}); return; }
@@ -199,9 +231,11 @@ var kmJobs = (function(){
     }
   }
 
-  function init(target, b, snapshot){
-    el=target; base=b||''; snap=snapshot; if(snap) snap.live=false;
+  function init(target, b, snapshot, right){
+    el=target; elR=right||null; base=b||''; snap=snapshot; if(snap) snap.live=false;
     el.addEventListener('click', onClick); el.addEventListener('input', keep);
+    if(elR) elR.addEventListener('click', onClick);
+    var st=document.getElementById('wfstatus'); if(st) st.addEventListener('click', onClick);
     var tb=document.getElementById('tasks'); if(tb) tb.addEventListener('click', onClick, true); el.addEventListener('change', keep);
     refresh(); timer=setInterval(refresh, 15000);
   }
