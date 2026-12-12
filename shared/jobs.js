@@ -76,16 +76,22 @@ var kmJobs = (function(){
     if(window.kmBoard) window.kmBoard.draw();
   }
 
+  function bld(b, why){
+    return '<li><b>'+esc(b.exe.split(/[\\/]/).slice(-2).join('/'))+'</b>'+(why?' <span class="small">('+esc(why)+')</span>':'')+'<br><span class="small">'+(b.commit?'commit '+esc(b.commit)+', ':'')+'built '+esc(b.built)+', from '+esc(b.report)+'</span><br><span class="small">Smoke: '+esc(b.smoke)+'</span></li>';
+  }
+
   function playHtml(d){
     var h='<div class="jpart" id="jplay"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
     h+= d.gpu_busy ? '<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU. In the late-evening lane (17:45 to 22:00) you can choose to queue for it instead.</div>' : '<p class="small ok">GPU free.</p>';
-    if(!d.playtests.length) h+='<p class="small">No open task names a built player in its reports. Play never offers the editor or a main build.</p>';
+    if(!d.playtests.length) h+='<p class="small">No task is asking you to playtest now. A card appears only when a task asks, with the build it asks about; Play never offers an older build, the editor or a main build.</p>';
     h+=d.playtests.map(function(p){
       var last=[]; if(p.played) last.push('played '+hm(p.played.ts)); if(p.score) last.push('fun '+p.score.fun+', look '+p.score.look+' ('+hm(p.score.ts)+')'); if(p.acceptance) last.push(p.acceptance.verdict.replace('_',' ')+' '+hm(p.acceptance.ts));
       var opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
       return '<div class="jcard jpt"><div><b>T'+p.task+' '+esc(p.title)+'</b>'+(last.length?'<p class="small">'+esc(last.join(' · '))+'</p>':'')+
-        '<ul class="jbuilds">'+p.builds.map(function(b){ return '<li><b>'+esc(b.exe.split(/[\\/]/).slice(-2).join('/'))+'</b><br><span class="small">'+(b.commit?'commit '+esc(b.commit)+', ':'')+'built '+esc(b.built)+', from '+esc(b.report)+'</span><br><span class="small">Smoke: '+esc(b.smoke)+'</span></li>'; }).join('')+'</ul>'+
-        (live?'<div class="jbs">'+btn('Play','play',A('task',p.task)+' '+A('title',p.title),'go')+(p.k==='review'?btn('Accept','accept',A('task',p.task))+btn('Send back','sendback',A('task',p.task)):'')+btn('Reply','reply',A('target','task:'+p.task)+' '+A('label','T'+p.task))+'</div>'+
+        '<p class="small jask"><b>Asked:</b> '+esc(p.ask)+'</p>'+
+        '<ul class="jbuilds">'+bld(p.build, p.picked)+'</ul>'+
+        (p.older.length?'<details class="jolder"><summary class="small">Older builds ('+p.older.length+'), for reference; Play never launches these</summary><ul class="jbuilds">'+p.older.map(function(b){ return bld(b); }).join('')+'</ul></details>':'')+
+        (live?'<div class="jbs">'+btn('Play','play',A('task',p.task)+' '+A('title',p.title)+' '+A('exe',p.build.exe),'go')+(p.k==='review'?btn('Accept','accept',A('task',p.task))+btn('Send back','sendback',A('task',p.task)):'')+btn('Reply','reply',A('target','task:'+p.task)+' '+A('label','T'+p.task))+'</div>'+
         '<form class="jscore" data-task="'+p.task+'"><label>Fun <select name="fun" aria-label="Fun 1 to 10">'+opts+'</select></label><label>Look <select name="look" aria-label="Look 1 to 10">'+opts+'</select></label>'+
         '<input name="note" placeholder="Note" aria-label="Score note"><label class="small"><input type="checkbox" name="elsewhere"> I played it outside the dashboard</label>'+btn('Save score','score',A('task',p.task))+'</form>':'')+'</div></div>';
     }).join('');
@@ -147,6 +153,8 @@ var kmJobs = (function(){
     el.querySelectorAll('form.jscore').forEach(function(f){ var d=drafts[f.getAttribute('data-task')]; if(!d) return;
       f.fun.value=d.fun; f.look.value=d.look; f.note.value=d.note; f.elsewhere.checked=d.elsewhere; });
     markBoard(n);
+    if(live){ var asked={}; d.playtests.forEach(function(p){ asked[String(p.task)]=1; });   // a board Playtest only where a task asks
+      document.querySelectorAll('#tasks button[data-act="playtest"]').forEach(function(x){ x.hidden=!asked[x.getAttribute('data-task')]; }); }
     var tile=document.querySelector('.counts .steven b'); if(tile) tile.textContent=n.count;   // same list as the title
   }
   function keep(ev){ var f=ev.target.closest && ev.target.closest('form.jscore'); if(!f) return;
@@ -170,7 +178,7 @@ var kmJobs = (function(){
     if(j!=='reply' && !K.hasToken()) return K.askToken();
     var task=b.getAttribute('data-task');
     if(j==='reply') return K.replyTo(b.getAttribute('data-target'), b.getAttribute('data-label'), b.getAttribute('data-ask'));
-    if(j==='play') return K.playtest(task, b.getAttribute('data-title'));
+    if(j==='play') return K.playtest(task, b.getAttribute('data-title'), b.getAttribute('data-exe'));
     if(j==='accept') return confirmAct('Accept T'+task, 'Writes <code>Accepted: Steven, '+new Date().toISOString().slice(0,10)+' (dashboard)</code> at the end of <code>handover/queue/tasks/'+esc(task)+'.md</code>, regenerates the queue index and logs an acceptance event.', function(){ return K.post('/api/action/accept',{task:task}); });
     if(j==='sendback'){
       var why=window.prompt('Send T'+task+' back: what should change? (goes to its notes and to the session as a reply)'); if(!why||!why.trim()) return;

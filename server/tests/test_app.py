@@ -223,12 +223,39 @@ def test_needs_ranked_and_static(dash):
     assert jobs.needs(static=True) == n                       # same files, same answer
 
 
-def test_playtests_offer_task_builds_never_main(dash):
-    p = jobs.playtests()
-    t5 = next(x for x in p if str(x["task"]) == "5")
-    assert [Path(b["exe"]).name for b in t5["builds"]] == ["Demo.exe"]
-    assert "passed" in t5["builds"][0]["smoke"]
-    assert all("Main.exe" not in b["exe"] for x in p for b in x["builds"])
+def test_playtest_cards_show_only_the_build_the_task_asks_about(dash):
+    """Steven 2026-12-12: "If i'm asked to playtest, I want the version for me to play test, not the old ones."
+    No ask, no card and no build; an ask shows the build it names (else the newest); older builds never launch."""
+    root, game = dash["root"], dash["game"]
+    tf = root / "handover/queue/tasks/5.md"
+    assert not [x for x in jobs.playtests() if str(x["task"]) == "5"]          # ready, asks nothing: no card
+    with pytest.raises(PermissionError, match="no current playtest ask"):
+        jobs.playtest("5", str((game / "Builds/demo-1/Demo.exe").resolve()), True)
+    assert app.task_info("5")["builds"] == [] and app.task_info("5")["play_note"]
+
+    (game / "Builds/demo-0").mkdir(); shutil.copy(sys.executable, game / "Builds/demo-0/Demo.exe")
+    os.utime(game / "Builds/demo-0/Demo.exe", (1_700_000_000, 1_700_000_000))   # demo-0 is the older build
+    (root / "reports/5-2026-12-10.md").write_text("Player `Builds/demo-0/Demo.exe`.\n", encoding="utf-8")
+    old, new = (str((game / f"Builds/{d}/Demo.exe").resolve()) for d in ("demo-0", "demo-1"))
+    base = "### 5. Demo task\n- Status: ready\n- Claude Code notes:\n"
+    tf.write_text(base + "  - built. Waiting on: Steven's feel test.\n", encoding="utf-8")
+    t5 = next(x for x in jobs.playtests() if str(x["task"]) == "5")
+    assert t5["build"]["exe"] == new and [b["exe"] for b in t5["older"]] == [old] and "newest" in t5["picked"]
+    assert "passed" in t5["build"]["smoke"] and "feel test" in t5["ask"]
+    assert all("Main.exe" not in b["exe"] for x in jobs.playtests() for b in [x["build"], *x["older"]])
+    assert [b["exe"] for b in app.task_info("5")["builds"]] == [new]
+    with pytest.raises(PermissionError, match="older build"):
+        jobs.playtest("5", old, True)
+    assert jobs.playtest("5", new, True)["result"] == "dry run: would launch"
+
+    tf.write_text(base + "  - Waiting on: Steven's feel test of `Builds/demo-0/`.\n", encoding="utf-8")
+    t5 = next(x for x in jobs.playtests() if str(x["task"]) == "5")
+    assert t5["build"]["exe"] == old and t5["picked"] == "named in the ask"
+
+    tf.write_text(base + "  - Waiting on: Steven's feel test.\n- Accepted: Steven, 2026-12-03 (chat)\n", encoding="utf-8")
+    assert not [x for x in jobs.playtests() if str(x["task"]) == "5"]          # accepted since: a stale ask, no card
+    tf.write_text(base + "  - Waiting on: the coordinator's commit.\n", encoding="utf-8")
+    assert not [x for x in jobs.playtests() if str(x["task"]) == "5"]          # waiting, but not on Steven playing
 
 
 JOB = "3f2a9c1e-7b44-4d0e-9a51-1c2d3e4f5a6b"

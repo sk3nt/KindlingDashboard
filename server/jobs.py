@@ -230,9 +230,42 @@ def _smoke_line(report: Path, exe: str) -> str:
     return ""
 
 
+_ACCEPTED = re.compile(r"^\s*-?\s*Accepted:\s*Steven", re.M)
+_PLAY_ASK = re.compile(r"feel test|play ?test|\bplay(?:ing)? (?:it|the|this)\b|\bplay through\b", re.I)
+
+
+def playtest_ask(t: dict, body: str) -> str:
+    """The line in the task's queue entry that asks Steven to play its build now, or '' when none stands
+    (Steven 2026-12-12: "If i'm asked to playtest, I want the version for me to play test, not the old ones").
+    An accepted task asks nothing. A task done and awaiting acceptance asks with its status line. Otherwise the
+    ask is the status line, or the latest note's "Waiting on:", when it names Steven and a feel test or playtest."""
+    if t["k"] in ("done", "parked") or _ACCEPTED.search(body):
+        return ""
+    if t["k"] == "review":
+        return t["status"]
+    if "steven" in t["status"].lower() and _PLAY_ASK.search(t["status"]):
+        return t["status"]
+    waits = [ln for ln in body.splitlines() if "Waiting on:" in ln]
+    if waits:
+        w = waits[-1].split("Waiting on:", 1)[1]
+        if "steven" in w.lower() and _PLAY_ASK.search(w):
+            return waits[-1].strip()
+    return ""
+
+
+def _ask_build(ask: str, builds: list[dict]) -> tuple[dict, str]:
+    """(the build the ask names, how it was picked): the ask's own build folder, else the newest of the task."""
+    named = [b for b in builds if Path(b["exe"]).parent.name in ask]
+    if named:
+        return named[0], "named in the ask"
+    return builds[0], "the newest build of the task; the ask names none"
+
+
 def playtests(sources: list | None = None) -> list[dict]:
+    """One card per task that asks Steven to playtest now, with only the build it asks about. Older builds of the
+    task ride along as 'older', for reference only: Play never launches them."""
     sources = sources if sources is not None else []
-    _, tasks, _ = queue(sources)
+    _, tasks, bodies = queue(sources)
     ev = _read_events(sources)
     last: dict = {}
     for e in ev:
@@ -243,7 +276,8 @@ def playtests(sources: list | None = None) -> list[dict]:
             last.setdefault(str(p.get("task")), {})["played"] = {"ts": e.get("ts"), "exe": p.get("exe")}
     out = []
     for t in tasks:
-        if t["k"] in ("done", "parked"):
+        ask = playtest_ask(t, bodies.get(t["n"], ""))
+        if not ask:
             continue
         builds = dashactions.task_builds(str(t["n"]))
         if not builds:
@@ -254,9 +288,26 @@ def playtests(sources: list | None = None) -> list[dict]:
             b["commit"] = m.group(1) if m else ""
             b["smoke"] = _smoke_line(rep / b["report"], b["exe"]) or "no smoke result found in the report"
             b["built"] = datetime.fromtimestamp(b["mtime"]).isoformat(timespec="minutes")
-        out.append({"task": t["n"], "title": t["title"], "k": t["k"], "builds": builds,
+        cur, picked = _ask_build(ask, builds)
+        out.append({"task": t["n"], "title": t["title"], "k": t["k"], "ask": _plain(ask)[:400], "build": cur,
+                    "picked": picked, "older": [b for b in builds if b is not cur],
                     **last.get(str(t["n"]), {})})
     return out
+
+
+def play_build(task: str) -> dict | None:
+    """The one build Play may launch for this task, or None when the task asks for no playtest now."""
+    return next((p["build"] for p in playtests() if str(p["task"]) == str(task)), None)
+
+
+def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False) -> dict:
+    """Launch only the build the task's current ask names; never an older one, never a task that asks nothing."""
+    b = play_build(task)
+    if b is None:
+        raise PermissionError(f"T{task} has no current playtest ask, so Play offers no build")
+    if exe != b["exe"]:
+        raise PermissionError("that is not the build this task asks you to test; Play never launches an older build")
+    return dashactions.playtest(task, exe, dry_run, confirm_lane=confirm_lane)
 
 
 def gpu_busy() -> str:

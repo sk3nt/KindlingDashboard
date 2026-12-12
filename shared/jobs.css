@@ -60,3 +60,8 @@ dialog.kmd .kbtn{min-height:44px;padding:0 16px}
 #tasks .ndet{white-space:pre-wrap;margin:8px 12px;font-size:13.5px}
 #standards .stdst{display:inline-block;font:600 12px system-ui;color:#555;border:1px dashed #888;border-radius:9px;padding:0 7px}
 #standards table.std td{vertical-align:top}
+
+/* Playtest cards: the ask, then only the build it names; older builds folded (Steven 2026-12-12) */
+.jask{margin:.3em 0}
+.jolder summary{cursor:pointer;margin:.2em 0}
+.jolder .jbuilds{opacity:.75}

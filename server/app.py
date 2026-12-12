@@ -45,8 +45,8 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lock
 <script>%s%s kmStream(document.getElementById('v'), '', null);</script></body></html>"""
 
 ACTIONS = {
-    "/api/action/playtest": lambda b: dashactions.playtest(str(b.get("task") or "") or None, str(b.get("exe") or ""),
-                                                           bool(b.get("dry_run", True)), confirm_lane=b.get("confirm_lane") is True),
+    "/api/action/playtest": lambda b: jobs.playtest(str(b.get("task") or ""), str(b.get("exe") or ""),
+                                                    bool(b.get("dry_run", True)), confirm_lane=b.get("confirm_lane") is True),
     "/api/action/guidance": lambda b: dashactions.guidance(str(b.get("task") or ""), str(b.get("text") or "")),
     "/api/action/review": lambda b: dashactions.review(str(b.get("task") or ""), str(b.get("file") or ""),
                                                        str(b.get("verdict") or ""), str(b.get("note") or "")),
@@ -57,6 +57,17 @@ ACTIONS = {
     "/api/action/reply": lambda b: jobs.reply(str(b.get("target") or ""), str(b.get("text") or "")),
     "/api/action/approve": lambda b: jobs.approve(str(b.get("estimate_id") or "")),
 }
+
+
+def task_info(task: str) -> dict:
+    """The engine's task info, with builds cut to the one the task's current playtest ask names (none when it asks
+    nothing), so the Play dialog never offers an older build."""
+    j = dashactions.task_info(task)
+    b = jobs.play_build(task)
+    j["builds"] = [b] if b else []
+    j["play_note"] = "" if b else ("This task asks for no playtest now, so no build is offered. "
+                                   "Its older builds are not offered as if they were waiting for you.")
+    return j
 
 
 def jobs_payload() -> dict:
@@ -187,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"error": str(exc)})
         elif path.startswith("/api/task/"):
             try:
-                self._json(200, dashactions.task_info(urllib.parse.unquote(path[len("/api/task/"):])))
+                self._json(200, task_info(urllib.parse.unquote(path[len("/api/task/"):])))
             except (ValueError, FileNotFoundError) as exc:
                 self._json(404, {"error": str(exc)})
         elif path.startswith("/api/taskdetail/"):
