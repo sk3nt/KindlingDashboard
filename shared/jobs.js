@@ -370,9 +370,28 @@ var kmJobs = (function(){
     if(brBusy || (!force && BR && Date.now()-brAt<120000) || !live) return;
     brBusy=true; fetch(base+'/api/branches',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
       .then(function(j){ BR=j; brAt=Date.now(); }).catch(function(e){ BR={error:String(e.message||e)}; brAt=Date.now(); })
-      .then(function(){ brBusy=false; var x=document.getElementById('jbranches'); if(x) x.outerHTML=branchesHtml(); });
+      .then(function(){ brBusy=false; var x=document.getElementById('jbranches'); if(x) x.outerHTML=branchesHtml(); var y=document.getElementById('jbrside'); if(y) y.outerHTML=branchSideHtml(); });
   }
-  function brWatch(){ if(document.body.dataset.page==='playtests') loadBranches(false); }
+  // Branches under the Bench (Steven 2026-12-12: "list branches und bench. and how far they are behind main"): the
+  // same /api/branches data. Branches with work not in main first, most behind first; merged ones with nothing ahead
+  // fold into a count. Each row opens its full entry on the Playtests page.
+  function branchSideHtml(){
+    var h='<section class="wf-card" id="jbrside"><h3>Branches';
+    if(!live) return h+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
+    if(!BR) return h+'</h3><p class="small">Reading git…</p></section>';
+    if(BR.error) return h+'</h3><div class="jblocked"><b>Blocked:</b> '+esc(BR.error)+'</div></section>';
+    var R=BR.rows||[], work=R.filter(function(r){ return r.ahead>0; }), done=R.filter(function(r){ return r.ahead===0; }), other=R.filter(function(r){ return r.ahead==null; });
+    work.sort(function(a,b){ return (tOf(b.head_time)||0)-(tOf(a.head_time)||0); });   // live work first; long-parked copies sink
+    h+=' <span class="cnt">'+work.length+' with work</span></h3><p class="small">Behind and ahead of game main '+esc(BR.game_main)+', latest commit first.</p><ul class="wf-bl">';
+    h+=work.map(function(r){ var cls=r.behind>=100?' far':r.behind>=20?' warn':'';
+      return '<li><a href="#/playtests" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(r.branch||('detached '+r.head))+'</span>'+
+        '<span class="bh'+cls+'">'+r.behind+' behind</span><span class="small">'+esc(r.repo)+(r.task?' · task '+esc(r.task):'')+' · '+r.ahead+' ahead · not merged · last commit '+esc(ago(r.head_time))+'</span></a></li>'; }).join('');
+    h+='</ul>';
+    if(done.length) h+='<details class="small wf-bm"><summary>'+done.length+' merged, nothing ahead</summary>'+done.map(function(r){ return esc((r.branch||'detached '+r.head)+' ('+r.repo+')'+(r.behind?', '+r.behind+' behind':'')); }).join('<br>')+'</details>';
+    if(other.length) h+='<p class="small jsrc">Not from game main\'s history: '+esc(other.map(function(r){ return r.repo; }).join(', '))+'.</p>';
+    return h+'<p class="small jsrc">From git, read '+esc(hm(BR.at))+'. Open a branch for its builds.</p></section>';
+  }
+  function brWatch(){ loadBranches(false); }   // the right column's Branches card is on every page (Steven 2026-12-12)
   function branchesHtml(){
     var h='<section class="wf-card" id="jbranches" data-pg="playtests"><h3>Branches and their builds'+(BR&&BR.rows?' <span class="cnt">'+BR.rows.length+'</span>':'')+'</h3>';
     if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>';
@@ -385,7 +404,7 @@ var kmJobs = (function(){
       if(r.ahead==null) rel='<span class="jna">not from game main\'s history</span>';
       else if(r.merged) rel='<span class="wf-pill fr">merged</span> '+(r.behind?r.behind+' behind main':'at main');
       else rel='<b>'+r.ahead+'</b> ahead, '+r.behind+' behind main';
-      h+='<tr'+(b?'':' class="nob"')+'><td><b class="mono">'+esc(r.branch||('detached at '+r.head))+'</b><br><span class="small">'+esc(r.repo)+'</span>'+
+      h+='<tr data-repo="'+esc(r.repo)+'"'+(b?'':' class="nob"')+'><td><b class="mono">'+esc(r.branch||('detached at '+r.head))+'</b><br><span class="small">'+esc(r.repo)+'</span>'+
         (r.task?'<br><a href="#T'+esc(r.task)+'" class="small">Task '+esc(r.task)+'</a>':'<br><span class="small jna">task not named in the queue</span>')+'</td>'+
         '<td><span class="mono" title="'+esc(r.head_subject)+'">'+esc(r.head)+'</span><br><span class="small">'+esc(ago(r.head_time))+'</span><br><span class="small">'+rel+'</span></td>';
       if(!b) h+='<td><span class="jna">no build</span></td>';
@@ -409,7 +428,7 @@ var kmJobs = (function(){
     var M=live&&d.metrics;
     var F=live&&d.forecast;
     var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + branchesHtml() + (M ? runsHtml(M) : '');
-    var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
+    var top = live ? queuedCard(d) + benchCard(d, M) + branchSideHtml() + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
     if(elT) elT.innerHTML = top; else side = top + side;
     if(elR){ el.innerHTML = centre; elR.innerHTML = side; }
@@ -438,8 +457,11 @@ var kmJobs = (function(){
   function onClick(ev){
     var b=ev.target.closest('[data-j]'), tb=document.getElementById('tasks');
     var st=document.getElementById('wfstatus');
-    if(!b || !(el.contains(b) || (tb && tb.contains(b)) || (elR && elR.contains(b)) || (st && st.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
+    if(!b || !(el.contains(b) || (tb && tb.contains(b)) || (elR && elR.contains(b)) || (elT && elT.contains(b)) || (st && st.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
     var j=b.getAttribute('data-j'), K=window.kmAct;
+    if(j==='tobr'){ var rp=b.getAttribute('data-repo'); if(window.kmGo) window.kmGo('playtests'); else location.hash='#/playtests';
+      [350, 800].forEach(function(ms){ setTimeout(function(){ var tr=document.querySelector('#jbranches tr[data-repo="'+rp.replace(/"/g,'')+'"]'); if(!tr) return;   // after the page switch has scrolled
+        tr.scrollIntoView({block:'center', behavior:'instant'}); tr.classList.add('flash'); clearTimeout(tr.__fl); tr.__fl=setTimeout(function(){ tr.classList.remove('flash'); },1800); }, ms); }); return; }
     if(j==='range'){ range=b.getAttribute('data-r'); render(); return; }
     if((j==='needs' || j.slice(0,2)==='f-') && window.kmGo){ window.kmGo('tasks', j==='needs'?'needyou':j.slice(2)); return; }
     if(j==='needs' || j.slice(0,2)==='f-'){ if(window.kmBoard) window.kmBoard.filter(j==='needs'?'needyou':j.slice(2)); var at=document.querySelector('#alltasks .filters')||document.getElementById('alltasks');   // past the epic list on phones
@@ -479,6 +501,7 @@ var kmJobs = (function(){
     el=target; elR=right||null; elT=rightTop||null; base=b||''; snap=snapshot; if(snap) snap.live=false;
     el.addEventListener('click', onClick); el.addEventListener('input', keep);
     if(elR) elR.addEventListener('click', onClick);
+    if(elT) elT.addEventListener('click', onClick);
     var tlt=document.createElement('div'); tlt.className='wf-tltip'; tlt.hidden=true; document.body.appendChild(tlt);
     el.addEventListener('mousemove', function(ev){ var b=ev.target.closest&&ev.target.closest('.wf-tl .bar'); if(!b){ tlt.hidden=true; return; }
       tlt.textContent=b.getAttribute('data-tip'); tlt.hidden=false; var w=tlt.offsetWidth;

@@ -387,3 +387,16 @@ body.wf[data-page=decisions] #tasks td.acts{min-width:230px;width:34%}
 body.wf[data-page=decisions] #tasks td:nth-child(3),body.wf[data-page=decisions] #tasks th:nth-child(3){display:none}
 #tasks td.acts .jdec .jb{max-width:100%}
 #tasks td.acts .optsrc{white-space:normal}
+/* Branches under the Bench (Steven 2026-12-12) */
+.wf-bl{list-style:none;margin:0;padding:0}
+.wf-bl li a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 0;border-bottom:1px solid #f0f1f3;color:inherit;text-decoration:none}
+.wf-bl li:last-child a{border-bottom:0}
+.wf-bl li a:hover .bn{text-decoration:underline}
+.wf-bl .bn{font-weight:600;font-size:12.5px;overflow-wrap:anywhere}
+.wf-bl .bh{font:800 12px/1.6 "Archivo",system-ui,sans-serif;white-space:nowrap;background:#eef0f3;color:#3d4249;border-radius:6px;padding:0 6px;align-self:start}
+.wf-bl .bh.warn{background:#fff4e5;color:#8a4b00}
+.wf-bl .bh.far{background:#fdecec;color:#a42626}
+.wf-bl .small{grid-column:1/-1}
+.wf-bm{margin-top:8px}.wf-bm summary{cursor:pointer}
+#jbranches tr.flash td{background:#fff6f0;transition:background .4s}
+#tasks td.acts:has(.jdec){min-width:200px}
