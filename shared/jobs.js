@@ -89,11 +89,14 @@ var kmJobs = (function(){
       var opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
       return '<div class="jcard jpt"><div><b>T'+p.task+' '+esc(p.title)+'</b>'+(last.length?'<p class="small">'+esc(last.join(' · '))+'</p>':'')+
         '<p class="small jask"><b>Asked:</b> '+esc(p.ask)+'</p>'+
+        (p.look_for.length?'<div class="jlook"><b>Look for</b><ol>'+p.look_for.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ol></div>':
+          '<p class="jnolook"><b>'+esc(p.look_for_missing)+'</b>: this ask says nothing about what to check. Use Reply to ask for its Look for list before you play.</p>')+
         '<ul class="jbuilds">'+bld(p.build, p.picked)+'</ul>'+
         (p.older.length?'<details class="jolder"><summary class="small">Older builds ('+p.older.length+'), for reference; Play never launches these</summary><ul class="jbuilds">'+p.older.map(function(b){ return bld(b); }).join('')+'</ul></details>':'')+
         (live?'<div class="jbs">'+btn('Play','play',A('task',p.task)+' '+A('title',p.title)+' '+A('exe',p.build.exe),'go')+(p.k==='review'?btn('Accept','accept',A('task',p.task))+btn('Send back','sendback',A('task',p.task)):'')+btn('Reply','reply',A('target','task:'+p.task)+' '+A('label','T'+p.task))+'</div>'+
         '<form class="jscore" data-task="'+p.task+'"><label>Fun <select name="fun" aria-label="Fun 1 to 10">'+opts+'</select></label><label>Look <select name="look" aria-label="Look 1 to 10">'+opts+'</select></label>'+
-        '<input name="note" placeholder="Note" aria-label="Score note"><label class="small"><input type="checkbox" name="elsewhere"> I played it outside the dashboard</label>'+btn('Save score','score',A('task',p.task))+'</form>':'')+'</div></div>';
+        p.look_for.map(function(x,i){ return '<label class="jlfa"><span class="small">'+(i+1)+'. '+esc(x)+'</span><input name="lf" data-q="'+esc(x)+'" placeholder="What you saw" aria-label="Answer to look for '+(i+1)+'"></label>'; }).join('')+
+        '<input name="note" placeholder="'+(p.look_for.length?'Anything else':'Note')+'" aria-label="Score note"><label class="small"><input type="checkbox" name="elsewhere"> I played it outside the dashboard</label>'+btn('Save score','score',A('task',p.task))+'</form>':'')+'</div></div>';
     }).join('');
     return h+'</div>';
   }
@@ -151,14 +154,16 @@ var kmJobs = (function(){
       ['Playtests','Queued and running','Cost per run'].map(function(t){return '<div class="jpart"><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></div>'}).join(''));
     el.innerHTML = head + '<div class="jgrid">'+body+'</div>';
     el.querySelectorAll('form.jscore').forEach(function(f){ var d=drafts[f.getAttribute('data-task')]; if(!d) return;
-      f.fun.value=d.fun; f.look.value=d.look; f.note.value=d.note; f.elsewhere.checked=d.elsewhere; });
+      f.fun.value=d.fun; f.look.value=d.look; f.note.value=d.note; f.elsewhere.checked=d.elsewhere;
+      f.querySelectorAll('input[name=lf]').forEach(function(x,i){ x.value=(d.lf||[])[i]||''; }); });
     markBoard(n);
     if(live){ var asked={}; d.playtests.forEach(function(p){ asked[String(p.task)]=1; });   // a board Playtest only where a task asks
       document.querySelectorAll('#tasks button[data-act="playtest"]').forEach(function(x){ x.hidden=!asked[x.getAttribute('data-task')]; }); }
     var tile=document.querySelector('.counts .steven b'); if(tile) tile.textContent=n.count;   // same list as the title
   }
   function keep(ev){ var f=ev.target.closest && ev.target.closest('form.jscore'); if(!f) return;
-    drafts[f.getAttribute('data-task')]={fun:f.fun.value, look:f.look.value, note:f.note.value, elsewhere:f.elsewhere.checked}; }
+    drafts[f.getAttribute('data-task')]={fun:f.fun.value, look:f.look.value, note:f.note.value, elsewhere:f.elsewhere.checked,
+      lf:[].map.call(f.querySelectorAll('input[name=lf]'),function(x){ return x.value; })}; }
   function busy(){ var a=document.activeElement; return a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); }
 
   function refresh(){
@@ -186,7 +191,8 @@ var kmJobs = (function(){
     }
     if(j==='approve') return confirmAct('Approve spend', 'Writes the one-time approval for <b>'+esc(b.getAttribute('data-what'))+'</b> (<code>approvals/'+esc(b.getAttribute('data-est'))+'.json</code>, valid at most 2 hours, for this exact estimate) and logs an approval event. The run still goes through the budget client and its caps.', function(){ return K.post('/api/action/approve',{estimate_id:b.getAttribute('data-est')}); });
     if(j==='score'){
-      var f=b.closest('form'); var fun=f.fun.value, look=f.look.value, note=f.note.value, el2=f.elsewhere.checked;
+      var f=b.closest('form'); var fun=f.fun.value, look=f.look.value, el2=f.elsewhere.checked;
+      var note=[].map.call(f.querySelectorAll('input[name=lf]'),function(x,i){ return x.value.trim()?('Look for '+(i+1)+' ('+x.getAttribute('data-q')+'): '+x.value.trim()):''; }).filter(Boolean).concat(f.note.value.trim()?[f.note.value.trim()]:[]).join(' | ');
       return confirmAct('Score T'+task, 'Saves a score event: fun <b>'+esc(fun)+'</b>, look <b>'+esc(look)+'</b>'+(note?', &ldquo;'+esc(note)+'&rdquo;':'')+(el2?' (played outside the dashboard)':'')+'.', function(){ return K.post('/api/action/score',{task:task, fun:+fun, look:+look, note:note, played_elsewhere:el2}).then(function(r){ delete drafts[task]; return r; }); });
     }
   }

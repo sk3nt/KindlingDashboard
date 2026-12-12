@@ -258,6 +258,38 @@ def test_playtest_cards_show_only_the_build_the_task_asks_about(dash):
     assert not [x for x in jobs.playtests() if str(x["task"]) == "5"]          # waiting, but not on Steven playing
 
 
+def test_playtest_ask_carries_its_look_for_list_to_the_card_and_needs_you(dash):
+    """Steven 2026-12-12: "if i'm asked to playtest, notify me of what to look for specifically"."""
+    root, game = dash["root"], dash["game"]
+    tf = root / "handover/queue/tasks/5.md"
+    base = "### 5. Demo task\n- Status: ready\n- Claude Code notes:\n"
+    ask = ("  - Playtest ask (2026-12-12, Claude Code task 5): `Builds/demo-1/` - jump reworked\n"
+           "    - Look for: run-jump take-off: does the planted foot stay put? Good: holds. Bad: slides.\n"
+           "    - Look for: landing: any hip pop? Good: knees absorb it. Bad: a late snap.\n"
+           "  - later note\n")
+    tf.write_text(base + ask, encoding="utf-8")
+    t5 = next(x for x in jobs.playtests() if str(x["task"]) == "5")
+    assert t5["ask"].startswith("Playtest ask (2026-12-12") and t5["picked"] == "named in the ask"
+    assert t5["look_for"] == ["run-jump take-off: does the planted foot stay put? Good: holds. Bad: slides.",
+                              "landing: any hip pop? Good: knees absorb it. Bad: a late snap."]
+    assert t5["look_for_missing"] == ""
+    card = next(c for c in jobs.needs()["cards"] if c["kind"] == "play" and str(c["task"]) == "5")
+    assert "Look for: run-jump take-off" in card["action"] and "landing: any hip pop" in card["action"]
+    assert card["look_for"] == t5["look_for"]
+
+    tf.write_text(base + ask + "- Accepted: Steven, 2026-12-11 (chat)\n", encoding="utf-8")
+    assert [x for x in jobs.playtests() if str(x["task"]) == "5"]              # the ask is newer than the acceptance
+    tf.write_text(base + ask + "- Accepted: Steven, 2026-12-12 (dashboard)\n", encoding="utf-8")
+    assert not [x for x in jobs.playtests() if str(x["task"]) == "5"]          # accepted the same day: answered
+
+    tf.write_text(base + "  - built. Waiting on: Steven's feel test.\n", encoding="utf-8")   # no list written
+    t5 = next(x for x in jobs.playtests() if str(x["task"]) == "5")
+    assert t5["look_for"] == [] and t5["look_for_missing"] == jobs.NO_CHECKLIST
+    card = next(c for c in jobs.needs()["cards"] if c["kind"] == "play" and str(c["task"]) == "5")
+    assert jobs.NO_CHECKLIST in card["action"]
+    assert not any(c["kind"] == "play" and str(c["task"]) == "6" for c in jobs.needs()["cards"])   # 6 has no build
+
+
 JOB = "3f2a9c1e-7b44-4d0e-9a51-1c2d3e4f5a6b"
 
 

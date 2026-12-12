@@ -137,6 +137,18 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
                                "accepting finished work is yours: only you write \"Accepted: Steven\"",
                                ((w + "; ") if w else "") + "the work stays unaccepted, so it is not merged into main",
                                f"queue: tasks/{n}.md", task=n, status=QS.clip_status(t["status"])))
+    # Playtests waiting on Steven carry their Look for list in the item itself, so the board marker, its hover
+    # and the Needs-you count say what to check, not just "please play" (Steven 2026-12-12)
+    for pt in playtests([]):          # its sources are the queue and events, already listed above
+        acc = next((c for c in cards if c["kind"] == "accept" and str(c["task"]) == str(pt["task"])), None)
+        extra = dict(look_for=pt["look_for"], look_for_missing=pt["look_for_missing"])
+        if acc:
+            acc.update(action=acc["action"] + ". Play it first. " + _look_text(pt), **extra)
+        else:
+            cards.append(_card("accept", "play", f"Playtest T{pt['task']}: {pt['title']}. " + _look_text(pt),
+                               "only you judge how the build plays and looks (rule 10)",
+                               "the build waits untested; the task cannot be accepted", f"queue: tasks/{pt['task']}.md",
+                               task=pt["task"], **extra))
     cards += _stevo_only(r, sources)
     dp = r / "config" / "decisions-open.toml"
     if dp.exists():
@@ -230,27 +242,78 @@ def _smoke_line(report: Path, exe: str) -> str:
     return ""
 
 
-_ACCEPTED = re.compile(r"^\s*-?\s*Accepted:\s*Steven", re.M)
+_ACCEPTED = re.compile(r"^\s*-?\s*Accepted:\s*Steven\b[^\n]*", re.M)
 _PLAY_ASK = re.compile(r"feel test|play ?test|\bplay(?:ing)? (?:it|the|this)\b|\bplay through\b", re.I)
+_ASK_BLOCK = re.compile(r"^(\s*)- Playtest ask\b[^\n]*", re.M)
+_LOOK_FOR = re.compile(r"^\s*- Look for:\s*(.+?)\s*$")
+_DATE = re.compile(r"20\d\d-\d\d-\d\d")
+
+PLAYTEST_ASK_FORMAT = """- Playtest ask (YYYY-MM-DD, who): `Builds/<folder>/` - one line on what changed
+  - Look for: <place or action>: <the change being tested>. Good: <what right looks like>. Bad: <what wrong looks like>.
+  - Look for: ... (2 to 5 items)"""
 
 
-def playtest_ask(t: dict, body: str) -> str:
-    """The line in the task's queue entry that asks Steven to play its build now, or '' when none stands
-    (Steven 2026-12-12: "If i'm asked to playtest, I want the version for me to play test, not the old ones").
-    An accepted task asks nothing. A task done and awaiting acceptance asks with its status line. Otherwise the
-    ask is the status line, or the latest note's "Waiting on:", when it names Steven and a feel test or playtest."""
-    if t["k"] in ("done", "parked") or _ACCEPTED.search(body):
-        return ""
+def _ask_block(body: str) -> tuple[str, list[str]]:
+    """The latest "- Playtest ask" line in the entry and its "- Look for:" items (the playtest-request format,
+    docs/playtest-ask.md in Kindling; Steven 2026-12-12: "if i'm asked to playtest, notify me of what to look for
+    specifically")."""
+    ms = list(_ASK_BLOCK.finditer(body))
+    if not ms:
+        return "", []
+    m = ms[-1]
+    items = []
+    for ln in body[m.end():].splitlines()[1:]:
+        lf = _LOOK_FOR.match(ln)
+        if lf:
+            items.append(_plain(lf.group(1)))
+        elif ln.strip():
+            break
+    return m.group(0).strip(), items
+
+
+def _look_for(body: str) -> list[str]:
+    """For an ask written before the format: its last run of "- Look for:" lines anywhere in the entry."""
+    runs, cur = [], []
+    for ln in body.splitlines():
+        lf = _LOOK_FOR.match(ln)
+        if lf:
+            cur.append(_plain(lf.group(1)))
+        elif cur:
+            runs.append(cur); cur = []
+    if cur:
+        runs.append(cur)
+    return runs[-1] if runs else []
+
+
+def playtest_ask(t: dict, body: str) -> tuple[str, list[str]]:
+    """(the line in the task's queue entry that asks Steven to play its build now, its Look for items), or ('', [])
+    when no ask stands (Steven 2026-12-12: "If i'm asked to playtest, I want the version for me to play test, not
+    the old ones"). A "- Playtest ask (date, who)" block asks unless an "Accepted: Steven" line is dated later or
+    the same day. Without one: an accepted task asks nothing; a task done and awaiting acceptance asks with its
+    status line; otherwise the status line, or the latest note's "Waiting on:", asks when it names Steven and a
+    feel test or playtest."""
+    if t["k"] in ("done", "parked"):
+        return "", []
+    acc = [_DATE.search(a.group(0)) for a in _ACCEPTED.finditer(body)]
+    acc_on = max((d.group(0) for d in acc if d), default="")
+    line, items = _ask_block(body)
+    if line:
+        d = _DATE.search(line)
+        if not acc or (d and d.group(0) > acc_on):
+            return line, items
+        return "", []
+    if acc:
+        return "", []
     if t["k"] == "review":
-        return t["status"]
+        return t["status"], _look_for(body)
     if "steven" in t["status"].lower() and _PLAY_ASK.search(t["status"]):
-        return t["status"]
+        return t["status"], _look_for(body)
     waits = [ln for ln in body.splitlines() if "Waiting on:" in ln]
     if waits:
         w = waits[-1].split("Waiting on:", 1)[1]
         if "steven" in w.lower() and _PLAY_ASK.search(w):
-            return waits[-1].strip()
-    return ""
+            return waits[-1].strip(), _look_for(body)
+    return "", []
 
 
 def _ask_build(ask: str, builds: list[dict]) -> tuple[dict, str]:
@@ -276,7 +339,7 @@ def playtests(sources: list | None = None) -> list[dict]:
             last.setdefault(str(p.get("task")), {})["played"] = {"ts": e.get("ts"), "exe": p.get("exe")}
     out = []
     for t in tasks:
-        ask = playtest_ask(t, bodies.get(t["n"], ""))
+        ask, look = playtest_ask(t, bodies.get(t["n"], ""))
         if not ask:
             continue
         builds = dashactions.task_builds(str(t["n"]))
@@ -291,8 +354,16 @@ def playtests(sources: list | None = None) -> list[dict]:
         cur, picked = _ask_build(ask, builds)
         out.append({"task": t["n"], "title": t["title"], "k": t["k"], "ask": _plain(ask)[:400], "build": cur,
                     "picked": picked, "older": [b for b in builds if b is not cur],
+                    "look_for": look[:5], "look_for_missing": "" if look else NO_CHECKLIST,
                     **last.get(str(t["n"]), {})})
     return out
+
+
+NO_CHECKLIST = "No checklist — ask the task session"
+
+
+def _look_text(p: dict) -> str:
+    return ("Look for: " + "; ".join(p["look_for"])) if p["look_for"] else p["look_for_missing"]
 
 
 def play_build(task: str) -> dict | None:

@@ -65,3 +65,10 @@ dialog.kmd .kbtn{min-height:44px;padding:0 16px}
 .jask{margin:.3em 0}
 .jolder summary{cursor:pointer;margin:.2em 0}
 .jolder .jbuilds{opacity:.75}
+/* Look for: what to check in this build, read before Play (Steven 2026-12-12) */
+.jlook{border-left:3px solid #e8a33d;background:rgba(232,163,61,.08);padding:.35em .6em;margin:.4em 0}
+.jlook ol{margin:.2em 0 0;padding-left:1.3em}
+.jlook li{margin:.15em 0}
+.jnolook{color:#b3261e;border-left:3px solid #b3261e;background:rgba(179,38,30,.07);padding:.35em .6em;margin:.4em 0}
+#jobs .jscore .jlfa{display:flex;flex-direction:column;gap:2px;flex:1 1 100%}
+#jobs .jscore .jlfa input{width:100%;box-sizing:border-box;min-height:44px;font:inherit;padding:0 8px}
