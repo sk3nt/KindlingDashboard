@@ -544,3 +544,31 @@ def test_latest_playtest_per_checkout_from_records(tmp_path):
     e = jobs._latest_playtest(other, "91", launches, scores, None)                      # no launch: a score played elsewhere
     assert e["how"] == "scored, played elsewhere" and e["build"] == ""
     assert jobs._latest_playtest(other, "", launches, scores, None) is None              # nothing recorded: never playtested
+
+
+def test_pending_work_states_from_records_only(dash, monkeypatch):
+    tasks = [{"n": 1, "title": "A", "status": "ready", "k": "ready", "owner": "Ivar"},
+             {"n": 2, "title": "B", "status": "awaiting acceptance", "k": "review", "owner": "Alva"},
+             {"n": 3, "title": "C", "status": "in progress", "k": "ready", "owner": "Rasmus"},
+             {"n": 4, "title": "D", "status": "ready", "k": "ready", "owner": ""},
+             {"n": 5, "title": "E", "status": "parked", "k": "parked", "owner": ""},
+             {"n": 6, "title": "F", "status": "blocked on the Gaea licence", "k": "ready", "owner": ""},
+             {"n": 7, "title": "G", "status": "something odd", "k": "other", "owner": ""},
+             {"n": 8, "title": "H", "status": "done", "k": "done", "owner": ""}]
+    bodies = {1: "- Estimate (coordinator, 2026-12-11): 1-2 h agent, bench none. Basis: x.",
+              4: "- Depends on: task 1 in the repo.\n- Next: tonight's gate repeat, est 25 min (run-gate.sh).",
+              3: "- Waits on Steven: nothing."}
+    monkeypatch.setattr(jobs, "queue", lambda sources: ("", tasks, bodies))
+    now = datetime.now(timezone.utc).astimezone().replace(hour=12, minute=0).astimezone(timezone.utc)
+    p = jobs.pending(view={"resources": [], "lanes": []}, now=now, needs_cards=[{"action": "Pick a sky", "task": None, "source": "x"}])
+    st = {(x["task"], x["state"]) for x in p["items"]}
+    assert (1, "ready") in st and (2, "waiting_steven") in st and (3, "running") in st
+    assert (4, "waiting_other") in st and (5, "parked") in st and (6, "blocked") in st and (7, "unknown") in st
+    assert not any(x["task"] == 8 for x in p["items"])
+    one = next(x for x in p["items"] if x["task"] == 1)
+    assert one["estimate"].startswith("1-2 h agent") and "Basis" not in one["estimate"]
+    sch = [x for x in p["items"] if x["state"] == "scheduled"]
+    assert len(sch) == 1 and sch[0]["task"] == 4 and sch[0]["est_min"] == 25 and sch[0]["start"]
+    assert any(x["state"] == "waiting_steven" and x["what"] == "Pick a sky" for x in p["items"])
+    order = [x["state"] for x in p["items"]]
+    assert order.index("running") < order.index("ready") < order.index("scheduled") < order.index("waiting_steven") < order.index("blocked")

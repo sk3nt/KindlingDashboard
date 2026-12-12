@@ -1293,3 +1293,190 @@ def completed(limit: int = 30) -> dict:
     note = (LOCK_HISTORY_NOTE if not hist["since"] else
             "Lock runs are listed from lock history (task 116).")
     return {"items": items, "lock_note": note, "history": hist, "sources": sources}
+
+
+# --- All pending work as a queue (Steven 2026-12-12: "there's nothing queued and nothing running. I should see tonnes
+# of stuff in the queue, even it's blocked/waiting") -----------------------------------------------------------------
+# Every open task with its state from its record, planned runs written as "tonight" / "late-evening lane" lines in
+# open task files, today's reports and the shared notes (KINDLING_SHARED_NOTES), lock waiters and runner jobs, and
+# decisions waiting on Steven. States: running, ready, scheduled, waiting_steven, waiting_other, blocked, parked,
+# unknown ("state not recorded"). Nothing is inferred beyond what a line says.
+PENDING_ORDER = ("running", "ready", "scheduled", "waiting_steven", "waiting_other", "blocked", "unknown", "parked")
+STATE_LABEL = {"running": "running", "ready": "ready", "scheduled": "scheduled", "waiting_steven": "waiting on Steven",
+               "waiting_other": "waiting on another task or agent", "blocked": "blocked", "unknown": "state not recorded",
+               "parked": "parked"}
+_EST_RE = re.compile(r"^\s*- Estimate \(coordinator[^)]*\):\s*(.+)$", re.M)
+_WAITS_RE = re.compile(r"Waits on:\s*([^.]+(?:\.[^ A-Z][^.]*)*)")
+_WSTEVEN_RE = re.compile(r"^- Waits on Steven:\s*(.+)$", re.M)
+_DEP_RE = re.compile(r"^- Depends on:\s*(.+)$", re.M)
+_PLAN_RE = re.compile(r"\b(tonight|late[- ]evening lane)\b", re.I)
+_PLAN_WHAT = re.compile(r"\b[\w-]+\.(?:sh|ps1|py)\b|\b(?:est(?:imate)?\.?|about)\s*\d|\bqueued\b|\b(run|gate|gates|record|batch|sitting|repeats?)\b", re.I)
+_PLAN_NOT = re.compile(r"\b(should|if tonight|before tonight|after tonight|tonight'?s figure|tonight now|ran|stalled|was|were|results)\b", re.I)
+_MIN_RE = re.compile(r"\b(?:est(?:imate)?\.?|about)\s*(\d+(?:\.\d+)?)\s*(min|minutes|h|hours?)\b", re.I)
+LANE_EVE = 18
+
+
+def _est_minutes(text: str) -> float | None:
+    m = _MIN_RE.search(text or "")
+    if not m:
+        return None
+    v = float(m.group(1))
+    return v * 60 if m.group(2).lower().startswith("h") else v
+
+
+def _task_state(t: dict, body: str, open_ids: set, holders: dict) -> tuple[str, str]:
+    st = (t.get("status") or "").strip(); low = st.lower(); k = t.get("k")
+    if k == "parked":
+        return "parked", _plain(st)[:160]
+    if t["n"] in holders:
+        return "running", "holds the " + holders[t["n"]] + " lock"
+    if k == "review":
+        return "waiting_steven", "his acceptance"
+    if k == "steven":
+        return "waiting_steven", _plain(st)[:160]
+    if re.search(r"\bblocked\b", low):
+        return "blocked", _plain(st)[:160]
+    ws = _WSTEVEN_RE.search(body or "")
+    if ws and not re.match(r"\s*nothing\b", ws.group(1), re.I):
+        return "waiting_steven", _plain(ws.group(1))[:160]
+    est = _EST_RE.search(body or ""); wo = _WAITS_RE.search(est.group(1)) if est else None
+    if wo:
+        w = _plain(wo.group(1)).strip()
+        if re.search(r"\bsteven\b", w, re.I):
+            return "waiting_steven", w[:160]
+        return "waiting_other", w[:160]
+    dep = _DEP_RE.search(body or "")
+    if dep:
+        open_deps = [n for n in (int(x) for x in re.findall(r"\btasks?\s+(\d+)(?:\s+and\s+(\d+))?", dep.group(1)) and
+                     re.findall(r"\b(\d{1,3})\b", dep.group(1))) if n in open_ids and n != t["n"]]
+        if open_deps:
+            return "waiting_other", "task " + ", ".join(str(n) for n in open_deps)
+    if "in progress" in low:
+        return "running", "in progress (agent at work; no bench lock held)"
+    if k == "ready" or low.startswith("ready"):
+        return "ready", ""
+    return "unknown", _plain(st)[:160]
+
+
+def _plan_sources(tasks: list, bodies: dict, now: datetime) -> list:
+    """(owner, task, path, text) for each line that names a planned run tonight (module comment)."""
+    today = now.astimezone().date()
+    out = []
+    for t in tasks:
+        if t.get("k") in ("done", "parked"):
+            continue
+        for line in (bodies.get(t["n"]) or "").splitlines():
+            out.append((t.get("owner") or "", t["n"], f"handover/queue/tasks/{t['n']}.md", line))
+    files = []
+    rep = root() / "reports"
+    if rep.is_dir():
+        files += [(p, "") for p in rep.glob(f"*{today.isoformat()}*.md")]
+    nd = os.environ.get("KINDLING_SHARED_NOTES")
+    if nd and Path(nd).is_dir():
+        for p in Path(nd).glob("*.md"):
+            try:
+                if datetime.fromtimestamp(p.stat().st_mtime).date() == today:
+                    files.append((p, p.stem.split("-")[0]))
+            except OSError:
+                pass
+    for p, owner in files:
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            out.append((owner, None, str(p), line))
+    return out
+
+
+def _src_name(src: str) -> str:
+    s = src.replace("\\", "/")
+    return "shared notes: " + s.rsplit("/", 1)[-1] if "side-session-notes" in s else s.split("/Kindling/")[-1]
+
+
+def _planned_runs(tasks: list, bodies: dict, now: datetime) -> list:
+    today = now.astimezone().date()
+    items, seen = [], {}
+    for owner, task, src, line in _plan_sources(tasks, bodies, now):
+        s = line.strip()
+        if (not s or not _PLAN_RE.search(s) or not _PLAN_WHAT.search(s) or _PLAN_NOT.search(s) or "?" in s
+                or s.startswith("#") or re.match(r"[-*\d. ]*\**decided", s, re.I)):
+            continue
+        dates = re.findall(r"\b(?:20\d\d-)?(\d\d)-(\d\d)\b", s)
+        if any((int(a), int(b)) != (today.month, today.day) for a, b in dates if 1 <= int(a) <= 12):
+            continue                                            # a line about another day
+        txt = _plain(re.sub(r"[*`]", "", s.lstrip("-* ")))
+        sc = re.search(r"\b[\w-]+\.(?:sh|ps1|py)\b", txt)
+        key = (sc.group(0) if sc else txt[:60]).lower()
+        m = re.search(r"\b(?:task|T)\s?(\d{1,3})\b", txt)
+        if key in seen:                                         # the same run named again: keep one, add what it adds
+            it = seen[key]
+            if it["est_min"] is None and _est_minutes(txt) is not None:
+                it["est_min"], it["what"] = _est_minutes(txt), txt[:240]
+            if it["owner"] == "not recorded" and owner:
+                it["owner"] = owner
+            it["also"].append(_src_name(src))
+            continue
+        if task and any(x["task"] == task for x in items):
+            continue                                            # one planned run per task file
+        start = now.astimezone().replace(hour=LANE_EVE, minute=0, second=0, microsecond=0)
+        items.append({"what": txt[:240], "task": task or (int(m.group(1)) if m else None), "owner": owner or "not recorded",
+                      "state": "scheduled", "detail": "late-evening lane, from 18:00 (order within the lane not recorded)",
+                      "lane": "late evening", "start": _iso(start) if start > now else None,
+                      "est_min": _est_minutes(txt), "source": _src_name(src), "also": []})
+        seen[key] = items[-1]
+    return items
+
+
+def pending(view: dict | None = None, now: datetime | None = None, needs_cards: list | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    sources: list = []
+    view = view if view is not None else jobview.payload()
+    _, tasks, bodies = queue(sources)
+    open_ids = {t["n"] for t in tasks if t.get("k") not in ("done",)}
+    holders = {}
+    items = []
+    for r in view.get("resources", []):
+        if r.get("held"):
+            m = re.search(r"\b(?:task|T)\s?(\d{1,3})\b", r.get("why") or "")
+            if m:
+                holders[int(m.group(1))] = r["name"]
+            items.append({"what": _plain(r.get("why") or "no reason given")[:240], "task": int(m.group(1)) if m else None,
+                          "owner": r.get("by") or "unknown", "state": "running", "detail": f"holds the {r['name']} lock",
+                          "est_min": r.get("est_min"), "start": r.get("since"), "source": "the shared locks"})
+        for i, w in enumerate(r.get("queue") or r.get("waiters") or []):
+            m = re.search(r"\b(?:task|T)\s?(\d{1,3})\b", w.get("why") or "")
+            items.append({"what": _plain(w.get("why") or "no reason given")[:240], "task": int(m.group(1)) if m else None,
+                          "owner": w.get("by") or "unknown", "state": "ready",
+                          "detail": f"waiting for the {r['name']} lock, {i + 1} in line", "est_min": w.get("est_min"),
+                          "source": "the shared locks"})
+    for l in view.get("lanes", []) or []:
+        for j in l.get("active") or []:
+            st = "running" if j.get("state") == "running" else "ready"
+            items.append({"what": f"{j.get('step')}" + (f": {_plain(j.get('reason'))}" if j.get("reason") else ""), "task": None,
+                          "owner": "job runner", "state": st,
+                          "detail": f"{l.get('name')} lane" + ("" if st == "running" else ", queued"), "source": "the job runner"})
+    for t in tasks:
+        if t.get("k") == "done":
+            continue
+        body = bodies.get(t["n"], "")
+        state, detail = _task_state(t, body, open_ids, holders)
+        if state == "running" and t["n"] in holders:
+            continue                                            # already listed as the lock holder
+        est = _EST_RE.search(body)
+        items.append({"what": _plain(t.get("title") or "")[:240], "task": t["n"], "owner": t.get("owner") or "not recorded",
+                      "state": state, "detail": detail, "status": _plain(t.get("status") or "")[:200],
+                      "estimate": _plain(est.group(1).split(" Basis:")[0])[:220] if est else "",
+                      "link": "#/decisions" if state == "waiting_steven" else f"#T{t['n']}", "source": f"handover/queue/tasks/{t['n']}.md"})
+    items += _planned_runs(tasks, bodies, now)
+    for c in needs_cards or []:
+        if c.get("task"):
+            continue
+        items.append({"what": _plain(c.get("action") or "")[:240], "task": None, "owner": "Steven",
+                      "state": "waiting_steven", "detail": "a decision on the Decisions page", "link": "#/decisions",
+                      "source": c.get("source") or ""})
+    rank = {s: i for i, s in enumerate(PENDING_ORDER)}
+    items.sort(key=lambda x: (rank.get(x["state"], 99), str(x.get("start") or "~"), x.get("task") or 9999))
+    counts = {s: sum(1 for x in items if x["state"] == s) for s in PENDING_ORDER}
+    return {"items": items, "counts": counts, "labels": STATE_LABEL, "order": list(PENDING_ORDER), "sources": sources,
+            "notes_dir": bool(os.environ.get("KINDLING_SHARED_NOTES"))}

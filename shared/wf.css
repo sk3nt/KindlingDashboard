@@ -424,3 +424,15 @@ body.wf[data-page=decisions] #tasks td:nth-child(3),body.wf[data-page=decisions]
 /* Ask badge on Branches (Steven 2026-12-12) */
 .wf-ask{display:inline-block;font:800 11.5px/1.7 "Archivo",system-ui,sans-serif;background:#fde9de;color:#a8400f;border:1px solid #f5c3a6;border-radius:6px;padding:0 7px;text-decoration:none;white-space:nowrap;align-self:start}
 a.wf-ask:hover{background:#fbd9c6}
+/* All pending work (Steven 2026-12-12) */
+.wf-st{display:inline-block;font:700 11.5px/1.7 "Archivo",system-ui,sans-serif;border-radius:6px;padding:0 7px;background:#eef0f3;color:#3d4249;white-space:nowrap}
+.wf-st.run{background:#e6f4ec;color:#17643b}.wf-st.rdy{background:#e8f0fb;color:#1f4f99}.wf-st.sch{background:#efe9fb;color:#5b3aa6}
+.wf-st.wst{background:#fde9de;color:#a8400f}.wf-st.wot{background:#fff4e5;color:#8a4b00}.wf-st.blk{background:#fdecec;color:#a42626}
+.wf-st.unk{background:#f3f4f6;color:#6b7078}.wf-st.prk{background:#f3f4f6;color:#6b7078}
+.wf-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.wf-chip{font:600 12.5px/1 system-ui,sans-serif;border:1px solid #dfe2e6;background:#fff;border-radius:999px;padding:6px 11px;cursor:pointer;color:#3d4249}
+.wf-chip.on{background:#1f2328;color:#fff;border-color:#1f2328}
+.wf-pg{margin:14px 0 4px;font-size:13px}
+.wf-pend li{grid-template-columns:1fr}.wf-pend .wh{overflow-wrap:anywhere}
+.wf-qc{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px}
+.wf-tl .bar.sch{background:repeating-linear-gradient(135deg,#efe9fb 0 6px,#e2d8f7 6px 12px);border:1px dashed #7a5bc7}

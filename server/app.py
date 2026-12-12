@@ -80,7 +80,12 @@ def jobs_payload() -> dict:
         c = jobs.cost()
     except Exception as exc:          # fail closed (rule 5): a named blocked tile, never $0
         c = {"blocked": f"spend unreadable: {type(exc).__name__}: {exc}; paid runs hold (rule 6)"}
-    return {"at": view.get("at"), "live": True, "needs": jobs.needs(view=view), "playtests": jobs.playtests(srcs),
+    nd = jobs.needs(view=view)
+    try:
+        pend = jobs.pending(view, needs_cards=nd.get("cards"))
+    except Exception as exc:          # the rest of the page still loads; the queue card says why it is missing
+        pend = {"error": f"{type(exc).__name__}: {exc}"}
+    return {"at": view.get("at"), "live": True, "needs": nd, "pending": pend, "playtests": jobs.playtests(srcs),
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
             "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view), "forecast": jobs.forecast(view), "completed": jobs.completed(),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},

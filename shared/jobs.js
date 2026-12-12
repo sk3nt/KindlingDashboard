@@ -215,7 +215,48 @@ var kmJobs = (function(){
   function hmS(d){ return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); }
   // Queued runs, at the top of the right column (Steven 2026-12-12): every run waiting for a lock (lock.py run in a
   // lock's queue) and every job the runner has queued, in plain words, who asked, its estimate, its place in line.
+  // All pending work as one queue (Steven 2026-12-12: "I should see tonnes of stuff in the queue, even it's
+  // blocked/waiting"): server jobs.pending. States from records only; "state not recorded" where none says.
+  var pendF=null;
+  var ST_CLS={running:'run',ready:'rdy',scheduled:'sch',waiting_steven:'wst',waiting_other:'wot',blocked:'blk',unknown:'unk',parked:'prk'};
+  function pItem(x, L, compact){
+    var tl=x.task?'<a href="#T'+esc(x.task)+'" class="small">Task '+esc(x.task)+'</a>':'<span class="small jna">no task</span>';
+    var st='<span class="wf-st '+ST_CLS[x.state]+'">'+esc(L[x.state]||x.state)+'</span>';
+    var det=x.detail?(x.link&&x.state==='waiting_steven'?'<a href="'+esc(x.link)+'">'+esc(x.detail)+'</a>':esc(x.detail)):'';
+    var est=x.est_min!=null?'about '+esc(dur(x.est_min*60)):x.estimate?esc(clip(x.estimate,compact?60:160)):'';
+    return '<li class="st-'+ST_CLS[x.state]+'"><span class="wh">'+esc(compact?clip(x.what,90):x.what)+'</span>'+
+      '<span class="mt">'+st+(det?' <span class="small">'+det+'</span>':'')+'</span>'+
+      '<span class="mt">'+tl+' · <span class="small">'+esc(compact?clip(x.owner||'owner not recorded',40):(x.owner||'owner not recorded'))+'</span>'+(est?' · <span class="small">Estimate: '+est+'</span>':'')+
+      (compact?'':' · <span class="small jsrc">'+esc(x.source||'')+((x.also&&x.also.length)?' (also '+esc(x.also.join(', '))+')':'')+'</span>')+'</span></li>';
+  }
+  function pendingHtml(P){
+    var h='<section class="wf-card" id="jpending" data-pg="queue"><h3>Queue: all pending work';
+    if(!P) return h+'</h3><p class="small">Loading…</p></section>';
+    if(P.error) return h+'</h3><div class="jblocked"><b>Blocked:</b> the queue is unreadable: '+esc(P.error)+'</div></section>';
+    var L=P.labels, C=P.counts, live=P.items.filter(function(x){ return x.state!=='parked'; });
+    h+=' <span class="cnt">'+live.length+' open</span></h3>';
+    h+='<div class="wf-chips"><button class="wf-chip'+(pendF?'':' on')+'" data-j="pf" data-s="">All '+live.length+'</button>'+
+      P.order.filter(function(s){ return s!=='parked' && C[s]; }).map(function(s){ return '<button class="wf-chip st-'+ST_CLS[s]+(pendF===s?' on':'')+'" data-j="pf" data-s="'+s+'">'+esc(L[s])+' '+C[s]+'</button>'; }).join('')+'</div>';
+    var groups=P.order.filter(function(s){ return s!=='parked' && (!pendF||pendF===s); });
+    groups.forEach(function(s){ var g=P.items.filter(function(x){ return x.state===s; }); if(!g.length) return;
+      h+='<h4 class="wf-pg">'+esc(L[s])+' <span class="cnt">'+g.length+'</span></h4><ul class="wf-q wf-pend">'+g.map(function(x){ return pItem(x,L,false); }).join('')+'</ul>'; });
+    var pk=P.items.filter(function(x){ return x.state==='parked'; });
+    if(pk.length && !pendF) h+='<details class="wf-bm"><summary class="small">'+pk.length+' parked</summary><ul class="wf-q wf-pend">'+pk.map(function(x){ return pItem(x,L,false); }).join('')+'</ul></details>';
+    return h+'<p class="small jsrc">From the queue\'s task files (status line, "Waits on", "Depends on", the coordinator\'s Estimate line), the shared locks and the job runner, Steven\'s decisions, and planned runs written as "tonight" or "late-evening lane" lines in open task files, today\'s reports'+(P.notes_dir?' and the shared notes':' (the shared notes folder is not configured: KINDLING_SHARED_NOTES)')+'. Order: running, ready, scheduled, waiting, blocked. Where a record does not give the state, it reads "state not recorded".</p></section>';
+  }
   function queuedCard(d){
+    var P=d.pending;
+    if(P && !P.error){
+      var L=P.labels, C=P.counts, live=P.items.filter(function(x){ return x.state!=='parked'; });
+      var h='<section class="wf-card" id="jqueued"><h3>Queue <span class="cnt">'+live.length+' open</span></h3>';
+      h+='<p class="wf-qc">'+P.order.filter(function(s){ return s!=='parked' && C[s]; }).map(function(s){ return '<span class="wf-st '+ST_CLS[s]+'">'+esc(L[s])+' '+C[s]+'</span>'; }).join(' ')+'</p>';
+      var top=live.filter(function(x){ return x.state==='running'||x.state==='ready'||x.state==='scheduled'; }).slice(0,8);
+      h+='<ul class="wf-q wf-pend">'+top.map(function(x){ return pItem(x,L,true); }).join('')+'</ul>';
+      return h+'<p class="small"><a href="#/queue"><b>All '+live.length+' open items</b></a>'+(C.parked?' · '+C.parked+' parked':'')+'</p></section>';
+    }
+    return queuedCardLocks(d);
+  }
+  function queuedCardLocks(d){
     var now=new Date(), it=[];
     (d.resources||[]).forEach(function(r){ (r.queue||r.waiters||[]).forEach(function(w,i){
       it.push({pl:'#'+(i+1), what:plain(w.why)||'no reason given', by:w.by+(w.job?' (runner job)':''),
@@ -311,11 +352,13 @@ var kmJobs = (function(){
       h+='<tr><td><span class="pl">#'+q[2]+'</span></td><td>'+esc(j.step+(j.reason?': '+plain(j.reason):''))+'</td><td>job runner</td><td>'+esc(l.name)+' lane</td><td>'+(j.estimate_usd!=null?usd(j.estimate_usd):'<span class="jna">unknown</span>')+'</td><td><span class="jna">unknown</span></td><td>'+(j.eta?hm(j.eta):'<span class="jna">unknown</span>')+'</td></tr>'; });
     return h+'</tbody></table></div><p class="small jsrc">Place is the run\'s place in its lock\'s line. Predicted times follow the lock queue order (starve cap, priority, join order) and each run\'s --est-min; a run with no estimate makes everything after it on that lock unknown.</p></section>';
   }
-  function timelineHtml(F){
+  function timelineHtml(F, P){
     var now=tOf(F.at)||new Date(), M=60000, it=F.items, past=F.past||[];
+    var sch=((P&&P.items)||[]).filter(function(x){ return x.state==='scheduled' && x.start && x.est_min!=null; });
     var t0=now-15*M, t1=now.getTime()+60*M;
     it.forEach(function(x){ var s=tOf(x.start), q=tOf(x.enqueued), e=tOf(x.end); if(s&&x.state==='running') t0=Math.min(t0,s); if(q) t0=Math.min(t0,q); if(e) t1=Math.max(t1,e.getTime()+10*M); if(s) t1=Math.max(t1,s.getTime()+10*M); });
     past.forEach(function(p){ var s=tOf(p.start); if(s) t0=Math.min(t0,s); });
+    sch.forEach(function(x){ var s=tOf(x.start); if(s) t1=Math.max(t1, s.getTime()+x.est_min*M+10*M); });
     t0=Math.max(t0, now-(F.past_hours||3)*3600000);
     var de=tOf(F.day_end), hs=tOf(F.hard_stop);
     [de,hs].forEach(function(b){ if(b && b>now && b.getTime()-t1<20*M && b.getTime()-t1>0) t1=b.getTime()+15*M; });   // a boundary just past the forecast is brought in
@@ -325,6 +368,7 @@ var kmJobs = (function(){
     it.forEach(function(x){ var e=tOf(x.end), s=tOf(x.start), q=tOf(x.enqueued);
       lane(x.agent).push({x:x, a:(x.state==='queued'?(q||s||now):s).getTime(), z:(e?e.getTime():t1)}); });
     past.forEach(function(p){ var s=tOf(p.start), e=tOf(p.end); if(s&&e) lane(p.agent||'job runner').push({p:p, a:s.getTime(), z:e.getTime()}); });
+    sch.forEach(function(x){ var s=tOf(x.start).getTime(); lane(x.owner||'owner not recorded').push({s:x, a:s, z:s+x.est_min*M}); });
     function tip(x){ var s=tOf(x.start), e=tOf(x.end);
       return (plain(x.what)||'no reason given')+'\n'+x.resource+' · '+(x.state==='running'?'running':'queued, #'+x.place+' in line')+'\nEstimate: '+(x.est_min!=null?x.est_min+' min':'unknown')+
         '\nStart: '+(s?(x.earliest?'no earlier than ':'')+hmS(s)+(x.state==='running'?'':' (predicted)'):'unknown')+'\nDone: '+(x.over_min?'unknown, '+x.over_min+' min past its estimate':e?(x.earliest?'no earlier than ':'')+hmS(e)+' (predicted)':'unknown')+(x.earliest?'\nThe run ahead is over its estimate, so these times are the earliest possible':'')+(x.past_stop?'\nCrosses the 22:00 hard stop':''); }
@@ -342,6 +386,7 @@ var kmJobs = (function(){
       var rows=[]; lanes[n].sort(function(a,b){ return a.a-b.a; }).forEach(function(b){ for(var i=0;i<rows.length;i++){ if(rows[i]<=b.a){ rows[i]=b.z; b.r=i; return; } } b.r=rows.length; rows.push(b.z); });
       var bars='';
       lanes[n].forEach(function(b){ var top='top:'+(6+b.r*30)+'px';
+        if(b.s){ var q=b.s; bars+='<span class="bar fc sch" style="'+top+';left:'+X(b.a)+'%;width:'+Math.max(.6,X(b.z)-X(b.a))+'%;--c:#7a5bc7" data-tip="'+esc('Scheduled: '+q.what+'\n'+(q.task?'Task '+q.task+' · ':'')+q.detail+'\nEstimate: about '+q.est_min+' min (from: '+q.source+')\nStart: no earlier than '+hmS(new Date(b.a))+'; the order within the lane is not recorded')+'"><em'+((X(b.z)-X(b.a))*7<14?' class="out"':'')+'>scheduled · ~'+Math.round(q.est_min)+' min</em></span>'; return; }
         if(b.p){ var p=b.p; bars+='<span class="bar pastrun'+(p.ok?'':' fail')+'" style="'+top+';left:'+X(b.a)+'%;width:'+Math.max(.4,X(b.z)-X(b.a))+'%" data-tip="'+esc(p.what+'\n'+p.resource+' · '+(p.outcome||(p.ok?'finished ok':'failed'))+'\n'+hmS(tOf(p.start))+' to '+hmS(tOf(p.end)))+'"></span>'; return; }
         var x=b.x, c=resC(x.resource), s=tOf(x.start), e=tOf(x.end), ee=tOf(x.est_end), q=tOf(x.enqueued), T=esc(tip(x)), nx=(F.next!=null&&F.items[F.next]===x);
         if(x.state==='queued'){ var ws=(q||now).getTime(), we=s?s.getTime():t1;
@@ -471,7 +516,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast;
-    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? pendingHtml(d.pending) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
@@ -506,6 +551,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus');
     if(!b || !(el.contains(b) || (tb && tb.contains(b)) || (elR && elR.contains(b)) || (elT && elT.contains(b)) || (st && st.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
     var j=b.getAttribute('data-j'), K=window.kmAct;
+    if(j==='pf'){ pendF=b.getAttribute('data-s')||null; var pc=document.getElementById('jpending'); if(pc) pc.outerHTML=pendingHtml(data.pending); return; }
     if(j==='tobr'){ var rp=b.getAttribute('data-repo'); if(window.kmGo) window.kmGo('branches'); else location.hash='#/branches';
       [350, 800].forEach(function(ms){ setTimeout(function(){ var tr=document.querySelector('#jbranches tr[data-repo="'+rp.replace(/"/g,'')+'"]'); if(!tr) return;   // after the page switch has scrolled
         tr.scrollIntoView({block:'center', behavior:'instant'}); tr.classList.add('flash'); clearTimeout(tr.__fl); tr.__fl=setTimeout(function(){ tr.classList.remove('flash'); },1800); }, ms); }); return; }
