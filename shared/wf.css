@@ -439,3 +439,28 @@ a.wf-ask:hover{background:#fbd9c6}
 /* Game main pinned on Branches (Steven 2026-12-12) */
 .wf-br tr.wf-main td{background:#fff8f3;border-bottom:2px solid #f5c3a6}
 .wf-mainb{display:inline-block;font:800 11px/1.7 "Archivo",system-ui,sans-serif;background:#e8590c;color:#fff;border-radius:6px;padding:0 7px;vertical-align:1px}
+/* Kanban queue (Steven 2026-12-12): columns scroll sideways inside the board, never the page */
+.wf-kb-wrap{overflow-x:auto;max-width:100%;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.wf-kb{display:flex;gap:10px;align-items:flex-start;min-width:max-content}
+.kb-col{flex:0 0 232px;width:232px;background:#f6f7f9;border-radius:12px;padding:8px;box-sizing:border-box}
+.kb-col h4{margin:2px 4px 8px;font:700 13px/1.3 "Archivo",system-ui,sans-serif;color:var(--wf-ink);display:flex;gap:6px;align-items:center}
+.kb-col ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:640px;overflow-y:auto}
+.kb-c{background:#fff;border:1px solid #e6e8eb;border-left:4px solid #c9ced6;border-radius:9px;padding:8px 9px;display:grid;gap:3px;font-size:13px}
+.kb-c .wh{font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.kb-c .small{overflow-wrap:anywhere}
+.kb-none{color:var(--wf-soft);padding:4px}
+.kb-col.st-rdy .kb-c{border-left-color:#2f6fd0}.kb-col.st-sch .kb-c{border-left-color:#7a5bc7}.kb-col.st-run .kb-c{border-left-color:#1f9d5a}
+.kb-col.st-wot .kb-c{border-left-color:#d08a12}.kb-col.st-blk .kb-c{border-left-color:#c23a3a}.kb-col.st-unk .kb-c{border-left-color:#8a8f98}
+.kb-col.st-done .kb-c{border-left-color:#9aa3ad;background:#fbfbfc}.kb-col.st-prk .kb-c{border-left-color:#b8bdc5}
+.kb-park{flex-basis:auto;width:auto;min-width:120px}.kb-park[open]{width:232px;flex-basis:232px}
+.kb-park summary{cursor:pointer;list-style:none}.kb-park summary::-webkit-details-marker{display:none}
+.kb-park summary h4::after{content:"▸";color:var(--wf-soft)}.kb-park[open] summary h4::after{content:"▾"}
+/* Timeline history: lane names stay put while the track scrolls; point markers */
+.wf-tl{overflow:visible}
+.wf-tl-row .ln{position:sticky;left:0;z-index:3;background:#fff}
+.wf-tl-marks .ln{background:transparent}
+.wf-tlr{align-items:center}.wf-tlr .small{margin-left:4px}
+.wf-tl-row.ax .tk.day{color:var(--wf-ink);font-weight:700}
+.wf-tl .pt{position:absolute;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);z-index:2;cursor:default}
+.wf-tl-key .pt.sw0{position:relative;display:inline-block;margin:0 6px 0 2px;transform:rotate(45deg);width:9px;height:9px;vertical-align:0;border:0}
+.pt.k-merge{background:#e8590c}.pt.k-decision{background:#2f6fd0}.pt.k-playtest{background:#1f9d5a}.pt.k-score{background:#7a5bc7}

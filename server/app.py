@@ -64,6 +64,8 @@ ACTIONS = {
 def task_info(task: str) -> dict:
     """The engine's task info, with builds cut to the one the task's current playtest ask names (none when it asks
     nothing), so the Play dialog never offers an older build."""
+    if task == "main":                                   # Play main (Steven 2026-12-12): game main's newest playtest build
+        return jobs.main_task_info()
     j = dashactions.task_info(task)
     b = jobs.play_build(task)
     j["builds"] = [b] if b else []
@@ -85,7 +87,11 @@ def jobs_payload() -> dict:
         pend = jobs.pending(view, needs_cards=nd.get("cards"))
     except Exception as exc:          # the rest of the page still loads; the queue card says why it is missing
         pend = {"error": f"{type(exc).__name__}: {exc}"}
-    return {"at": view.get("at"), "live": True, "needs": nd, "pending": pend, "playtests": jobs.playtests(srcs),
+    try:
+        pmain = jobs.main_play()
+    except Exception as exc:  # noqa: BLE001 - shown as blocked on the card, never a fake build
+        pmain = {"error": f"{type(exc).__name__}: {exc}"}
+    return {"at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "playtests": jobs.playtests(srcs),
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
             "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view), "forecast": jobs.forecast(view), "completed": jobs.completed(),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},

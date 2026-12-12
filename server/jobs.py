@@ -549,7 +549,15 @@ def play_build(task: str) -> dict | None:
 
 
 def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False) -> dict:
-    """Launch only the build the task's current ask names; never an older one, never a task that asks nothing."""
+    """Launch only the build the task's current ask names; never an older one, never a task that asks nothing.
+    Task "main": only game main's newest playtest build (Steven 2026-12-12, main's exception to the asks-only rule)."""
+    if task == "main":
+        m = main_play()
+        if not m.get("build"):
+            raise PermissionError("there is no main playtest build (Builds/main-<sha>-playtest) to play")
+        if exe != m["build"]["exe"]:
+            raise PermissionError("that is not game main's newest playtest build; Play never launches an older build")
+        return dashactions.launch_checked("main", exe, dry_run, confirm_lane=confirm_lane)
     b = play_build(task)
     if b is None:
         raise PermissionError(f"T{task} has no current playtest ask, so Play offers no build")
@@ -686,7 +694,10 @@ def _played(task: str) -> bool:
 
 
 def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False) -> dict:
-    """Steven's Fun and Look (1-10) for a task's playtest, as a score event. No playthrough, no score (rule 5)."""
+    """Steven's Fun and Look (1-10) for a task's playtest, as a score event. No playthrough, no score (rule 5).
+    Task "main": saved against "main" plus the commit of the build last played (Steven 2026-12-12)."""
+    if task == "main":
+        return _score_main(fun, look, note, played_elsewhere)
     tf = dashactions._task_file(task)
     try:
         fun, look = int(fun), int(look)
@@ -703,6 +714,96 @@ def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False) 
     rec = replies.add("score", replies.task_target(task), note, task=str(task), title=dashactions.task_title(task),
                       fun=fun, look=look)
     return {**payload, "reply_id": rec["id"], "file": str(tf)}
+
+
+def _score_main(fun, look, note: str, played_elsewhere: bool) -> dict:
+    try:
+        fun, look = int(fun), int(look)
+    except (TypeError, ValueError):
+        raise ValueError("Fun and Look are whole numbers from 1 to 10") from None
+    if fun not in FUN_LOOK or look not in FUN_LOOK:
+        raise ValueError("Fun and Look are whole numbers from 1 to 10")
+    m = main_play()
+    last = m.get("latest") or {}
+    if not played_elsewhere and not (last.get("how") or "").startswith("Play"):
+        raise ValueError("no Play of a main build is logged; play it first (or say you played it elsewhere)")
+    commit = last.get("commit") or ((m.get("build") or {}).get("commit") if played_elsewhere else "") or ""
+    payload = {"task": "main", "commit": commit, "build": last.get("build") or (m.get("build") or {}).get("folder_name") or "",
+               "fun": fun, "look": look, "note": dashactions._one_line(note),
+               "played": "elsewhere" if played_elsewhere else "dashboard", "by": "steven (dashboard)"}
+    events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
+    return payload
+
+
+POINT_ACTIONS = ("decide", "accept", "approve", "sendback", "playtest")
+MAIN_PT_RE = re.compile(r"^main-([0-9a-f]{7,40})-playtest$", re.I)
+
+
+def _main_builds(game: Path) -> list:
+    """Game main's playtest builds: Builds/main-<sha>-playtest folders holding a player, newest first."""
+    out, b = [], game / "Builds"
+    if not b.is_dir():
+        return out
+    for d in b.iterdir():
+        m = MAIN_PT_RE.match(d.name)
+        if not (m and d.is_dir()):
+            continue
+        exes = [e for e in d.glob("*.exe") if "crash" not in e.name.lower() and "unitycrashhandler" not in e.name.lower()]
+        if exes:
+            e = max(exes, key=lambda p: p.stat().st_mtime)
+            out.append({"exe": str(e), "folder": str(d), "folder_name": d.name, "commit": m.group(1), "mtime": e.stat().st_mtime,
+                        "built": datetime.fromtimestamp(e.stat().st_mtime).isoformat(timespec="minutes"),
+                        "report": "Builds/" + d.name})
+    out.sort(key=lambda x: -x["mtime"])
+    return out
+
+
+def main_play() -> dict:
+    """The Play main card (Steven 2026-12-12: "playtests should have a section to play main, main should always have a
+    latest playtest"): main's head, its newest playtest build (current when built from the head), and main's latest
+    playtest: the newest Play of any build in game Builds/main-*, with a "main" score given after it."""
+    game = Path(dashactions.GAME_ROOT)
+    head = _git(game, "rev-parse", "main")
+    builds = _main_builds(game)
+    b = builds[0] if builds else None
+    if b:
+        b["current"] = bool(head) and head.lower().startswith(b["commit"].lower())
+        if not b["current"]:
+            n = _git(game, "rev-list", "--count", f"{b['commit']}..main")
+            b["why"] = f"main is {n} commit{'s' if n != '1' else ''} past this build" if n else "built from a commit not on main"
+        else:
+            b["why"] = "built from main's head"
+    launches, scores = _playtest_records([])
+    mine = [l for l in launches if re.search(r"[\\/]builds[\\/]main-[0-9a-f]{7,40}", str(l["exe"]).lower())
+            and str(l["exe"]).lower().replace("/", "\\").startswith(str(game).lower().rstrip("\\/") + "\\")]
+    sc = scores.get("main")
+    latest = None
+    if mine:
+        l = mine[-1]
+        folder = Path(l["exe"]).parent.name
+        m = re.match(r"main-([0-9a-f]{7,40})", folder, re.I)
+        s2 = sc if sc and (_ts(sc["ts"]) or datetime.min.replace(tzinfo=timezone.utc)) >= (_ts(l["ts"]) or datetime.max.replace(tzinfo=timezone.utc)) else None
+        latest = {"played": l["ts"], "how": "Play on the dashboard" + (" (queued for the gpu)" if l["result"] != "launched" else ""),
+                  "task": l["task"] or "", "build": folder, "commit": m.group(1) if m else "", "score": s2}
+    elif sc:
+        latest = {"played": sc["ts"], "how": "scored, played elsewhere" if sc.get("played") == "elsewhere" else "scored",
+                  "task": "main", "build": sc.get("build") or "", "commit": sc.get("commit") or "", "score": sc}
+    return {"head": head[:9], "head_subject": _git(game, "log", "-1", "--format=%s", "main")[:120] if head else "",
+            "build": b, "older": [{"folder_name": x["folder_name"], "built": x["built"]} for x in builds[1:4]],
+            "latest": latest, "builds_dir": str(game / "Builds"),
+            "missing": "main build is stale or missing" if not (b and b["current"]) else ""}
+
+
+def main_task_info() -> dict:
+    """/api/task/main for the Play dialog: only main's newest playtest build, with the same bench state as a task."""
+    m = main_play()
+    free, why = dashactions.bench_check()
+    lane = dashactions.in_lane()
+    b = m.get("build")
+    return {"task": "main", "builds": [{"exe": b["exe"], "report": b["folder_name"] + (" (current)" if b["current"] else " (stale: " + b["why"] + ")"),
+                                         "mtime": b["mtime"]}] if b else [],
+            "main_build": None, "media": [], "play_note": "" if b else "No main playtest build in Builds/ (main-<sha>-playtest).",
+            "bench_free": free, "bench_why": why, "late_evening_lane": lane, "lane_warning": dashactions.LANE_WARNING if lane else ""}
 
 
 def accept(task: str, today: str | None = None) -> dict:
@@ -902,7 +1003,7 @@ def _iso(t):
     return t.isoformat(timespec="seconds") if t else None
 
 
-def forecast(view: dict | None = None, now: datetime | None = None, past_hours: float = 3.0) -> dict:
+def forecast(view: dict | None = None, now: datetime | None = None, past_hours: float = 168.0) -> dict:
     from kindling import locks as L
     now = now or datetime.now(timezone.utc)
     view = view if view is not None else jobview.payload()
@@ -942,8 +1043,22 @@ def forecast(view: dict | None = None, now: datetime | None = None, past_hours: 
     srcs: list = []
     past, started = [], {}
     cut = now - timedelta(hours=past_hours)
+    points = []                                                 # Steven 2026-12-12: history stays on the timeline
     for e in _read_events(srcs):
         ts, jid = _ts(e.get("ts")), e.get("job_id")
+        pl0 = e.get("payload") or {}
+        if ts and ts >= cut and (e.get("type") in ("acceptance", "score") or
+                                 (e.get("type") == "dashboard.action" and pl0.get("action") in POINT_ACTIONS
+                                  and (pl0.get("action") != "playtest" or pl0.get("result") in ("launched", "queued for the gpu lock")))):
+            t0_ = e.get("type")
+            act = pl0.get("action") if t0_ == "dashboard.action" else t0_
+            what = {"decide": f"decision: {pl0.get('decides') or ''} = {pl0.get('choice') or ''}",
+                    "accept": f"accepted task {pl0.get('task') or ''}", "acceptance": f"{(pl0.get('verdict') or 'acceptance').replace('_', ' ')}: task {pl0.get('task') or ''}",
+                    "approve": f"spend approved {pl0.get('estimate_id') or ''}", "sendback": f"sent back task {pl0.get('task') or ''}",
+                    "score": f"score task {pl0.get('task') or ''}: fun {pl0.get('fun')}, look {pl0.get('look')}",
+                    "playtest": f"playtest {pl0.get('task') or ''}: {Path(str(pl0.get('exe') or '')).parent.name} ({pl0.get('result') or ''})"}.get(act, act)
+            points.append({"lane": "Steven", "at": _iso(ts), "kind": "decision" if act in ("decide", "accept", "acceptance", "approve", "sendback") else act,
+                           "what": _plain(what)[:200]})
         if ts and ts >= cut and e.get("type") in ("lock.released", "lock.reaped") and not (e.get("payload") or {}).get("waiter"):
             pl = e.get("payload") or {}; st = _ts(pl.get("since"))     # task 116: finished lock runs
             if st:
@@ -984,7 +1099,14 @@ def forecast(view: dict | None = None, now: datetime | None = None, past_hours: 
         e = _ts(x["end"])
         x["past_stop"] = bool(e and e > stop)
         x["end_unknown"] = x["end"] is None
-    return {"at": _iso(now), "items": items, "past": past, "next": nxt, "past_hours": past_hours,
+    try:                                                        # main's commits as merge markers (first parent)
+        game = Path(dashactions.GAME_ROOT)
+        for line in _git(game, "log", "main", "--first-parent", f"--since={cut.isoformat()}", "--format=%h%x09%cI%x09%s").splitlines():
+            h_, t_, s_ = (line.split("\t", 2) + ["", ""])[:3]
+            points.append({"lane": "game main", "at": _iso(_ts(t_) or now), "kind": "merge", "what": f"{h_} {s_[:160]}"})
+    except Exception:  # noqa: BLE001 - no git: no merge markers, and the key says where they come from
+        pass
+    return {"at": _iso(now), "items": items, "past": past, "points": points, "next": nxt, "past_hours": past_hours,
             "day_end": _iso(day_end), "hard_stop": _iso(stop), "sources": srcs}
 
 
@@ -1097,6 +1219,17 @@ def _main_row(game: Path, gm: str, rows: list) -> dict | None:
     row["checkout_on"] = g["branch"] if g else ""
     for k in ("build", "builds", "playtest", "ask_task", "ask_task_other_build", "task"):
         row[k] = g.get(k) if g else None
+    try:                    # Steven 2026-12-12: "branches main section should always have its latest playtest"
+        mp = main_play()
+        row["main_play"] = mp
+        lt = mp.get("latest")
+        if lt:
+            row["playtest"] = {"played": lt["played"], "how": lt["how"], "task": "main", "build": lt["build"],
+                               "exe": "", "newest": bool(mp.get("build")) and lt["build"] == mp["build"]["folder_name"], "score": lt["score"]}
+        elif row.get("playtest") and not re.match(r"main-", row["playtest"].get("build") or ""):
+            row["playtest"] = None          # a task branch's Play in the game checkout is not a playtest of main
+    except Exception as exc:  # noqa: BLE001
+        row["main_play"] = {"error": f"{type(exc).__name__}: {exc}"}
     return row
 
 
@@ -1560,8 +1693,21 @@ def pending(view: dict | None = None, now: datetime | None = None, needs_cards: 
         items.append({"what": _plain(c.get("action") or "")[:240], "task": None, "owner": "Steven",
                       "state": "waiting_steven", "detail": "a decision on the Decisions page", "link": "#/decisions",
                       "source": c.get("source") or ""})
+    try:                                                       # Play main (Steven 2026-12-12): a stale or missing build is work
+        mp = main_play()
+        if mp.get("missing"):
+            b = mp.get("build")
+            items.append({"what": f"Build a main playtest build at {mp['head'][:7]} (Builds/main-{mp['head'][:7]}-playtest, borderless full screen)",
+                          "task": None, "owner": "coordinator", "state": "ready",
+                          "detail": "main build is stale or missing" + (f": newest is {b['folder_name']}, {b['why']}" if b else ": none in Builds"),
+                          "source": "Builds/ (main-<sha>-playtest folders)"})
+    except Exception:  # noqa: BLE001 - the Play main card says what is unreadable
+        pass
+    # Steven 2026-12-12: "remove "waiting on steven" items" - they live on the Decisions page and its counts only.
+    steven_n = sum(1 for x in items if x["state"] == "waiting_steven")
+    items = [x for x in items if x["state"] != "waiting_steven"]
     rank = {s: i for i, s in enumerate(PENDING_ORDER)}
     items.sort(key=lambda x: (rank.get(x["state"], 99), str(x.get("start") or "~"), x.get("task") or 9999))
-    counts = {s: sum(1 for x in items if x["state"] == s) for s in PENDING_ORDER}
-    return {"items": items, "counts": counts, "labels": STATE_LABEL, "order": list(PENDING_ORDER), "sources": sources,
-            "notes_dir": bool(os.environ.get("KINDLING_SHARED_NOTES"))}
+    counts = {s: sum(1 for x in items if x["state"] == s) for s in PENDING_ORDER if s != "waiting_steven"}
+    return {"items": items, "counts": counts, "labels": STATE_LABEL, "order": [s for s in PENDING_ORDER if s != "waiting_steven"],
+            "sources": sources, "notes_dir": bool(os.environ.get("KINDLING_SHARED_NOTES")), "on_decisions": steven_n}

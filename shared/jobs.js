@@ -106,6 +106,33 @@ var kmJobs = (function(){
     return '<li><b>'+esc(b.exe.split(/[\\/]/).slice(-2).join('/'))+'</b>'+(why?' <span class="small">('+esc(why)+')</span>':'')+'<br><span class="small">'+(b.commit?'commit '+esc(b.commit)+', ':'')+'built '+esc(b.built)+', from '+esc(b.report)+'</span><br><span class="small">Smoke: '+esc(b.smoke)+'</span></li>';
   }
 
+  // Play main (Steven 2026-12-12: "playtests should have a section to play main, main should always have a latest
+  // playtest"): main's exception to the asks-only rule. The newest Builds/main-<sha>-playtest player, Play any time
+  // (token, gpu lock and full screen as every Play), and main's latest playtest. Server: jobs.main_play.
+  function mainLatest(t){
+    if(!t) return '<span class="small jna">main has not been played from the dashboard or scored yet</span>';
+    var sc=t.score;
+    return '<span class="small"><b>'+esc(hm(t.played))+'</b> · '+esc(t.how)+(t.build?' · <span class="mono">'+esc(t.build)+'</span>':'')+'</span><br>'+
+      (sc?'<span class="small">Fun <b>'+esc(sc.fun)+'</b> · Look <b>'+esc(sc.look)+'</b>'+(sc.note?' · “'+esc(clip(sc.note,160))+'”':'')+'</span>':'<span class="small jna">not scored</span>');
+  }
+  function mainPlayHtml(d){
+    var m=d.main_play, h='<section class="wf-card jpart" id="jplaymain" data-pg="playtests"><h3>Play main</h3>';
+    if(!m) return h+'<p class="small">Loading…</p></section>';
+    if(m.error) return h+'<div class="jblocked"><b>Blocked:</b> main\'s builds are unreadable: '+esc(m.error)+'</div></section>';
+    var b=m.build, opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
+    h+='<p class="small">Game main is always playable here, with no ask needed. Main is at <b class="mono">'+esc(m.head)+'</b> '+esc(clip(m.head_subject||'',110))+'.</p>';
+    if(m.missing) h+='<div class="jblocked"><b>'+esc(m.missing)+'</b>'+(b?': the newest main playtest build is '+esc(b.folder_name)+', '+esc(b.why)+'.':': there is no Builds\\main-&lt;sha&gt;-playtest folder.')+' It is on the queue board as a ready job for the coordinator.</div>';
+    if(b) h+='<ul class="jbuilds"><li><b class="mono">'+esc(b.folder_name)+'</b> '+(b.current?'<span class="wf-pill fr">current</span>':'<span class="wf-flag stop">stale</span>')+'<br><span class="small">'+esc(b.exe.split(/[\\/]/).pop())+' · built '+esc(hm(b.built))+' · from '+esc(b.commit)+' · '+esc(b.why)+'</span></li></ul>';
+    h+='<p class="small"><b>Latest playtest of main:</b><br>'+mainLatest(m.latest)+'</p>';
+    if(live && b){
+      h+=(d.gpu_busy?'<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU, except in the late-evening lane, where you can choose to queue.</div>':'')+
+        '<div class="jbs">'+btn('Play main','play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe),'go')+'</div>'+
+        '<form class="jscore" data-task="main"><label>Fun <select name="fun" aria-label="Fun 1 to 10">'+opts+'</select></label><label>Look <select name="look" aria-label="Look 1 to 10">'+opts+'</select></label>'+
+        '<input name="note" placeholder="Note" aria-label="Score note"><label class="small"><input type="checkbox" name="elsewhere"> I played it outside the dashboard</label>'+btn('Save score','score',A('task','main'))+'</form>';
+    }
+    if(m.older&&m.older.length) h+='<p class="small jsrc">Older main playtest builds, not offered: '+esc(m.older.map(function(o){ return o.folder_name; }).join(', '))+'.</p>';
+    return h+'<p class="small jsrc">From '+esc(m.builds_dir)+' (folders main-&lt;sha&gt;-playtest; current when built from main\'s head) and Play launches and scores in logs/events.jsonl. A score here is saved against main and the commit of the build last played.</p></section>';
+  }
   function playHtml(d){
     var h='<section class="jpart wf-card'+(d.playtests.length?'':' noask')+'" id="jplay" data-pg="dashboard playtests"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
     if(d.playtests.length) h+= d.gpu_busy ? '<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU. In the late-evening lane (17:45 to 22:00) you can choose to queue for it instead.</div>' : '<p class="small ok">GPU free.</p>';
@@ -229,20 +256,40 @@ var kmJobs = (function(){
       '<span class="mt">'+tl+' · <span class="small">'+esc(compact?clip(x.owner||'owner not recorded',40):(x.owner||'owner not recorded'))+'</span>'+(est?' · <span class="small">Estimate: '+est+'</span>':'')+
       (compact?'':' · <span class="small jsrc">'+esc(x.source||'')+((x.also&&x.also.length)?' (also '+esc(x.also.join(', '))+')':'')+'</span>')+'</span></li>';
   }
-  function pendingHtml(P){
+  // Kanban (Steven 2026-12-12: "Queue: all pending work: convert to kanban board, remove "waiting on steven" items"):
+  // columns by state, left to right, one card per item; Done today from Recent activity; parked folded at the far right.
+  var KB_COLS=['ready','scheduled','running','waiting_other','blocked','unknown'];
+  function kbCard(x, L){
+    var tl=x.task?'<a href="#T'+esc(x.task)+'" class="small">Task '+esc(x.task)+'</a>':'<span class="small jna">no task</span>';
+    var est=x.est_min!=null?'about '+esc(dur(x.est_min*60)):x.estimate?esc(clip(x.estimate,110)):'';
+    return '<li class="kb-c st-'+ST_CLS[x.state]+'"><b class="wh">'+esc(clip(x.what,140))+'</b>'+(x.detail?'<span class="small">'+esc(clip(x.detail,140))+'</span>':'')+
+      '<span class="small">'+tl+' · '+esc(clip(x.owner||'owner not recorded',40))+'</span>'+(est?'<span class="small">Estimate: '+est+'</span>':'')+
+      '<span class="small jsrc">'+esc(clip(x.source||'',80))+'</span></li>';
+  }
+  function kbDone(x){
+    var st=x.status==='ok'?'<span class="wf-pill fr">ok</span>':'<span class="wf-pill '+(x.status==='cancelled'||x.status==='released'?'':'bad')+'">'+esc(x.status)+'</span>';
+    return '<li class="kb-c st-done"><b class="wh">'+esc(clip(x.what,140))+'</b><span class="small">'+st+' '+esc(x.by)+(x.task?' · task '+esc(x.task):'')+' · ended '+esc(hmS(tOf(x.ended)))+'</span>'+
+      '<span class="small">Next: '+esc(clip(x.next.text,120))+'</span><span class="small jsrc">'+esc(x.resource)+'</span></li>';
+  }
+  function pendingHtml(P, C){
     var h='<section class="wf-card" id="jpending" data-pg="queue"><h3>Queue: all pending work';
     if(!P) return h+'</h3><p class="small">Loading…</p></section>';
     if(P.error) return h+'</h3><div class="jblocked"><b>Blocked:</b> the queue is unreadable: '+esc(P.error)+'</div></section>';
-    var L=P.labels, C=P.counts, live=P.items.filter(function(x){ return x.state!=='parked'; });
+    C=C||(data&&data.completed);
+    var L=P.labels, live=P.items.filter(function(x){ return x.state!=='parked'; });
+    var sod=new Date(); sod.setHours(0,0,0,0);
+    var done=((C&&C.items)||[]).filter(function(x){ var t=tOf(x.ended); return t && t>=sod; });
     h+=' <span class="cnt">'+live.length+' open</span></h3>';
-    h+='<div class="wf-chips"><button class="wf-chip'+(pendF?'':' on')+'" data-j="pf" data-s="">All '+live.length+'</button>'+
-      P.order.filter(function(s){ return s!=='parked' && C[s]; }).map(function(s){ return '<button class="wf-chip st-'+ST_CLS[s]+(pendF===s?' on':'')+'" data-j="pf" data-s="'+s+'">'+esc(L[s])+' '+C[s]+'</button>'; }).join('')+'</div>';
-    var groups=P.order.filter(function(s){ return s!=='parked' && (!pendF||pendF===s); });
-    groups.forEach(function(s){ var g=P.items.filter(function(x){ return x.state===s; }); if(!g.length) return;
-      h+='<h4 class="wf-pg">'+esc(L[s])+' <span class="cnt">'+g.length+'</span></h4><ul class="wf-q wf-pend">'+g.map(function(x){ return pItem(x,L,false); }).join('')+'</ul>'; });
+    if(P.on_decisions) h+='<p class="small">'+P.on_decisions+' item'+(P.on_decisions===1?'':'s')+' waiting on Steven '+(P.on_decisions===1?'is':'are')+' on <a href="#/decisions" data-j="todec">Decisions</a>, not here.</p>';
+    var cols=KB_COLS.filter(function(s){ return s!=='unknown' || P.counts.unknown; });
+    h+='<div class="wf-kb-wrap"><div class="wf-kb">';
+    cols.forEach(function(s){ var g=P.items.filter(function(x){ return x.state===s; });
+      h+='<div class="kb-col st-'+ST_CLS[s]+'"><h4>'+esc(L[s])+' <span class="cnt">'+g.length+'</span></h4><ul>'+(g.length?g.map(function(x){ return kbCard(x,L); }).join(''):'<li class="kb-none small">none</li>')+'</ul></div>'; });
+    h+='<div class="kb-col st-done"><h4>Done today <span class="cnt">'+done.length+'</span></h4><ul>'+(done.length?done.map(kbDone).join(''):'<li class="kb-none small">'+(C?'nothing finished today':'Recent activity is live only')+'</li>')+'</ul></div>';
     var pk=P.items.filter(function(x){ return x.state==='parked'; });
-    if(pk.length && !pendF) h+='<details class="wf-bm"><summary class="small">'+pk.length+' parked</summary><ul class="wf-q wf-pend">'+pk.map(function(x){ return pItem(x,L,false); }).join('')+'</ul></details>';
-    return h+'<p class="small jsrc">From the queue\'s task files (status line, "Waits on", "Depends on", the coordinator\'s Estimate line), the shared locks and the job runner, Steven\'s decisions, and planned runs written as "tonight" or "late-evening lane" lines in open task files, today\'s reports'+(P.notes_dir?' and the shared notes':' (the shared notes folder is not configured: KINDLING_SHARED_NOTES)')+'. Order: running, ready, scheduled, waiting, blocked. Where a record does not give the state, it reads "state not recorded".</p></section>';
+    if(pk.length) h+='<details class="kb-col kb-park st-prk"><summary><h4>Parked <span class="cnt">'+pk.length+'</span></h4></summary><ul>'+pk.map(function(x){ return kbCard(x,L); }).join('')+'</ul></details>';
+    h+='</div></div>';
+    return h+'<p class="small jsrc">From the queue\'s task files (status line, "Waits on", "Depends on", the coordinator\'s Estimate line), the shared locks, the job runner and tools/job.py session jobs, game main\'s playtest builds, and planned runs written as "tonight" or "late-evening lane" lines in open task files, today\'s reports'+(P.notes_dir?' and the shared notes':' (the shared notes folder is not configured: KINDLING_SHARED_NOTES)')+'. Done today is Recent activity since midnight. Where a record does not give the state, it reads "state not recorded".</p></section>';
   }
   function queuedCard(d){
     var P=d.pending;
@@ -252,7 +299,7 @@ var kmJobs = (function(){
       h+='<p class="wf-qc">'+P.order.filter(function(s){ return s!=='parked' && C[s]; }).map(function(s){ return '<span class="wf-st '+ST_CLS[s]+'">'+esc(L[s])+' '+C[s]+'</span>'; }).join(' ')+'</p>';
       var top=live.filter(function(x){ return x.state==='running'||x.state==='ready'||x.state==='scheduled'; }).slice(0,8);
       h+='<ul class="wf-q wf-pend">'+top.map(function(x){ return pItem(x,L,true); }).join('')+'</ul>';
-      return h+'<p class="small"><a href="#/queue"><b>All '+live.length+' open items</b></a>'+(C.parked?' · '+C.parked+' parked':'')+'</p></section>';
+      return h+'<p class="small"><a href="#/queue"><b>All '+live.length+' open items</b></a>'+(C.parked?' · '+C.parked+' parked':'')+(P.on_decisions?' · '+P.on_decisions+' on <a href="#/decisions">Decisions</a>':'')+'</p></section>';
     }
     return queuedCardLocks(d);
   }
@@ -352,14 +399,21 @@ var kmJobs = (function(){
       h+='<tr><td><span class="pl">#'+q[2]+'</span></td><td>'+esc(j.step+(j.reason?': '+plain(j.reason):''))+'</td><td>job runner</td><td>'+esc(l.name)+' lane</td><td>'+(j.estimate_usd!=null?usd(j.estimate_usd):'<span class="jna">unknown</span>')+'</td><td><span class="jna">unknown</span></td><td>'+(j.eta?hm(j.eta):'<span class="jna">unknown</span>')+'</td></tr>'; });
     return h+'</tbody></table></div><p class="small jsrc">Place is the run\'s place in its lock\'s line. Predicted times follow the lock queue order (starve cap, priority, join order) and each run\'s --est-min; a run with no estimate makes everything after it on that lock unknown.</p></section>';
   }
+  // History stays on the timeline (Steven 2026-12-12: "timeline and forecast should keep history of past events"):
+  // range buttons (today, 3 days, 7 days) set how far back; the track is wider than the card and scrolls sideways,
+  // opening with the now line in view and the forecast to its right.
+  var tlRange='today', fcData=null, TL_PPH={today:110, '3d':36, '7d':16};
+  function tlScroll(){ var sc=document.querySelector('#jtl .wf-tl-scroll'), nw=document.querySelector('#jtl .mk.now'); if(!sc||!nw) return;
+    var x=nw.getBoundingClientRect().left-sc.getBoundingClientRect().left+sc.scrollLeft; sc.scrollLeft=Math.max(0, x-sc.clientWidth*0.62); }
   function timelineHtml(F, P){
-    var now=tOf(F.at)||new Date(), M=60000, it=F.items, past=F.past||[];
+    var now=tOf(F.at)||new Date(), M=60000, H=3600000, it=F.items, pts=F.points||[];
     var sch=((P&&P.items)||[]).filter(function(x){ return x.state==='scheduled' && x.start && x.est_min!=null; });
-    var t0=now-15*M, t1=now.getTime()+60*M;
+    var sod=new Date(now); sod.setHours(0,0,0,0);
+    var t0=tlRange==='7d'?now-168*H:tlRange==='3d'?now-72*H:Math.min(sod.getTime(), now-2*H), t1=now.getTime()+60*M;
     it.forEach(function(x){ var s=tOf(x.start), q=tOf(x.enqueued), e=tOf(x.end); if(s&&x.state==='running') t0=Math.min(t0,s); if(q) t0=Math.min(t0,q); if(e) t1=Math.max(t1,e.getTime()+10*M); if(s) t1=Math.max(t1,s.getTime()+10*M); });
-    past.forEach(function(p){ var s=tOf(p.start); if(s) t0=Math.min(t0,s); });
     sch.forEach(function(x){ var s=tOf(x.start); if(s) t1=Math.max(t1, s.getTime()+x.est_min*M+10*M); });
-    t0=Math.max(t0, now-(F.past_hours||3)*3600000);
+    var past=(F.past||[]).filter(function(p){ var e=tOf(p.end); return e && e>=t0; });
+    pts=pts.filter(function(p){ var t=tOf(p.at); return t && t>=t0 && t<=t1; });
     var de=tOf(F.day_end), hs=tOf(F.hard_stop);
     [de,hs].forEach(function(b){ if(b && b>now && b.getTime()-t1<20*M && b.getTime()-t1>0) t1=b.getTime()+15*M; });   // a boundary just past the forecast is brought in
     var span=t1-t0, X=function(t){ return Math.max(0,Math.min(100,(t-t0)/span*100)); };
@@ -367,21 +421,25 @@ var kmJobs = (function(){
     it.filter(function(x){ return x.state==='running'; }).forEach(function(x){ lane(x.agent); });
     it.forEach(function(x){ var e=tOf(x.end), s=tOf(x.start), q=tOf(x.enqueued);
       lane(x.agent).push({x:x, a:(x.state==='queued'?(q||s||now):s).getTime(), z:(e?e.getTime():t1)}); });
-    past.forEach(function(p){ var s=tOf(p.start), e=tOf(p.end); if(s&&e) lane(p.agent||'job runner').push({p:p, a:s.getTime(), z:e.getTime()}); });
+    past.forEach(function(p){ var s=tOf(p.start), e=tOf(p.end); if(s&&e) lane(p.agent||'job runner').push({p:p, a:Math.max(s.getTime(),t0), z:e.getTime()}); });
+    var ptl={}; pts.forEach(function(p){ lane(p.lane); (ptl[p.lane]=ptl[p.lane]||[]).push(p); });
     sch.forEach(function(x){ var s=tOf(x.start).getTime(); lane(x.owner||'owner not recorded').push({s:x, a:s, z:s+x.est_min*M}); });
     function tip(x){ var s=tOf(x.start), e=tOf(x.end);
       return (plain(x.what)||'no reason given')+'\n'+x.resource+' · '+(x.state==='running'?'running':'queued, #'+x.place+' in line')+'\nEstimate: '+(x.est_min!=null?x.est_min+' min':'unknown')+
         '\nStart: '+(s?(x.earliest?'no earlier than ':'')+hmS(s)+(x.state==='running'?'':' (predicted)'):'unknown')+'\nDone: '+(x.over_min?'unknown, '+x.over_min+' min past its estimate':e?(x.earliest?'no earlier than ':'')+hmS(e)+' (predicted)':'unknown')+(x.earliest?'\nThe run ahead is over its estimate, so these times are the earliest possible':'')+(x.past_stop?'\nCrosses the 22:00 hard stop':''); }
-    var h='<section class="wf-card" id="jtl" data-pg="queue"><h3>Timeline and forecast</h3><div class="wf-tl-scroll"><div class="wf-tl">';
-    var step=span>8*3600000?2*3600000:span>3*3600000?3600000:1800000, tk=Math.ceil(t0/step)*step, ax='';
-    for(;tk<t1;tk+=step) ax+='<span class="tk" style="left:'+X(tk)+'%">'+hmS(new Date(tk))+'</span>';
+    var RL={today:'Today', '3d':'3 days', '7d':'7 days'};
+    var h='<section class="wf-card" id="jtl" data-pg="queue"><h3>Timeline and forecast</h3><div class="wf-chips wf-tlr">'+['today','3d','7d'].map(function(r){ return '<button class="wf-chip'+(tlRange===r?' on':'')+'" data-j="tlr" data-r="'+r+'">'+RL[r]+'</button>'; }).join('')+'<span class="small">back in time; the forecast stays to the right of now</span></div>';
+    h+='<div class="wf-tl-scroll"><div class="wf-tl" style="min-width:'+Math.round(160+span/H*TL_PPH[tlRange])+'px">';
+    var step=span>4*86400000?12*H:span>36*H?6*H:span>8*H?H:1800000, ax='';
+    var tk=new Date(t0); tk.setMinutes(0,0,0); tk=tk.getTime(); while(tk<t0 || (step>=6*H && new Date(tk).getHours()%(step/H))) tk+=H;
+    for(;tk<t1;tk+=step){ var dt=new Date(tk); ax+='<span class="tk'+(dt.getHours()===0?' day':'')+'" style="left:'+X(tk)+'%">'+(step>=6*H||dt.getHours()===0?dt.toLocaleDateString([], {weekday:'short', day:'numeric'})+(dt.getHours()?' '+hmS(dt):''):hmS(dt))+'</span>'; }
     h+='<div class="wf-tl-row ax"><div class="ln"></div><div class="tr">'+ax+'</div></div>';
     var marks='', off=[], fl=function(b){ return X(b)>78?' fl':''; };
     function inH(b){ var m=Math.round((b-now)/M); return (m>=60?Math.floor(m/60)+' h ':'')+(m%60)+' min'; }
     if(de&&de>t0&&de<t1) marks+='<i class="mk day'+fl(de)+'" style="left:'+X(de)+'%"><b>18:00 day lane ends</b></i>'; else if(de&&de>now) off.push('18:00 day lane ends in '+inH(de));
     if(hs&&hs>t0&&hs<t1) marks+='<i class="mk stop'+fl(hs)+'" style="left:'+X(hs)+'%"><b>22:00 hard stop</b></i>'; else if(hs&&hs>now) off.push('22:00 hard stop in '+inH(hs));
     marks+='<i class="mk now'+fl(now)+'" style="left:'+X(now)+'%"><b>now '+hmS(now)+'</b></i>';
-    if(!order.length) h+='<div class="wf-tl-row"><div class="ln"></div><div class="tr"><span class="small">No lock is held or queued, and no lock run or runner job finished in the last '+(F.past_hours||3)+' h.</span></div></div>';
+    if(!order.length) h+='<div class="wf-tl-row"><div class="ln"></div><div class="tr"><span class="small">Nothing in this range: no lock held or queued, and no finished run, merge or decision recorded.</span></div></div>';
     order.forEach(function(n){
       var rows=[]; lanes[n].sort(function(a,b){ return a.a-b.a; }).forEach(function(b){ for(var i=0;i<rows.length;i++){ if(rows[i]<=b.a){ rows[i]=b.z; b.r=i; return; } } b.r=rows.length; rows.push(b.z); });
       var bars='';
@@ -399,13 +457,15 @@ var kmJobs = (function(){
           if(z>a || !e) bars+='<span class="bar fc'+(e?'':' open')+(nx?' nx':'')+(x.past_stop?' late':'')+'" style="'+top+';left:'+X(a)+'%;width:'+Math.max(.6,X(z)-X(a))+'%;--c:'+c+'" data-tip="'+T+'"><em'+((X(z)-X(a))*7<lab.length+(nx?7:0)?' class="out"':'')+'>'+(nx?'next · ':'')+esc(lab)+'</em></span>';
           else if(x.state==='running' && !x.over_min) bars+='<span class="bar fc nx-end'+(nx?' nx':'')+'" style="'+top+';left:'+X(z)+'%;width:.6%;--c:'+c+'" data-tip="'+T+'"><em>'+(nx?'next · ':'')+esc(lab)+'</em></span>'; }
       });
-      h+='<div class="wf-tl-row" style="height:'+(rows.length*30+10)+'px"><div class="ln" title="'+esc(n)+'">'+esc(n)+'</div><div class="tr">'+bars+'</div></div>';
+      (ptl[n]||[]).forEach(function(p){ var t=tOf(p.at); bars+='<i class="pt k-'+esc(p.kind)+'" style="top:'+(rows.length?6+rows.length*30:8)+'px;left:'+X(t)+'%" data-tip="'+esc(p.what+'\n'+hm(p.at))+'"></i>'; });
+      var ph=(ptl[n]&&ptl[n].length)?22:0;
+      h+='<div class="wf-tl-row" style="height:'+(rows.length*30+10+ph)+'px"><div class="ln" title="'+esc(n)+'">'+esc(n)+'</div><div class="tr">'+bars+'</div></div>';
     });
     h+='<div class="wf-tl-marks"><div class="ln"></div><div class="tr">'+marks+'</div></div></div></div>';
     var used={}; it.forEach(function(x){ used[x.resource]=1; });
     h+='<div class="wf-tl-key">'+Object.keys(used).map(function(r){ return '<span><i class="dot" style="background:'+resC(r)+'"></i>'+esc(r)+'</span>'; }).join('')+
-      (off.length?'<span class="tl-off">'+esc(off.join(' · '))+'</span>':'')+'<span><i class="sw act"></i>ran so far</span><span><i class="sw fc"></i>forecast</span><span><i class="sw wait"></i>waiting</span><span><i class="sw over"></i>over estimate</span>'+(past.length?'<span><i class="sw pastrun"></i>finished (actual)</span>':'')+'</div>';
-    return h+'<p class="small jsrc">One lane per agent, named as lock.py --by names it. Past bars are finished lock runs (lock history, task 116) and the job runner\'s jobs, from logs/events.jsonl; red is a failed exit or an abandoned hold. Until lock history is merged, a lock run shows only while it is held. Hover a bar for its details.</p></section>';
+      (off.length?'<span class="tl-off">'+esc(off.join(' · '))+'</span>':'')+'<span><i class="sw act"></i>ran so far</span><span><i class="sw fc"></i>forecast</span><span><i class="sw wait"></i>waiting</span><span><i class="sw over"></i>over estimate</span>'+(past.length?'<span><i class="sw pastrun"></i>finished (actual)</span>':'')+(pts.length?'<span><i class="pt k-merge sw0"></i>merge to main</span><span><i class="pt k-decision sw0"></i>decision</span><span><i class="pt k-playtest sw0"></i>playtest</span><span><i class="pt k-score sw0"></i>score</span>':'')+'</div>';
+    return h+'<p class="small jsrc">One lane per agent, named as lock.py --by and tools/job.py --by name it. Past bars are finished lock runs (lock history, task 116), session jobs and the job runner\'s jobs, from logs/events.jsonl, kept for 7 days; red is a failed exit or an abandoned hold. Points: game main\'s commits (git, first parent) and Steven\'s decisions, acceptances, send-backs, playtests and scores (events). Until lock history is merged, a lock run shows only while it is held. Hover a bar or point for its details.</p></section>';
   }
   // Branches and where their builds are, below the playtest asks (Steven 2026-12-12). From /api/branches: git for the
   // branch, head and ahead/behind game main; the checkout's Builds folder for the newest build. Information only:
@@ -433,6 +493,11 @@ var kmJobs = (function(){
       (r.is_main?'<br><span class="small">game main</span>':r.task?'<br><a href="#T'+esc(r.task)+'" class="small">Task '+esc(r.task)+'</a>':'<br><span class="small jna">task not named in the queue</span>')+'</td>'+
       '<td class="wf-brrel">'+rel+'</td>'+
       '<td><span class="mono" title="'+esc(r.head_subject)+'">'+esc(r.head)+'</span><br><span class="small">'+esc(ago(r.head_time))+'</span><br><span class="small">'+esc(clip(r.head_subject||'',90))+'</span></td>';
+    var mp=r.is_main&&r.main_play&&!r.main_play.error?r.main_play:null;
+    if(mp){ var mb=mp.build;
+      h+='<td>'+(mb?'<span class="mono path" title="'+esc(mb.folder)+'">Builds\\'+esc(mb.folder_name)+'</span><br><span class="small">'+esc(mb.exe.split(/[\\/]/).pop())+' · built '+esc(hm(mb.built))+' · from '+esc(mb.commit)+'</span><br>'+
+        (mb.current?'<span class="wf-pill fr">current</span> ':'<span class="wf-flag stop">stale</span> ')+'<span class="small">'+esc(mb.why)+'</span>'+(live?'<br>'+btn('Play main','play',A('task','main')+' '+A('title','game main '+mb.commit)+' '+A('exe',mb.exe),'go'):''):'<span class="wf-flag stop">'+esc(mp.missing)+'</span>')+'</td>';
+      return h+'<td>'+mainLatest(mp.latest)+'</td></tr>'; }
     if(!b) h+='<td><span class="jna">no build</span></td>';
     else h+='<td><span class="mono path" title="'+esc(b.folder)+'">'+esc(b.where)+(r.repo==='game'?' <span class="small">(game)</span>':'')+'</span><br><span class="small">'+esc(b.exe)+' · built '+esc(hm(b.built))+' · '+(b.commit?'from '+esc(b.commit):'commit not recorded')+(r.builds>1?' · '+r.builds+' builds in this checkout':'')+'</span><br>'+
       (b.stale?'<span class="wf-flag stop">stale</span> ':'<span class="wf-pill fr">current</span> ')+'<span class="small">'+esc(b.why)+'</span></td>';
@@ -518,16 +583,20 @@ var kmJobs = (function(){
     var ct=(snap&&snap.counts)||(d.counts)||null;
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
-    var F=live&&d.forecast;
-    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? pendingHtml(d.pending) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var F=live&&d.forecast; fcData=F;
+    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
     if(!fd && at){ fd=document.createElement('div'); fd.id='kmfeed'; fd.setAttribute('data-pg','tasks'); at.after(fd); }
     if(fd) fd.innerHTML = live ? feedCard(d) : liveOnly('Recent activity','jfeed');
     if(elT) elT.innerHTML = top; else side = top + side;
+    var osc=document.querySelector('#jtl .wf-tl-scroll'), oscL=osc&&osc.__user?osc.scrollLeft:null, kbo=document.querySelector('#jpending .wf-kb-wrap'), kbL=kbo?kbo.scrollLeft:0;
     if(elR){ el.innerHTML = centre; elR.innerHTML = side; }
     else el.innerHTML = '<div class="wf-status">'+statusHtml(d)+'</div>' + centre + side;
+    var nsc=document.querySelector('#jtl .wf-tl-scroll'); if(nsc){ if(oscL!=null){ nsc.scrollLeft=oscL; nsc.__user=true; } else tlScroll();
+      nsc.addEventListener('pointerdown', function(){ nsc.__user=true; }); nsc.addEventListener('wheel', function(){ nsc.__user=true; }, {passive:true}); }
+    var kbn=document.querySelector('#jpending .wf-kb-wrap'); if(kbn) kbn.scrollLeft=kbL;
     var sl=el.querySelector('.jslim'); if(live&&d.replies_note&&sl) sl.insertAdjacentHTML('beforeend','<p class="small">'+esc(d.replies_note)+'</p>');
     el.querySelectorAll('form.jscore').forEach(function(f){ var d=drafts[f.getAttribute('data-task')]; if(!d) return;
       f.fun.value=d.fun; f.look.value=d.look; f.note.value=d.note; f.elsewhere.checked=d.elsewhere;
@@ -554,7 +623,8 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus');
     if(!b || !(el.contains(b) || (tb && tb.contains(b)) || (elR && elR.contains(b)) || (elT && elT.contains(b)) || (st && st.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
     var j=b.getAttribute('data-j'), K=window.kmAct;
-    if(j==='pf'){ pendF=b.getAttribute('data-s')||null; var pc=document.getElementById('jpending'); if(pc) pc.outerHTML=pendingHtml(data.pending); return; }
+    if(j==='tlr'){ tlRange=b.getAttribute('data-r'); var tc=document.getElementById('jtl'); if(tc){ tc.outerHTML=timelineHtml(fcData, data.pending); tlScroll(); } return; }
+    if(j==='todec'){ if(window.kmGo) window.kmGo('decisions'); else location.hash='#/decisions'; return; }
     if(j==='tobr'){ var rp=b.getAttribute('data-repo'); if(window.kmGo) window.kmGo('branches'); else location.hash='#/branches';
       [350, 800].forEach(function(ms){ setTimeout(function(){ var tr=document.querySelector('#jbranches tr[data-repo="'+rp.replace(/"/g,'')+'"]'); if(!tr) return;   // after the page switch has scrolled
         tr.scrollIntoView({block:'center', behavior:'instant'}); tr.classList.add('flash'); clearTimeout(tr.__fl); tr.__fl=setTimeout(function(){ tr.classList.remove('flash'); },1800); }, ms); }); return; }

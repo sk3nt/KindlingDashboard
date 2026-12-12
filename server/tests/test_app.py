@@ -565,16 +565,17 @@ def test_pending_work_states_from_records_only(dash, monkeypatch):
     now = datetime.now(timezone.utc).astimezone().replace(hour=12, minute=0).astimezone(timezone.utc)
     p = jobs.pending(view={"resources": [], "lanes": []}, now=now, needs_cards=[{"action": "Pick a sky", "task": None, "source": "x"}])
     st = {(x["task"], x["state"]) for x in p["items"]}
-    assert (1, "ready") in st and (2, "waiting_steven") in st and (3, "running") in st
+    assert (1, "ready") in st and (3, "running") in st
+    assert not any(x["state"] == "waiting_steven" for x in p["items"])          # on Decisions only (Steven 2026-12-12)
+    assert p["on_decisions"] == 2 and "waiting_steven" not in p["counts"] and "waiting_steven" not in p["order"]
     assert (4, "waiting_other") in st and (5, "parked") in st and (6, "blocked") in st and (7, "unknown") in st
     assert not any(x["task"] == 8 for x in p["items"])
     one = next(x for x in p["items"] if x["task"] == 1)
     assert one["estimate"].startswith("1-2 h agent") and "Basis" not in one["estimate"]
     sch = [x for x in p["items"] if x["state"] == "scheduled"]
     assert len(sch) == 1 and sch[0]["task"] == 4 and sch[0]["est_min"] == 25 and sch[0]["start"]
-    assert any(x["state"] == "waiting_steven" and x["what"] == "Pick a sky" for x in p["items"])
     order = [x["state"] for x in p["items"]]
-    assert order.index("running") < order.index("ready") < order.index("scheduled") < order.index("waiting_steven") < order.index("blocked")
+    assert order.index("running") < order.index("ready") < order.index("scheduled") < order.index("blocked")
 
 
 def test_session_jobs_run_in_lanes_then_show_with_next_step(dash):
@@ -596,3 +597,54 @@ def test_session_jobs_run_in_lanes_then_show_with_next_step(dash):
     done = {i["job"]: i for i in jobs.completed()["items"] if i["kind"] == "session"}
     assert done["s-b"]["status"] == "failed" and done["s-b"]["next"]["text"] == "next: re-run after the merge"
     assert done["s-c"]["next"]["tag"] == "done" and done["s-c"]["by"] == "tor" and done["s-c"]["resource"].startswith("no lock")
+
+
+
+def test_play_main_offers_only_mains_newest_playtest_build(dash, monkeypatch):
+    import subprocess
+    def git(repo, *a):
+        return subprocess.run(["git", "-C", str(repo), "-c", "safe.directory=*", "-c", "user.name=t", "-c", "user.email=t@t",
+                               "-c", "commit.gpgsign=false", *a], check=True, capture_output=True, text=True).stdout.strip()
+    game = dash["game"]
+    git(game, "init", "-q", "-b", "main"); (game / "a.txt").write_text("1"); git(game, "add", "a.txt"); git(game, "commit", "-qm", "one")
+    old = git(game, "rev-parse", "--short=7", "HEAD")
+    (game / "a.txt").write_text("2"); git(game, "commit", "-qam", "two")
+    head = git(game, "rev-parse", "--short=7", "HEAD")
+    monkeypatch.setattr(jobs.dashactions, "GAME_ROOT", game)
+    d = game / "Builds" / f"main-{old}-playtest"; d.mkdir(parents=True); (d / "Game.exe").write_bytes(b"MZ")
+    m = jobs.main_play()
+    assert m["build"]["commit"] == old and not m["build"]["current"] and "1 commit past" in m["build"]["why"]
+    assert m["missing"] == "main build is stale or missing" and m["latest"] is None
+    ready = [x for x in jobs.pending(view={"resources": [], "lanes": []})["items"] if x["owner"] == "coordinator" and "main playtest build" in x["what"]]
+    assert len(ready) == 1 and ready[0]["state"] == "ready"
+    import time as _t; _t.sleep(0.05)
+    d2 = game / "Builds" / f"main-{head}-playtest"; d2.mkdir(); (d2 / "Game.exe").write_bytes(b"MZ")
+    m = jobs.main_play()
+    assert m["build"]["current"] and m["missing"] == "" and m["older"][0]["folder_name"] == f"main-{old}-playtest"
+    calls = []
+    monkeypatch.setattr(jobs.dashactions, "launch_checked", lambda task, exe, dry, confirm_lane=False: calls.append((task, exe)) or {"result": "dry run"})
+    with pytest.raises(PermissionError):
+        jobs.playtest("main", str(d / "Game.exe"), True)                      # never the older build
+    jobs.playtest("main", str(d2 / "Game.exe"), True)
+    assert calls == [("main", str(d2 / "Game.exe"))]
+    info = jobs.main_task_info()
+    assert [b["exe"] for b in info["builds"]] == [str(d2 / "Game.exe")]
+    with pytest.raises(ValueError):
+        jobs.score("main", 7, 6, "fine")                                      # no Play of main logged yet
+    dash["events"].write_text(json.dumps({"type": "dashboard.action", "ts": datetime.now(timezone.utc).isoformat(), "stream": "dashboard",
+                                          "payload": {"action": "playtest", "task": "main", "exe": str(d2 / "Game.exe"), "result": "launched"}}) + "\n", encoding="utf-8")
+    sc = jobs.score("main", 7, 6, "fine")
+    assert sc["task"] == "main" and sc["commit"] == head
+    lt = jobs.main_play()["latest"]
+    assert lt["build"] == f"main-{head}-playtest" and lt["score"]["fun"] == 7
+
+
+def test_timeline_keeps_history_points(dash, monkeypatch):
+    now = datetime.now(timezone.utc)
+    ev = [{"type": "acceptance", "ts": (now - timedelta(days=2)).isoformat(), "payload": {"task": "49", "verdict": "accepted"}},
+          {"type": "dashboard.action", "ts": (now - timedelta(days=1)).isoformat(), "payload": {"action": "playtest", "task": "52", "exe": "x/b/G.exe", "result": "refused"}},
+          {"type": "dashboard.action", "ts": (now - timedelta(days=9)).isoformat(), "payload": {"action": "decide", "decides": "old", "choice": "a"}}]
+    dash["events"].write_text("\n".join(json.dumps(e) for e in ev) + "\n", encoding="utf-8")
+    f = jobs.forecast(view={"resources": []})
+    pts = [p for p in f["points"] if p["lane"] == "Steven"]
+    assert f["past_hours"] == 168 and len(pts) == 1 and pts[0]["kind"] == "decision"   # refused Play and 9-day-old point left out
