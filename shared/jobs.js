@@ -187,6 +187,22 @@ var kmJobs = (function(){
   function plain(x){ return String(x||'').replace(/(?:[A-Za-z]:)?[\\\/](?:[^\s\\\/]+[\\\/])+([^\s\\\/]+)/g,'$1').replace(/\s--?[a-z][\w-]*(?:\s+(?!--)\S+)?/gi,'').trim(); }
   function mins(a,b){ return Math.max(0, Math.round((b-a)/60000)); }
   function hmS(d){ return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); }
+  // Queued runs, at the top of the right column (Steven 2026-12-12): every run waiting for a lock (lock.py run in a
+  // lock's queue) and every job the runner has queued, in plain words, who asked, its estimate, its place in line.
+  function queuedCard(d){
+    var now=new Date(), it=[];
+    (d.resources||[]).forEach(function(r){ (r.queue||r.waiters||[]).forEach(function(w,i){
+      it.push({pl:'#'+(i+1), what:plain(w.why)||'no reason given', by:w.by+(w.job?' (runner job)':''),
+        est:(w.est_min!=null?'about '+w.est_min+' min':'no estimate'), line:(i+1)+' of '+(r.queue||r.waiters).length+' for '+r.name+(r.held?', after '+r.by:', free: it takes the lock at its next poll'),
+        waited:'waiting '+mins(new Date(w.enqueued),now)+' min'+(w.priority?', priority':'')}); }); });
+    (d.lanes||[]).forEach(function(l){ (l.active||[]).filter(function(j){ return j.state==='queued'; }).forEach(function(j,i,a){
+      it.push({pl:'#'+(i+1), what:j.step+(j.reason?': '+plain(j.reason):''), by:'job runner, '+l.name+' lane',
+        est:(j.eta?'ETA '+hm(j.eta):'no estimate')+(j.estimate_usd!=null?', '+usd(j.estimate_usd):''), line:(i+1)+' of '+a.length+' in the '+l.name+' lane', waited:''}); }); });
+    var h='<section class="wf-card" id="jqueued"><h3>Queued runs <span class="cnt">'+it.length+'</span></h3>';
+    if(!it.length) return h+'<p class="small">Nothing queued: no run is waiting for a lock and the job runner has nothing queued.</p></section>';
+    return h+'<ul class="wf-q">'+it.map(function(x){ return '<li><span class="pl" title="Place in line">'+x.pl+'</span><span class="wh">'+esc(x.what)+'</span>'+
+      '<span class="mt">Asked by <b>'+esc(x.by)+'</b> · '+esc(x.est)+'</span><span class="mt">'+esc(x.line)+(x.waited?' · '+esc(x.waited):'')+'</span></li>'; }).join('')+'</ul></section>';
+  }
   function benchCard(d, M){
     var now=new Date(), L=(M&&M.long_min)||30, R=d.resources||[], nh=R.filter(function(r){return r.held}).length;
     var h='<section class="wf-card" id="jbench"><h3>Bench <span class="cnt">'+nh+' of '+R.length+' locked</span></h3>';
@@ -204,9 +220,7 @@ var kmJobs = (function(){
           '<p class="tm'+(end&&end<now?' over':'')+'">'+time+(r.pid?'':(r.until?'; manual lock, expires '+hmS(new Date(r.until)):''))+'</p>'+
           (est!=null?'<span class="pb"><i'+(end<now?' class="over"':'')+' style="width:'+Math.min(100, 100*ran/Math.max(1,est))+'%"></i></span>':'');
       } else body='<p class="small">'+(Q.length?'Free; the next waiter takes it at its next poll.':'Free.')+'</p>';
-      if(Q.length) body+='<p class="wq">'+Q.length+' waiting, in the order they get it:</p><ol class="wl">'+Q.map(function(w){ var wt=mins(new Date(w.enqueued),now);
-        return '<li><b>'+esc(w.by)+'</b>'+(w.why?': '+esc(plain(w.why)):'')+'<br><span class="small">'+(w.est_min!=null?'needs about '+w.est_min+' min':'no estimate')+', waiting '+wt+' min'+
-          (w.priority?', priority':'')+'</span>'+(wt>L?' <span class="wf-flag">waiting over '+L+' min</span>':'')+'</li>'; }).join('')+'</ol>';
+      if(Q.length) body+='<p class="wq">'+Q.length+' waiting (in Queued runs above), next: '+esc(Q[0].by)+(Q[0].est_min!=null?', about '+Q[0].est_min+' min':'')+'</p>';
       return '<li class="'+(r.held?'held':'free')+'"><div class="bh"><span class="nm">'+esc(r.name)+'</span><span class="wf-pill '+(r.held?'lk':'fr')+'">'+(r.held?'Locked':'Free')+'</span></div>'+body+'</li>';
     }).join('')+'</ul>';
     return h+'<p class="small jsrc">From the shared locks (tools/lock.py); estimates are the holder\'s and waiters\' own --est-min.</p></section>';
@@ -260,7 +274,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var centre = statsHtml(n, ct) + slimHtml(n) + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + (M ? runsHtml(M) : '');
-    var top = live ? (M ? tilesHtml(M, n.count) : '') + benchCard(d, M) : liveOnly('Bench','jbench');
+    var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
     if(elT) elT.innerHTML = top; else side = top + side;
     if(elR){ el.innerHTML = centre; elR.innerHTML = side; }

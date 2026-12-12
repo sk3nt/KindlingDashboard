@@ -258,20 +258,17 @@ body.wf[data-page=dashboard] [data-pg~=dashboard],body.wf[data-page=tasks] [data
 body.wf[data-page=playtests] [data-pg~=playtests],body.wf[data-page=standards] [data-pg~=standards],body.wf[data-page=archive] [data-pg~=archive],
 body.wf[data-page=queue] [data-pg~=queue]{display:block}
 body.wf[data-page=dashboard] .wf-stats[data-pg]{display:grid}
-/* the right column is the Dashboard's; on Queued and running it is the page; elsewhere the centre takes the room */
-body.wf[data-page]:not([data-page=dashboard]):not([data-page=queue]) .wf-shell{grid-template-columns:var(--wf-side) minmax(0,1fr)}
-body.wf[data-page]:not([data-page=dashboard]):not([data-page=queue]) .wf-right{display:none}
+/* Steven 2026-12-12: "keep the queued and loading right sidebar": the right column is on every page; on Queued and
+   running it is the page itself; on a phone it folds below the page. */
 body.wf[data-page=queue] .wf-shell{grid-template-columns:var(--wf-side) minmax(0,1fr)}
 body.wf[data-page=queue] main#main-content{padding-bottom:0}
 body.wf[data-page=queue] main#main-content>#kmjobs{display:none}
 body.wf[data-page=queue] .wf-right{grid-column:2;padding-top:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-content:start}
 body.wf[data-page=queue] .wf-right>h2.wf-rh{display:none}
 body.wf[data-page=queue] .wf-right>#kmjobsT,body.wf[data-page=queue] .wf-right>#kmjobsR{display:contents}
-body.wf[data-page=queue] .wf-tiles{grid-column:1/-1;grid-template-columns:repeat(6,minmax(0,1fr))}
-body.wf[data-page=queue] #jbench{grid-row:span 3}
 body.wf[data-page=queue] #jruns[data-pg]{display:none}
-@media (max-width:1180px){body.wf[data-page=dashboard] .wf-right{grid-column:2}}
-@media (max-width:1100px){body.wf[data-page=queue] .wf-right{grid-template-columns:1fr}body.wf[data-page=queue] .wf-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1180px){body.wf .wf-right{grid-column:2}}
+@media (max-width:1100px){body.wf[data-page=queue] .wf-right{grid-template-columns:1fr}}
 @media (max-width:860px){body.wf[data-page=queue] .wf-right{display:block}body.wf[data-page=queue] .wf-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---------- the bench: one panel per lock (locked or free, who, why, time against estimate, waiters) ---------- */
@@ -293,13 +290,24 @@ body.wf[data-page=queue] #jruns[data-pg]{display:none}
 body.wf[data-page=queue] .wf-side{grid-row:1/span 2}
 body.wf[data-page=queue] main#main-content{grid-row:1}
 body.wf[data-page=queue] .wf-right{grid-row:2}
-@media (max-width:1180px){body.wf[data-page=dashboard] .wf-side{grid-row:1/span 2}}
+@media (max-width:1180px){body.wf .wf-side{grid-row:1/span 2}}
 body.wf[data-page=queue] .wf-right .wf-card{align-self:start}
 body.wf[data-page=queue] main .wf-foot{display:none}
 body.wf[data-page=queue] .wf-right{grid-template-rows:auto repeat(4,auto) 1fr}
-body.wf[data-page=queue] #jbench{grid-column:1;grid-row:2/7}
+body.wf[data-page=queue] #jqueued{grid-column:1;grid-row:1}body.wf[data-page=queue] #jbench{grid-column:1;grid-row:2/7}body.wf[data-page=queue] .wf-tiles{grid-column:2;grid-row:1}
 body.wf[data-page=queue] .wf-right #jlanes,body.wf[data-page=queue] .wf-right #jtimes,body.wf[data-page=queue] .wf-right #jcost,body.wf[data-page=queue] .wf-right #jfeed{grid-column:2}
-@media (max-width:1100px){body.wf[data-page=queue] .wf-right{grid-template-rows:none}body.wf[data-page=queue] #jbench,body.wf[data-page=queue] .wf-right #jlanes,body.wf[data-page=queue] .wf-right #jtimes,body.wf[data-page=queue] .wf-right #jcost,body.wf[data-page=queue] .wf-right #jfeed{grid-column:auto;grid-row:auto}}
+@media (max-width:1100px){body.wf[data-page=queue] .wf-right{grid-template-rows:none}body.wf[data-page=queue] #jqueued,body.wf[data-page=queue] .wf-tiles,body.wf[data-page=queue] #jbench,body.wf[data-page=queue] .wf-right #jlanes,body.wf[data-page=queue] .wf-right #jtimes,body.wf[data-page=queue] .wf-right #jcost,body.wf[data-page=queue] .wf-right #jfeed{grid-column:auto;grid-row:auto}}
 body.wf[data-page=tasks] #alltasks>h2,body.wf[data-page=decisions] #alltasks>h2{display:none}
 body.wf[data-page=decisions] #alltasks ul.epics{display:none}
 body.wf[data-page=decisions] #alltasks .board{display:block}
+
+/* Queued runs (Steven 2026-12-12: "show we runs are queued above the bench") */
+.wf-q{list-style:none;margin:0;padding:0;counter-reset:none}
+.wf-q li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:9px 0;border-bottom:1px solid #f0f1f3;font-size:13px}
+.wf-q li:first-child{padding-top:2px}.wf-q li:last-child{border-bottom:0;padding-bottom:0}
+.wf-q .pl{grid-row:span 3;align-self:start;font:800 12px/1 "Archivo",system-ui,sans-serif;background:#e7f6f6;color:#0f6f6f;border-radius:8px;padding:6px 7px;min-width:28px;text-align:center}
+.wf-q .wh{font-weight:600;color:var(--wf-ink);line-height:1.35;overflow-wrap:anywhere}
+.wf-q .mt{color:var(--wf-soft);font-size:12.5px}
+.wf-bench .wq a{color:inherit}
+body.wf[data-page=queue] .wf-tiles{align-self:start}
+body.wf[data-page=standards] #standards>h2{display:none}
