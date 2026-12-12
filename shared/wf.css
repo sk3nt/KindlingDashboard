@@ -256,7 +256,7 @@ body.wf #jplay.noask{padding:12px 20px}body.wf #jplay.noask h3{margin:0 0 4px;fo
 body.wf[data-page] [data-pg]{display:none}
 body.wf[data-page=dashboard] [data-pg~=dashboard],body.wf[data-page=tasks] [data-pg~=tasks],body.wf[data-page=decisions] [data-pg~=decisions],
 body.wf[data-page=playtests] [data-pg~=playtests],body.wf[data-page=standards] [data-pg~=standards],body.wf[data-page=archive] [data-pg~=archive],
-body.wf[data-page=queue] [data-pg~=queue]{display:block}
+body.wf[data-page=queue] [data-pg~=queue],body.wf[data-page=branches] [data-pg~=branches]{display:block}
 body.wf[data-page=dashboard] .wf-stats[data-pg]{display:grid}
 /* Steven 2026-12-12: "keep the queued and loading right sidebar": the right column is on every page; on Queued and
    running it is the page itself; on a phone it folds below the page. */
@@ -368,7 +368,10 @@ body.wf[data-page=queue] #jbench{grid-row:1/7}
 .wf-br .path{overflow-wrap:anywhere}
 .wf-br tr.nob td{color:var(--wf-soft)}
 .wf-br a.toask{font-weight:600;color:#a8400f}
-.wf-br th:nth-child(1){width:24%}.wf-br th:nth-child(2){width:16%}.wf-br th:nth-child(4){width:13%}
+.wf-br th:nth-child(1){width:22%}.wf-br th:nth-child(2){width:14%}.wf-br th:nth-child(3){width:20%}.wf-br th:nth-child(5){width:13%}
+.wf-br .bh{font:800 12px/1.6 "Archivo",system-ui,sans-serif;white-space:nowrap;background:#eef0f3;color:#3d4249;border-radius:6px;padding:0 6px;display:inline-block;margin-bottom:2px}
+.wf-br .bh.warn{background:#fff4e5;color:#8a4b00}.wf-br .bh.far{background:#fdecec;color:#a42626}
+.wf-bm summary{margin:10px 0 4px}
 /* Decisions you can action (Steven 2026-12-12) */
 body.wf:not([data-page=decisions]) #tasks tr.nrow.ontask,body.wf:not([data-page=decisions]) #tasks tr.nrow.ontask+tr.detrow{display:none}
 #tasks td.acts .jdec{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;max-width:340px}

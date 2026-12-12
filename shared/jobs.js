@@ -370,52 +370,57 @@ var kmJobs = (function(){
     if(brBusy || (!force && BR && Date.now()-brAt<120000) || !live) return;
     brBusy=true; fetch(base+'/api/branches',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
       .then(function(j){ BR=j; brAt=Date.now(); }).catch(function(e){ BR={error:String(e.message||e)}; brAt=Date.now(); })
-      .then(function(){ brBusy=false; var x=document.getElementById('jbranches'); if(x) x.outerHTML=branchesHtml(); var y=document.getElementById('jbrside'); if(y) y.outerHTML=branchSideHtml(); });
+      .then(function(){ brBusy=false; var x=document.getElementById('jbranches'); if(x) x.outerHTML=branchesHtml(); var y=document.getElementById('jbrshort'); if(y) y.outerHTML=brShortHtml(); });
   }
-  // Branches under the Bench (Steven 2026-12-12: "list branches und bench. and how far they are behind main"): the
-  // same /api/branches data. Branches with work not in main first, most behind first; merged ones with nothing ahead
-  // fold into a count. Each row opens its full entry on the Playtests page.
-  function branchSideHtml(){
-    var h='<section class="wf-card" id="jbrside"><h3>Branches';
-    if(!live) return h+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
-    if(!BR) return h+'</h3><p class="small">Reading git…</p></section>';
-    if(BR.error) return h+'</h3><div class="jblocked"><b>Blocked:</b> '+esc(BR.error)+'</div></section>';
-    var R=BR.rows||[], work=R.filter(function(r){ return r.ahead>0; }), done=R.filter(function(r){ return r.ahead===0; }), other=R.filter(function(r){ return r.ahead==null; });
-    work.sort(function(a,b){ return (tOf(b.head_time)||0)-(tOf(a.head_time)||0); });   // live work first; long-parked copies sink
-    h+=' <span class="cnt">'+work.length+' with work</span></h3><p class="small">Behind and ahead of game main '+esc(BR.game_main)+', latest commit first.</p><ul class="wf-bl">';
-    h+=work.map(function(r){ var cls=r.behind>=100?' far':r.behind>=20?' warn':'';
-      return '<li><a href="#/playtests" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(r.branch||('detached '+r.head))+'</span>'+
-        '<span class="bh'+cls+'">'+r.behind+' behind</span><span class="small">'+esc(r.repo)+(r.task?' · task '+esc(r.task):'')+' · '+r.ahead+' ahead · not merged · last commit '+esc(ago(r.head_time))+'</span></a></li>'; }).join('');
-    h+='</ul>';
-    if(done.length) h+='<details class="small wf-bm"><summary>'+done.length+' merged, nothing ahead</summary>'+done.map(function(r){ return esc((r.branch||'detached '+r.head)+' ('+r.repo+')'+(r.behind?', '+r.behind+' behind':'')); }).join('<br>')+'</details>';
-    if(other.length) h+='<p class="small jsrc">Not from game main\'s history: '+esc(other.map(function(r){ return r.repo; }).join(', '))+'.</p>';
-    return h+'<p class="small jsrc">From git, read '+esc(hm(BR.at))+'. Open a branch for its builds.</p></section>';
+  function brWatch(){ var p=document.body.dataset.page; if(p==='branches'||p==='playtests') loadBranches(false); }
+  // Branches page (Steven 2026-12-12: "Branches should be moved to dedicated sidebar item, with its own main section"):
+  // every branch with work not in game main, latest commit first; merged ones with nothing ahead fold into a count;
+  // checkouts outside game main's history listed last. Playtests keeps a short card that links here.
+  function brName(r){ return r.branch||('detached at '+r.head); }
+  function brBehind(r){ var c=r.behind>=100?' far':r.behind>=20?' warn':''; return '<span class="bh'+c+'">'+r.behind+' behind</span>'; }
+  function brRow(r){
+    var b=r.build, rel;
+    if(r.ahead==null) rel='<span class="jna">not from game main\'s history</span>';
+    else rel=brBehind(r)+' <span class="small">'+r.ahead+' ahead · '+(r.merged?'merged':'not merged')+'</span>';
+    var h='<tr data-repo="'+esc(r.repo)+'"'+(b?'':' class="nob"')+'><td><b class="mono">'+esc(brName(r))+'</b><br><span class="small">'+esc(r.repo)+'</span>'+
+      (r.task?'<br><a href="#T'+esc(r.task)+'" class="small">Task '+esc(r.task)+'</a>':'<br><span class="small jna">task not named in the queue</span>')+'</td>'+
+      '<td class="wf-brrel">'+rel+'</td>'+
+      '<td><span class="mono" title="'+esc(r.head_subject)+'">'+esc(r.head)+'</span><br><span class="small">'+esc(ago(r.head_time))+'</span><br><span class="small">'+esc(clip(r.head_subject||'',90))+'</span></td>';
+    if(!b) h+='<td><span class="jna">no build</span></td>';
+    else h+='<td><span class="mono path" title="'+esc(b.folder)+'">'+esc(b.where)+(r.repo==='game'?' <span class="small">(game)</span>':'')+'</span><br><span class="small">'+esc(b.exe)+' · built '+esc(hm(b.built))+' · '+(b.commit?'from '+esc(b.commit):'commit not recorded')+(r.builds>1?' · '+r.builds+' builds in this checkout':'')+'</span><br>'+
+      (b.stale?'<span class="wf-flag stop">stale</span> ':'<span class="wf-pill fr">current</span> ')+'<span class="small">'+esc(b.why)+'</span></td>';
+    return h+'<td>'+(r.ask_task?'<a class="toask" href="#/playtests" data-j="toask">Asked: task '+esc(r.ask_task)+', play it on Playtests</a>':
+      r.ask_task_other_build?'<span class="small">Task '+esc(r.ask_task_other_build)+' asks for another build</span>':'<span class="small jna">No ask</span>')+'</td></tr>';
   }
-  function brWatch(){ loadBranches(false); }   // the right column's Branches card is on every page (Steven 2026-12-12)
+  function brSplit(){
+    var R=(BR&&BR.rows)||[], work=R.filter(function(r){ return r.ahead>0; });
+    work.sort(function(a,b){ return (tOf(b.head_time)||0)-(tOf(a.head_time)||0); });
+    return {work:work, done:R.filter(function(r){ return r.ahead===0; }), other:R.filter(function(r){ return r.ahead==null; })};
+  }
   function branchesHtml(){
-    var h='<section class="wf-card" id="jbranches" data-pg="playtests"><h3>Branches and their builds'+(BR&&BR.rows?' <span class="cnt">'+BR.rows.length+'</span>':'')+'</h3>';
-    if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>';
-    if(!BR) return h+'<p class="small">Reading git and the Builds folders…</p></section>';
-    if(BR.error) return h+'<div class="jblocked"><b>Blocked:</b> branches unreadable: '+esc(BR.error)+'</div></section>';
-    h+='<p class="small">Every game checkout on this PC: the game itself and each Kindling copy. Ahead and behind are counted against game main '+esc(BR.game_main)+'. A build is the newest player in the checkout\'s Builds folder. Information only: Play is on the ask card above, and only where a task asks.</p>';
-    h+='<div class="wf-qt-wrap"><table class="wf-qt wf-br"><thead><tr><th>Branch</th><th>Head</th><th>Newest build</th><th>Playtest</th></tr></thead><tbody>';
-    BR.rows.forEach(function(r){
-      var b=r.build, rel;
-      if(r.ahead==null) rel='<span class="jna">not from game main\'s history</span>';
-      else if(r.merged) rel='<span class="wf-pill fr">merged</span> '+(r.behind?r.behind+' behind main':'at main');
-      else rel='<b>'+r.ahead+'</b> ahead, '+r.behind+' behind main';
-      h+='<tr data-repo="'+esc(r.repo)+'"'+(b?'':' class="nob"')+'><td><b class="mono">'+esc(r.branch||('detached at '+r.head))+'</b><br><span class="small">'+esc(r.repo)+'</span>'+
-        (r.task?'<br><a href="#T'+esc(r.task)+'" class="small">Task '+esc(r.task)+'</a>':'<br><span class="small jna">task not named in the queue</span>')+'</td>'+
-        '<td><span class="mono" title="'+esc(r.head_subject)+'">'+esc(r.head)+'</span><br><span class="small">'+esc(ago(r.head_time))+'</span><br><span class="small">'+rel+'</span></td>';
-      if(!b) h+='<td><span class="jna">no build</span></td>';
-      else h+='<td><span class="mono path" title="'+esc(b.folder)+'">'+esc(b.where)+(r.repo==='game'?' <span class="small">(game)</span>':'')+'</span><br><span class="small">'+esc(b.exe)+' · built '+esc(hm(b.built))+' · '+(b.commit?'from '+esc(b.commit):'commit not recorded')+(r.builds>1?' · '+r.builds+' builds in this checkout':'')+'</span><br>'+
-        (b.stale?'<span class="wf-flag stop">stale</span> ':'<span class="wf-pill fr">current</span> ')+'<span class="small">'+esc(b.why)+'</span></td>';
-      h+='<td>'+(r.ask_task?'<a class="toask" href="#/playtests" data-j="toask">Asked: task '+esc(r.ask_task)+', play it above</a>':
-        r.ask_task_other_build?'<span class="small">Task '+esc(r.ask_task_other_build)+' asks for another build</span>':'<span class="small jna">No ask</span>')+'</td></tr>';
-    });
-    h+='</tbody></table></div>';
+    var h='<section class="wf-card" id="jbranches" data-pg="branches"><h3>Work not in main';
+    if(!live) return h+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>';
+    if(!BR) return h+'</h3><p class="small">Reading git and the Builds folders…</p></section>';
+    if(BR.error) return h+'</h3><div class="jblocked"><b>Blocked:</b> branches unreadable: '+esc(BR.error)+'</div></section>';
+    var S=brSplit();
+    h+=' <span class="cnt">'+S.work.length+' with work</span></h3><p class="small">Every game checkout on this PC: the game itself and each Kindling copy, latest commit first. Behind and ahead are counted against game main '+esc(BR.game_main)+' (amber from 20 behind, red from 100). A build is the newest player in the checkout\'s Builds folder. Information only: Play is on the ask card on Playtests, and only where a task asks.</p>';
+    var head='<div class="wf-qt-wrap"><table class="wf-qt wf-br"><thead><tr><th>Branch</th><th>Against main</th><th>Head</th><th>Newest build</th><th>Playtest</th></tr></thead><tbody>';
+    h+=head+S.work.map(brRow).join('')+'</tbody></table></div>';
+    if(S.done.length) h+='<details class="wf-bm"><summary class="small">'+S.done.length+' merged, nothing ahead</summary>'+head+S.done.map(brRow).join('')+'</tbody></table></div></details>';
+    if(S.other.length) h+='<details class="wf-bm"><summary class="small">'+S.other.length+' not from game main\'s history ('+esc(S.other.map(function(r){ return r.repo; }).join(', '))+')</summary>'+head+S.other.map(brRow).join('')+'</tbody></table></div></details>';
     if(BR.not_git&&BR.not_git.length) h+='<p class="small jsrc">Not git checkouts, so not listed: '+esc(BR.not_git.join(', '))+'.</p>';
-    return h+'<p class="small jsrc">From git and the Builds folders, read '+esc(hm(BR.at))+' (refreshed every 2 min on this page). Builds carry no commit stamp: a folder named for a commit (main-d5b4fc1) counts as one; otherwise a build is stale when the branch head was committed after it was built.</p></section>';
+    return h+'<p class="small jsrc">From git and the Builds folders, read '+esc(hm(BR.at))+' (refreshed every 2 min while this page or Playtests is open). Builds carry no commit stamp: a folder named for a commit (main-d5b4fc1) counts as one; otherwise a build is stale when the branch head was committed after it was built.</p></section>';
+  }
+  // Playtests: a short version, the branches a playtest asks for, and a link to the Branches page.
+  function brShortHtml(){
+    var h='<section class="wf-card" id="jbrshort" data-pg="playtests"><h3>Branches and builds</h3>';
+    if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
+    if(!BR||BR.error) return h+'<p class="small">'+(BR?'Blocked: '+esc(BR.error):'Reading git…')+' <a href="#/branches">Branches</a></p></section>';
+    var S=brSplit(), asked=(BR.rows||[]).filter(function(r){ return r.ask_task; }), stale=S.work.filter(function(r){ return r.build&&r.build.stale; }).length;
+    h+='<p class="small">'+S.work.length+' branches with work not in main; '+stale+' of them have a stale newest build. <a href="#/branches"><b>All branches and their builds</b></a></p>';
+    if(asked.length) h+='<ul class="wf-bl">'+asked.map(function(r){ return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span>'+(r.ahead!=null?brBehind(r):'')+'<span class="small">'+esc(r.repo)+' · asked by task '+esc(r.ask_task)+(r.build?' · build '+(r.build.stale?'stale':'current'):' · no build')+'</span></a></li>'; }).join('')+'</ul>';
+    else h+='<p class="small">No playtest ask points at a branch build right now.</p>';
+    return h+'</section>';
   }
   // Completed jobs on Queued and running, under the timeline (Steven 2026-12-12): newest first, with the outcome and
   // the next step a record gives (server: jobs.completed). Lock runs are not logged yet (task 116), and the card says so.
@@ -443,8 +448,8 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast;
-    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live && d.completed ? completedHtml(d.completed) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + branchesHtml() + (M ? runsHtml(M) : '');
-    var top = live ? queuedCard(d) + benchCard(d, M) + branchSideHtml() + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
+    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live && d.completed ? completedHtml(d.completed) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
     if(!fd && at){ fd=document.createElement('div'); fd.id='kmfeed'; fd.setAttribute('data-pg','tasks'); at.after(fd); }
@@ -478,7 +483,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus');
     if(!b || !(el.contains(b) || (tb && tb.contains(b)) || (elR && elR.contains(b)) || (elT && elT.contains(b)) || (st && st.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
     var j=b.getAttribute('data-j'), K=window.kmAct;
-    if(j==='tobr'){ var rp=b.getAttribute('data-repo'); if(window.kmGo) window.kmGo('playtests'); else location.hash='#/playtests';
+    if(j==='tobr'){ var rp=b.getAttribute('data-repo'); if(window.kmGo) window.kmGo('branches'); else location.hash='#/branches';
       [350, 800].forEach(function(ms){ setTimeout(function(){ var tr=document.querySelector('#jbranches tr[data-repo="'+rp.replace(/"/g,'')+'"]'); if(!tr) return;   // after the page switch has scrolled
         tr.scrollIntoView({block:'center', behavior:'instant'}); tr.classList.add('flash'); clearTimeout(tr.__fl); tr.__fl=setTimeout(function(){ tr.classList.remove('flash'); },1800); }, ms); }); return; }
     if(j==='range'){ range=b.getAttribute('data-r'); render(); return; }
@@ -534,7 +539,7 @@ var kmJobs = (function(){
     var tb=document.getElementById('tasks'); if(tb) tb.addEventListener('click', onClick, true); el.addEventListener('change', keep);
     refresh(); timer=setInterval(refresh, 15000);
     addEventListener('hashchange', function(){ setTimeout(brWatch, 0); }); setInterval(brWatch, 15000); setTimeout(brWatch, 1500);
-    el.addEventListener('click', function(ev){ var a=ev.target.closest&&ev.target.closest('[data-j=toask]'); if(!a) return; ev.preventDefault(); var c=document.getElementById('jplay'); if(c) c.scrollIntoView({behavior:'smooth'}); });
+    el.addEventListener('click', function(ev){ var a=ev.target.closest&&ev.target.closest('[data-j=toask]'); if(!a) return; ev.preventDefault(); if(document.body.dataset.page!=='playtests'){ if(window.kmGo) window.kmGo('playtests'); else location.hash='#/playtests'; } setTimeout(function(){ var c=document.getElementById('jplay'); if(c) c.scrollIntoView({block:'start', behavior:'instant'}); }, 350); });
   }
   return {init:init, refresh:refresh};
 })();

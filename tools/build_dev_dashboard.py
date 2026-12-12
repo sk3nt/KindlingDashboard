@@ -134,6 +134,7 @@ def _ic(d):
 SIDE = [("General", [("Dashboard", "#/", _ic('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>'), "dashboard"),
                      ("Open tasks", "#/tasks", _ic('<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.5" cy="5" r=".8"/><circle cx="3.5" cy="10" r=".8"/><circle cx="3.5" cy="15" r=".8"/>'), "tasks"),
                      ("Playtests", "#/playtests", _ic('<path d="M6 4.5v11l9-5.5z"/>'), "play"),
+                     ("Branches", "#/branches", _ic('<circle cx="6" cy="4.5" r="1.8"/><circle cx="6" cy="15.5" r="1.8"/><circle cx="14" cy="7" r="1.8"/><path d="M6 6.3v7.4M14 8.8c0 3-8 2.5-8 4.9"/>'), ""),
                      ("Decisions", "#/decisions", _ic('<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>'), "decisions")]),
         ("Bench", [("Queued and running", "#/queue", _ic('<path d="M3 6h14M3 10h9M3 14h5"/><circle cx="15" cy="14" r="2.5"/>'), "queue")]),
         ("Reference", [("Standards", "#/standards", _ic('<path d="M4 16V4h12v12z"/><path d="M7 8h6M7 12h4"/>'), "standards"),
@@ -417,9 +418,9 @@ var saved=null;try{saved=localStorage.kmEpic}catch(e){}
 ep=(saved&&saved!=='Decisions'&&eb.some(function(b){return b.dataset.epic===saved}))?saved:null;draw();
 // Steven 2026-12-12: "sidebar selection has own main page, not a section of the main page." Each sidebar item is a
 // page of its own at #/<page> (linkable, back button works); the top bar and sidebar stay. Dashboard is the overview.
-var PAGES={dashboard:'Dashboard',tasks:'Open tasks',playtests:'Playtests',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive'},
+var PAGES={dashboard:'Dashboard',tasks:'Open tasks',playtests:'Playtests',branches:'Branches',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive'},
     SUB={dashboard:'Kindling engine work: what needs you, the open tasks, and what holds the bench.',tasks:'Every task that is not done, by epic, with what needs you marked.',
-      playtests:'Builds a task is asking you to play now, with what to look for.',decisions:'Items for you that are not tasks: Steven-only items, decisions, spend, held runs, sessions waiting on you.',
+      playtests:'Builds a task is asking you to play now, with what to look for.',branches:'Every branch with work not in game main, across the game and the Kindling copies: how far behind, its task, its newest build and any playtest ask.',decisions:'Items for you that are not tasks: Steven-only items, decisions, spend, held runs, sessions waiting on you.',
       queue:'The bench: what holds each lock and why, who waits, the job runner, spend and recent activity.',standards:'Standards from the workflow plan, and what they gate.',archive:'Tasks that are done.'},
     keepEp=ep, pending=null;
 function route(){ var h=location.hash, pg='dashboard', target=null;
