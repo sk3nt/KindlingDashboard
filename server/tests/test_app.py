@@ -350,3 +350,28 @@ def test_feed_is_newest_first_plain_lines_and_names_a_bad_log(dash):
     ev.write_text("{not json\n", encoding="utf-8")
     bad = jobs.feed()
     assert bad["items"] == [] and "unreadable" in bad["blocked"]
+
+
+def test_metrics_from_locks_and_runner_events_only(dash):
+    ev = Path(os.environ["KINDLING_EVENTS"])
+    now = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+    def e(t, ts, job=None, **p):
+        return json.dumps({"type": t, "ts": ts, "job_id": job, "step": "judge", "payload": p}) + "\n"
+    ev.write_text(e("job.queued", "2026-12-12T10:00:00+00:00", "a") + e("job.started", "2026-12-12T10:00:10+00:00", "a") +
+                  e("job.finished", "2026-12-12T10:01:10+00:00", "a", status="ok") +
+                  e("job.started", "2026-12-12T11:00:00+00:00", "b") + e("job.finished", "2026-12-12T11:00:30+00:00", "b", status="error") +
+                  e("dashboard.action", "2026-12-12T11:30:00+00:00", action="playtest", result="refused") +
+                  e("dashboard.action", "2026-12-12T11:31:00+00:00", action="refused"), encoding="utf-8")
+    view = {"resources": [
+        {"name": "gpu", "held": True, "by": "x", "since": "2026-12-12T11:00:00+00:00", "est_min": 30,
+         "queue": [{"by": "y", "enqueued": "2026-12-12T11:50:00+00:00"}, {"by": "z", "enqueued": "2026-12-12T11:00:00+00:00"}]},
+        {"name": "gaea", "held": False, "queue": []}], "lanes": [{"active": [{"state": "queued"}]}]}
+    m = jobs.metrics(view=view, now=now)
+    gpu = m["locks"][0]
+    assert gpu["held"] and gpu["over"] and gpu["waiting"] == 2 and gpu["long"] == 1         # z has waited 60 min
+    assert m["tiles"]["waiting"] == 3 and m["tiles"]["running"] == 1
+    assert m["tiles"]["done_today"] == 1 and m["tiles"]["failed_today"] == 2               # token refusals not counted
+    assert [r["ok"] for r in m["runs"]] == [True, False]
+    assert m["times"]["queue_wait_s"] == {"n": 1, "min": 10.0, "median": 10.0, "max": 10.0}
+    assert m["times"]["run_s"]["n"] == 2 and m["times"]["run_s"]["max"] == 60.0
+    assert m["board"] == {"ready": 1, "review": 1}

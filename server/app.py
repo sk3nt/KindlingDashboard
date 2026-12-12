@@ -80,7 +80,7 @@ def jobs_payload() -> dict:
         c = {"blocked": f"spend unreadable: {type(exc).__name__}: {exc}; paid runs hold (rule 6)"}
     return {"at": view.get("at"), "live": True, "needs": jobs.needs(view=view), "playtests": jobs.playtests(srcs),
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
-            "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(),
+            "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},
             "replies_note": "Replies are saved to logs/steven-replies.jsonl. Claude Code sessions read them at their "
                             "next step boundary and mark them read; nothing is typed live into a session."}

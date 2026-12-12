@@ -4,7 +4,7 @@
    live. Every action is Steven's (his token, rule 10), asks first, and is logged by the server. Needs kmAct
    (kindling/lockview.py ACTIONS_JS) for the token, replies, playtest dialog and posting. */
 var kmJobs = (function(){
-  var el, elR = null, base, snap, data = null, timer = null, title0 = document.title, live = false, drafts = {}, lastDec = null;
+  var el, elR = null, elT = null, range = '90d', base, snap, data = null, timer = null, title0 = document.title, live = false, drafts = {}, lastDec = null;
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}); }
   function md(s){ return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>'); }
   function usd(x){ return x==null ? '<span class="jna">not set</span>' : '$'+Number(x).toFixed(2); }
@@ -172,6 +172,68 @@ var kmJobs = (function(){
     return (live?'<span class="wf-live" title="Live from the dashboard server">Live, '+hm(d.at)+'</span>':'<span class="wf-snap">Not live: '+esc(d.snapshot_of||'snapshot')+'. Start the dashboard server for live state and actions.</span>')+
       (live?(tok.on?(window.kmAct&&kmAct.hasToken()?'<span class="ok jtok">Steven token set</span>':btn('Set Steven token','token','','go')):'<span class="bad jtok">Actions off: '+esc(tok.reason)+'</span>'):'');
   }
+
+  // --- Widgets (Steven 2026-12-12, "more ideas for widgets on the dashboard:") -----------------------------------
+  // Real sources only (server/jobs.py metrics): the live locks, and the job runner's events. No lock history log
+  // exists, so lock wait and hold durations over time are left out; the timings are the runner's jobs.
+  function dur(s){ if(s==null) return '<span class="jna">none</span>'; if(s<1) return Math.round(s*1000)+' ms'; if(s<90) return (Math.round(s*10)/10)+' s';
+    if(s<5400) return Math.round(s/60)+' min'; return (Math.round(s/360)/10)+' h'; }
+  function tilesHtml(m, need){
+    var t=m.tiles, T=[['waiting','Waiting',t.waiting,'lock waiters and queued runner jobs'],['running','Running',t.running,'locks held and runner jobs running'],
+      ['done','Done today',t.done_today,'runner jobs finished ok and tasks accepted today'],['failed','Failed or refused today',t.failed_today,'runner jobs that failed and Play requests refused today'],
+      ['sent','Sent back',t.sent_back,'open tasks Steven sent back'],['need','Needs Steven',need,'the Needs-you list']];
+    return '<div class="wf-tiles">'+T.map(function(x){ return '<div class="wf-tile t-'+x[0]+'" title="'+esc(x[3])+'"><span class="l"><i aria-hidden="true"></i>'+x[1]+'</span><b>'+x[2]+'</b></div>'; }).join('')+'</div>';
+  }
+  function lockBars(m){
+    var mx=Math.max(1, m.locks.reduce(function(a,l){ return Math.max(a, (l.held?1:0)+l.waiting); },0));
+    var h='<section class="wf-card" id="jlockbars"><h3>Locks</h3><ul class="wf-lk">';
+    h+=m.locks.map(function(l){ var w=l.waiting-l.long, segs=[];
+      if(l.held) segs.push(['lk-h',1,(l.over?'held, over its estimate':'held')+' by '+l.by]);
+      if(w>0) segs.push(['lk-w',w,w+' waiting']); if(l.long) segs.push(['lk-l',l.long,l.long+' waiting over '+m.long_min+' min']);
+      var tot=(l.held?1:0)+l.waiting;
+      return '<li><span class="nm">'+esc(l.name)+'</span><span class="fig">'+(l.held?'held'+(l.over?' (over)':''):'free')+(l.waiting?', '+l.waiting+' waiting':'')+'</span>'+
+        '<span class="trk">'+segs.map(function(sg){ return '<i class="'+sg[0]+'" style="width:'+(100*sg[1]/mx)+'%" title="'+esc(l.name+': '+sg[2])+'">'+(100*sg[1]/mx>=12?sg[1]:'')+'</i>'; }).join('')+(tot?'':'<em>free</em>')+'</span></li>'; }).join('');
+    return h+'</ul><p class="wf-lgd"><span><i class="lk-h"></i>holding</span><span><i class="lk-w"></i>waiting</span><span><i class="lk-l"></i>waiting over '+m.long_min+' min</span></p></section>';
+  }
+  var KN={active:'In progress',steven:'Needs Steven',review:'To accept',ready:'Ready',blocked:'Waiting on work',parked:'Parked',done:'Done'};
+  var RANGES=[['24h','24 h',24*3600e3,3600e3],['7d','7 days',7*864e5,864e5],['30d','30 days',30*864e5,864e5],['90d','90 days',90*864e5,7*864e5],['all','All',0,7*864e5]];
+  function runsHtml(m){
+    var b=m.board||{}, ks=['active','steven','review','ready','blocked','parked','done'], tot=ks.reduce(function(a,k){return a+(b[k]||0)},0)||1;
+    var h='<section class="wf-card" id="jruns"><h3>Tasks and runs</h3><div class="wf-runs">';
+    h+='<div class="wf-sbar"><p class="wf-mh">Tasks by state <span class="small">'+tot+' in the queue</span></p><div class="seg">'+ks.filter(function(k){return b[k]}).map(function(k){
+      return '<i class="k-'+k+'" style="flex:'+b[k]+'" title="'+esc(KN[k]+': '+b[k])+'"></i>'; }).join('')+'</div><p class="wf-lgd">'+
+      ks.filter(function(k){return b[k]}).map(function(k){ return '<span><i class="k-'+k+'"></i>'+KN[k]+' <b>'+b[k]+'</b></span>'; }).join('')+'</p></div>';
+    var R=RANGES.filter(function(r){return r[0]===range})[0]||RANGES[3], now=Date.now(), runs=(m.runs||[]).map(function(r){ return {t:new Date(r.ts).getTime(), ok:r.ok, st:r.status, step:r.step}; }).filter(function(r){return !isNaN(r.t)});
+    var t0 = R[2] ? now-R[2] : (runs.length ? Math.min.apply(null, runs.map(function(r){return r.t})) : now-R[3]);
+    var inR=runs.filter(function(r){return r.t>=t0}), ok=inR.filter(function(r){return r.ok}).length, bad=inR.length-ok;
+    h+='<div class="wf-meter"><p class="wf-mh">Runner jobs ok <span class="small">'+R[1]+'</span></p>'+(inR.length?
+      '<p class="big">'+Math.round(100*ok/inR.length)+'%<small>'+ok+' of '+inR.length+'</small></p><div class="trk"><i style="width:'+(100*ok/inR.length)+'%"></i></div><p class="small">'+bad+' failed or blocked</p>':
+      '<p class="big none">No runs</p><p class="small">The runner finished no job in this range'+(runs.length?'; the last one was '+new Date(Math.max.apply(null,runs.map(function(r){return r.t}))).toLocaleDateString([], {day:'numeric',month:'short'}):'')+'.</p>')+'</div>';
+    // throughput: stacked columns per bucket (ok, failed), counts from job.finished
+    var step=R[3], nb=Math.max(1, Math.min(60, Math.ceil((now-t0)/step))), start=now-nb*step, B=[];
+    for(var i=0;i<nb;i++) B.push({ok:0,bad:0,t:start+i*step});
+    inR.forEach(function(r){ var i=Math.min(nb-1, Math.max(0, Math.floor((r.t-start)/step))); if(r.ok) B[i].ok++; else B[i].bad++; });
+    var mx=Math.max(1, B.reduce(function(a,x){return Math.max(a,x.ok+x.bad)},0)), W=600, H=120, bw=W/nb, gap=Math.min(4, bw*0.25);
+    var svg='<div class="wf-tpw"><span class="tk top">'+mx+'</span><svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" class="wf-tp" role="img" aria-label="Runner jobs per '+(step>=7*864e5?'week':step>=864e5?'day':'hour')+', ok and failed">'+
+      '<line x1="0" y1="'+H+'" x2="'+W+'" y2="'+H+'" class="ax" vector-effect="non-scaling-stroke"/><line x1="0" y1="0.5" x2="'+W+'" y2="0.5" class="gr" vector-effect="non-scaling-stroke"/>';
+    B.forEach(function(x,i){ var x0=i*bw+gap/2, w=Math.max(1,bw-gap), ho=H*x.ok/mx, hb=H*x.bad/mx;
+      var lab=new Date(x.t).toLocaleString([], step>=864e5?{day:'numeric',month:'short'}:{hour:'2-digit',minute:'2-digit'});
+      svg+='<g class="col" data-tip="'+esc(lab+(step>=7*864e5?' (week)':'')+': '+x.ok+' ok, '+x.bad+' failed')+'"><rect x="'+(i*bw)+'" y="0" width="'+bw+'" height="'+H+'" class="hit"/>'+
+        (ho?'<rect x="'+x0+'" y="'+(H-ho)+'" width="'+w+'" height="'+ho+'" class="ok"/>':'')+(hb?'<rect x="'+x0+'" y="'+(H-ho-hb-(ho?2:0))+'" width="'+w+'" height="'+hb+'" class="bad"/>':'')+'</g>'; });
+    svg+='</svg><div class="tkrow"><span class="tk">'+new Date(start).toLocaleDateString([], {day:'numeric',month:'short'})+'</span><span class="tk">now</span></div></div>';
+    h+='<div class="wf-thru"><div class="wf-thh"><p class="wf-mh">Job throughput</p><div class="wf-rng" role="group" aria-label="Range">'+RANGES.map(function(r){
+      return '<button type="button" data-j="range" data-r="'+r[0]+'" aria-pressed="'+(r[0]===range)+'">'+r[1]+'</button>'; }).join('')+'</div></div>'+svg+
+      '<p class="wf-lgd"><span><i class="tp-ok"></i>ok</span><span><i class="tp-bad"></i>failed or blocked</span><span class="small">from job.finished in logs/events.jsonl</span></p><div class="wf-tip" hidden></div></div>';
+    return h+'</div></section>';
+  }
+  function timesHtml(m){
+    var t=m.times||{}, P=[['Time in queue','queued to started',t.queue_wait_s],['Time running','started to finished',t.run_s]];
+    if(!t.queue_wait_s && !t.run_s) return '';
+    var span=t.first?new Date(t.first).toLocaleDateString([], {day:'numeric',month:'short'})+' to '+new Date(t.last).toLocaleDateString([], {day:'numeric',month:'short'}):'';
+    return '<section class="wf-card" id="jtimes"><h3>Runner job times</h3><div class="wf-tm">'+P.map(function(x){ var v=x[2];
+      return '<div><p class="wf-mh">'+x[0]+' <span class="small">'+x[1]+(v?', '+v.n+' jobs':'')+'</span></p>'+(v?'<dl><dt>Min</dt><dd>'+dur(v.min)+'</dd><dt>Median</dt><dd>'+dur(v.median)+'</dd><dt>Max</dt><dd>'+dur(v.max)+'</dd></dl>':'<p class="small">No pairs of events to time.</p>')+'</div>'; }).join('')+
+      '</div><p class="small jsrc">Runner jobs '+esc(span)+', from logs/events.jsonl. No lock history is logged, so lock waits and holds are not timed.</p></section>';
+  }
   function liveOnly(t, id){ return '<section class="jpart wf-card"'+(id?' id="'+id+'"':'')+'><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>'; }
 
   function render(){
@@ -180,8 +242,11 @@ var kmJobs = (function(){
     document.title = (n.count ? '\u{1F7E0}'+n.count+' ' : '') + title0;
     var ct=(snap&&snap.counts)||(d.counts)||null;
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
-    var centre = statsHtml(n, ct) + slimHtml(n) + (live ? playHtml(d) : liveOnly('Playtests','jplay'));
-    var side = live ? lanesCard(d) + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
+    var M=live&&d.metrics;
+    var centre = statsHtml(n, ct) + slimHtml(n) + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + (M ? runsHtml(M) : '');
+    var top = M ? tilesHtml(M, n.count) + lockBars(M) : '';
+    var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
+    if(elT) elT.innerHTML = top; else side = top + side;
     if(elR){ el.innerHTML = centre; elR.innerHTML = side; }
     else el.innerHTML = '<div class="wf-status">'+statusHtml(d)+'</div>' + centre + side;
     var sl=el.querySelector('.jslim'); if(live&&d.replies_note&&sl) sl.insertAdjacentHTML('beforeend','<p class="small">'+esc(d.replies_note)+'</p>');
@@ -210,6 +275,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus');
     if(!b || !(el.contains(b) || (tb && tb.contains(b)) || (elR && elR.contains(b)) || (st && st.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
     var j=b.getAttribute('data-j'), K=window.kmAct;
+    if(j==='range'){ range=b.getAttribute('data-r'); render(); return; }
     if(j==='needs' || j.slice(0,2)==='f-'){ if(window.kmBoard) window.kmBoard.filter(j==='needs'?'needyou':j.slice(2)); var at=document.querySelector('#alltasks .filters')||document.getElementById('alltasks');   // past the epic list on phones
       if(at) window.scrollTo({top:at.getBoundingClientRect().top+window.scrollY-64, behavior:'instant'}); return; }
     if(!K){ return; }
@@ -231,10 +297,14 @@ var kmJobs = (function(){
     }
   }
 
-  function init(target, b, snapshot, right){
-    el=target; elR=right||null; base=b||''; snap=snapshot; if(snap) snap.live=false;
+  function init(target, b, snapshot, right, rightTop){
+    el=target; elR=right||null; elT=rightTop||null; base=b||''; snap=snapshot; if(snap) snap.live=false;
     el.addEventListener('click', onClick); el.addEventListener('input', keep);
     if(elR) elR.addEventListener('click', onClick);
+    el.addEventListener('mousemove', function(ev){ var g=ev.target.closest&&ev.target.closest('.wf-tp .col'), tip=el.querySelector('.wf-tip'); if(!tip) return;
+      if(!g){ tip.hidden=true; return; } var box=tip.parentNode.getBoundingClientRect(); tip.textContent=g.getAttribute('data-tip'); tip.hidden=false;
+      tip.style.left=Math.min(box.width-tip.offsetWidth, Math.max(0, ev.clientX-box.left+10))+'px'; tip.style.top=(ev.clientY-box.top-34)+'px'; });
+    el.addEventListener('mouseleave', function(){ var tip=el.querySelector('.wf-tip'); if(tip) tip.hidden=true; });
     var st=document.getElementById('wfstatus'); if(st) st.addEventListener('click', onClick);
     var tb=document.getElementById('tasks'); if(tb) tb.addEventListener('click', onClick, true); el.addEventListener('change', keep);
     refresh(); timer=setInterval(refresh, 15000);

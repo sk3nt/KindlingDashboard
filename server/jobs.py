@@ -596,7 +596,7 @@ def _feed_line(e: dict) -> str:
     if t == "score":
         return f"Score T{p.get('task')}: fun {p.get('fun')}, look {p.get('look')}"
     if t.startswith("job."):
-        what = p.get("title") or p.get("step") or "job"
+        what = p.get("title") or e.get("step") or p.get("step") or "job"
         return f"Job {t[4:]}: {what}" + (f" ({p['status']})" if p.get("status") else "")
     if t == "runner.job":
         return f"Runner job {p.get('state') or p.get('status') or 'recorded'}" + (f": {p['step']}" if p.get("step") else "")
@@ -630,3 +630,81 @@ def feed(limit: int = 12) -> dict:
     ev = sorted((e for e in ev if e.get("ts")), key=lambda e: e["ts"])[-limit:][::-1]
     return {"items": [{"ts": e["ts"], "type": e.get("type", ""), "kind": _FEED_KIND.get(e.get("type", "").split(".")[0], "event"),
                        "line": _feed_line(e)} for e in ev], "source": str(_events_path())}
+
+
+# --- Metrics (Steven 2026-12-12, "more ideas for widgets on the dashboard:") --------------------------------------
+# Real sources only. Locks: the live view (holders, waiters, how long each has waited). Runs: the job runner's
+# job.queued / job.started / job.finished events in logs/events.jsonl. There is no lock history log, so lock wait and
+# hold durations over time are not offered; the timings are the runner's jobs.
+def _ts(s):
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _spread(xs: list[float]) -> dict | None:
+    if not xs:
+        return None
+    xs = sorted(xs)
+    m = len(xs) // 2
+    med = xs[m] if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2
+    return {"n": len(xs), "min": xs[0], "median": med, "max": xs[-1]}
+
+
+def metrics(view: dict | None = None, now: datetime | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    view = view if view is not None else jobview.payload()
+    srcs: list = []
+    long_min = jobview.LONG_WAIT_MIN
+    locks_out = []
+    for r in view.get("resources", []):
+        q = r.get("queue") or []
+        waited = [(now - t).total_seconds() / 60 for t in (_ts(w.get("enqueued")) for w in q) if t]
+        since = _ts(r.get("since")) if r.get("held") else None
+        over = bool(since and r.get("est_min") is not None and now > since + timedelta(minutes=r["est_min"]))
+        locks_out.append({"name": r["name"], "held": bool(r.get("held")), "by": r.get("by") if r.get("held") else None,
+                          "over": over, "waiting": len(q), "long": sum(1 for m in waited if m > long_min)})
+    active = [j for l in view.get("lanes", []) for j in (l.get("active") or [])]
+    ev = _read_events(srcs)
+    today = now.astimezone().date()
+    q_at, s_at, runs = {}, {}, []
+    done_today = failed_today = 0
+    for e in ev:
+        t, ts, p = e.get("type"), _ts(e.get("ts")), e.get("payload") or {}
+        if not ts:
+            continue
+        local_today = ts.astimezone().date() == today
+        jid = e.get("job_id")
+        if t == "job.queued" and jid:
+            q_at[jid] = ts
+        elif t == "job.started" and jid:
+            s_at[jid] = ts
+        elif t == "job.finished":
+            ok = p.get("status") == "ok"
+            runs.append({"ts": e["ts"], "ok": ok, "status": p.get("status") or "unknown", "step": e.get("step") or ""})
+            if jid in s_at:
+                runs[-1]["run_s"] = (ts - s_at[jid]).total_seconds()
+            if local_today:
+                done_today += ok
+                failed_today += not ok
+        elif t == "acceptance" and local_today and p.get("verdict") == "accepted":
+            done_today += 1
+        elif t == "dashboard.action" and local_today and p.get("result") == "refused" and p.get("action") != "refused":
+            failed_today += 1
+    waits = [(s_at[j] - q_at[j]).total_seconds() for j in s_at if j in q_at and s_at[j] >= q_at[j]]
+    run_s = [r["run_s"] for r in runs if "run_s" in r and r["run_s"] >= 0]
+    _, tasks, _ = queue(srcs)
+    board = {}
+    for t in tasks:
+        board[t["k"]] = board.get(t["k"], 0) + 1
+    dated = sorted(r["ts"] for r in runs)
+    return {"at": now.isoformat(timespec="seconds"), "locks": locks_out, "long_min": long_min,
+            "tiles": {"waiting": sum(l["waiting"] for l in locks_out) + sum(1 for j in active if j.get("state") == "queued"),
+                      "running": sum(l["held"] for l in locks_out) + sum(1 for j in active if j.get("state") == "running"),
+                      "done_today": done_today, "failed_today": failed_today,
+                      "sent_back": sum(1 for t in tasks if t.get("sent_back") and t["k"] != "done")},
+            "board": board, "runs": runs[-500:],
+            "times": {"queue_wait_s": _spread(waits), "run_s": _spread(run_s),
+                      "first": dated[0] if dated else None, "last": dated[-1] if dated else None},
+            "sources": srcs}

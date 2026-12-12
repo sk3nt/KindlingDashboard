@@ -79,7 +79,7 @@ def lock_panel():
     # on him), with everything else folded, above the board. Actions (reply, playtest, review) come from the view server.
     acss, ajs = getattr(lockview, "ACTIONS_CSS", ""), getattr(lockview, "ACTIONS_JS", "")
     css = "<style>" + lockview.CSS + acss + "</style>"
-    html_ = (f'{css}<section id="locks" class="wf-card" aria-labelledby="locks-h"><h3 id="locks-h">Bench and sessions</h3>'
+    html_ = (f'{css}<section id="locks" class="wf-card" aria-labelledby="locks-h"><h3 id="locks-h">Bench detail and sessions</h3>'
              f'<div id="kmlocks" class="kmv" data-compact="1">Loading...</div></section>')
     # The page served by the dashboard server itself (any local port but the static preview's) talks to that server.
     base = ("var kmBase=(function(l){return /^(127\\.0\\.0\\.1|localhost)$/.test(l.hostname)&&l.port&&l.port!=='8772'"
@@ -345,7 +345,7 @@ def main():
                             "done": counts["done"] + counts["review"], "total": total}}
     jobs_html = '<div id="kmjobs"><p class="jsnap">Loading Jobs...</p></div>'
     jobs_js = (f'<script src="shared/jobs.js"></script><script>window.kmTitleOwner=true;'
-               f'kmJobs.init(document.getElementById("kmjobs"), kmBase, {json.dumps(jobs_snap)}, document.getElementById("kmjobsR"));</script>')
+               f'kmJobs.init(document.getElementById("kmjobs"), kmBase, {json.dumps(jobs_snap)}, document.getElementById("kmjobsR"), document.getElementById("kmjobsT"));</script>')
     centre = f"""<div class="wf-head" id="top"><div><h1>Dashboard</h1><p class="wf-sub">Kindling engine work: what needs you, the open tasks, and what holds the bench.</p></div><div class="wf-status" id="wfstatus"></div></div>
 {jobs_html}
 <section id="alltasks" class="wf-card"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
@@ -362,7 +362,7 @@ def main():
 <section id="archive" class="wf-card"><details><summary><h2>Archive <span class="cnt">{len(done_tasks)} done</span></h2></summary>
 <div class="tablewrap"><table class="t">{thead}<tbody>{archive}</tbody></table></div></details></section>
 <p class="wf-foot">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
-    right = (f'<h2 class="wf-rh" id="queued">Queued and running</h2>{locks_html}'
+    right = (f'<h2 class="wf-rh" id="queued">Queued and running</h2><div id="kmjobsT"></div>{locks_html}'
              '<div id="kmjobsR"><p class="small">Loading...</p></div>')
     script = """<style>
 #alltasks{padding-top:18px}#tasks tr.trow{cursor:pointer}#tasks tr.trow:hover td{background:#1d6fd608}
