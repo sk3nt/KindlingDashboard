@@ -415,3 +415,9 @@ body.wf[data-page=decisions] #tasks td:nth-child(3),body.wf[data-page=decisions]
 .wf-done .nx.t-rerun{background:#e8f0fb;color:#1f4f99}
 .wf-done .nx.t-none{background:#f3f4f6;color:#6b7078;font-weight:600}
 #kmfeed{margin-top:16px}
+/* Lock history (task 116) */
+.wf-done .nx.t-review{background:#efe9fb;color:#5b3aa6}
+.wf-done .nx.t-sentback{background:#fff4e5;color:#8a4b00}
+.wf-done .nx.t-task{background:#e8f0fb;color:#1f4f99}
+.wf-hist td,.wf-hist th{white-space:nowrap}
+.wf-done .nx{white-space:normal;max-width:100%}

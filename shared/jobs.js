@@ -324,7 +324,7 @@ var kmJobs = (function(){
     it.filter(function(x){ return x.state==='running'; }).forEach(function(x){ lane(x.agent); });
     it.forEach(function(x){ var e=tOf(x.end), s=tOf(x.start), q=tOf(x.enqueued);
       lane(x.agent).push({x:x, a:(x.state==='queued'?(q||s||now):s).getTime(), z:(e?e.getTime():t1)}); });
-    past.forEach(function(p){ var s=tOf(p.start), e=tOf(p.end); if(s&&e) lane('job runner').push({p:p, a:s.getTime(), z:e.getTime()}); });
+    past.forEach(function(p){ var s=tOf(p.start), e=tOf(p.end); if(s&&e) lane(p.agent||'job runner').push({p:p, a:s.getTime(), z:e.getTime()}); });
     function tip(x){ var s=tOf(x.start), e=tOf(x.end);
       return (plain(x.what)||'no reason given')+'\n'+x.resource+' · '+(x.state==='running'?'running':'queued, #'+x.place+' in line')+'\nEstimate: '+(x.est_min!=null?x.est_min+' min':'unknown')+
         '\nStart: '+(s?(x.earliest?'no earlier than ':'')+hmS(s)+(x.state==='running'?'':' (predicted)'):'unknown')+'\nDone: '+(x.over_min?'unknown, '+x.over_min+' min past its estimate':e?(x.earliest?'no earlier than ':'')+hmS(e)+' (predicted)':'unknown')+(x.earliest?'\nThe run ahead is over its estimate, so these times are the earliest possible':'')+(x.past_stop?'\nCrosses the 22:00 hard stop':''); }
@@ -337,12 +337,12 @@ var kmJobs = (function(){
     if(de&&de>t0&&de<t1) marks+='<i class="mk day'+fl(de)+'" style="left:'+X(de)+'%"><b>18:00 day lane ends</b></i>'; else if(de&&de>now) off.push('18:00 day lane ends in '+inH(de));
     if(hs&&hs>t0&&hs<t1) marks+='<i class="mk stop'+fl(hs)+'" style="left:'+X(hs)+'%"><b>22:00 hard stop</b></i>'; else if(hs&&hs>now) off.push('22:00 hard stop in '+inH(hs));
     marks+='<i class="mk now'+fl(now)+'" style="left:'+X(now)+'%"><b>now '+hmS(now)+'</b></i>';
-    if(!order.length) h+='<div class="wf-tl-row"><div class="ln"></div><div class="tr"><span class="small">No lock is held or queued, and the job runner finished nothing in the last '+(F.past_hours||3)+' h.</span></div></div>';
+    if(!order.length) h+='<div class="wf-tl-row"><div class="ln"></div><div class="tr"><span class="small">No lock is held or queued, and no lock run or runner job finished in the last '+(F.past_hours||3)+' h.</span></div></div>';
     order.forEach(function(n){
       var rows=[]; lanes[n].sort(function(a,b){ return a.a-b.a; }).forEach(function(b){ for(var i=0;i<rows.length;i++){ if(rows[i]<=b.a){ rows[i]=b.z; b.r=i; return; } } b.r=rows.length; rows.push(b.z); });
       var bars='';
       lanes[n].forEach(function(b){ var top='top:'+(6+b.r*30)+'px';
-        if(b.p){ var p=b.p; bars+='<span class="bar pastrun'+(p.ok?'':' fail')+'" style="'+top+';left:'+X(b.a)+'%;width:'+Math.max(.4,X(b.z)-X(b.a))+'%" data-tip="'+esc(p.what+'\n'+p.resource+' · '+(p.ok?'finished ok':'failed')+'\n'+hmS(tOf(p.start))+' to '+hmS(tOf(p.end)))+'"></span>'; return; }
+        if(b.p){ var p=b.p; bars+='<span class="bar pastrun'+(p.ok?'':' fail')+'" style="'+top+';left:'+X(b.a)+'%;width:'+Math.max(.4,X(b.z)-X(b.a))+'%" data-tip="'+esc(p.what+'\n'+p.resource+' · '+(p.outcome||(p.ok?'finished ok':'failed'))+'\n'+hmS(tOf(p.start))+' to '+hmS(tOf(p.end)))+'"></span>'; return; }
         var x=b.x, c=resC(x.resource), s=tOf(x.start), e=tOf(x.end), ee=tOf(x.est_end), q=tOf(x.enqueued), T=esc(tip(x)), nx=(F.next!=null&&F.items[F.next]===x);
         if(x.state==='queued'){ var ws=(q||now).getTime(), we=s?s.getTime():t1;
           bars+='<span class="bar wait" style="'+top+';left:'+X(ws)+'%;width:'+Math.max(.3,X(we)-X(ws))+'%;--c:'+c+'" data-tip="'+esc('Waiting for '+x.resource+(s?' until about '+hmS(s):', start unknown')+'\n'+(plain(x.what)||''))+'">'+(s?'':'<em>start unknown</em>')+'</span>'; }
@@ -359,8 +359,8 @@ var kmJobs = (function(){
     h+='<div class="wf-tl-marks"><div class="ln"></div><div class="tr">'+marks+'</div></div></div></div>';
     var used={}; it.forEach(function(x){ used[x.resource]=1; });
     h+='<div class="wf-tl-key">'+Object.keys(used).map(function(r){ return '<span><i class="dot" style="background:'+resC(r)+'"></i>'+esc(r)+'</span>'; }).join('')+
-      (off.length?'<span class="tl-off">'+esc(off.join(' · '))+'</span>':'')+'<span><i class="sw act"></i>ran so far</span><span><i class="sw fc"></i>forecast</span><span><i class="sw wait"></i>waiting</span><span><i class="sw over"></i>over estimate</span>'+(past.length?'<span><i class="sw pastrun"></i>runner job (actual)</span>':'')+'</div>';
-    return h+'<p class="small jsrc">One lane per agent, named as lock.py --by names it. Past bars are the job runner\'s jobs from logs/events.jsonl; lock holds are not logged, so a lock run shows from its start. Hover a bar for its details.</p></section>';
+      (off.length?'<span class="tl-off">'+esc(off.join(' · '))+'</span>':'')+'<span><i class="sw act"></i>ran so far</span><span><i class="sw fc"></i>forecast</span><span><i class="sw wait"></i>waiting</span><span><i class="sw over"></i>over estimate</span>'+(past.length?'<span><i class="sw pastrun"></i>finished (actual)</span>':'')+'</div>';
+    return h+'<p class="small jsrc">One lane per agent, named as lock.py --by names it. Past bars are finished lock runs (lock history, task 116) and the job runner\'s jobs, from logs/events.jsonl; red is a failed exit or an abandoned hold. Until lock history is merged, a lock run shows only while it is held. Hover a bar for its details.</p></section>';
   }
   // Branches and where their builds are, below the playtest asks (Steven 2026-12-12). From /api/branches: git for the
   // branch, head and ahead/behind game main; the checkout's Builds folder for the newest build. Information only:
@@ -427,16 +427,27 @@ var kmJobs = (function(){
   function dur(s){ if(s==null) return 'duration not recorded'; return s<90?s+' s':s<5400?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h'; }
   function completedHtml(C){
     var h='<section class="wf-card" id="jdone" data-pg="queue"><h3>Recent activity <span class="cnt">'+C.items.length+'</span></h3>';
-    h+='<p class="small">Completed jobs, newest first, with their outcome and next step. '+esc(C.lock_note)+'</p>';
+    h+='<p class="small">Completed lock runs and runner jobs, newest first, with their outcome and next step. '+esc(C.lock_note)+(C.history&&C.history.since?' It began '+esc(hm(C.history.since))+'.':'')+'</p>';
     if(!C.items.length) return h+'<p class="small">No job has finished yet.</p></section>';
     var last=tOf(C.items[0].ended); if(last && Date.now()-last>7*864e5) h+='<p class="small"><b>The newest finished job is from '+esc(hm(C.items[0].ended))+'</b>: the job runner has not run anything since.</p>';
     h+='<ul class="wf-done">'+C.items.map(function(x){
-      var st=x.status==='ok'?'<span class="wf-pill fr">ok</span>':'<span class="wf-pill '+(x.status==='cancelled'?'':'bad')+'">'+esc(x.status)+'</span>';
+      var st=x.status==='ok'?'<span class="wf-pill fr">ok</span>':'<span class="wf-pill '+(x.status==='cancelled'||x.status==='released'?'':'bad')+'">'+esc(x.status)+'</span>';
       var nx=x.next.link?'<a class="nx t-'+esc(x.next.tag)+'" href="'+esc(x.next.link)+'">'+esc(x.next.text)+'</a>':'<span class="nx t-'+esc(x.next.tag)+'">'+esc(x.next.text)+'</span>';
       return '<li><div class="w"><b>'+esc(x.what)+'</b> <span class="small mono">'+esc(x.job)+'</span></div>'+
-        '<div class="small">'+esc(x.by)+' · '+esc(x.resource)+' · ended '+esc(hm(x.ended))+' · took '+esc(dur(x.took_s))+(x.reason?' · '+esc(x.reason):'')+'</div>'+
+        '<div class="small">'+esc(x.by)+' · '+esc(x.resource)+' · ended '+esc(hm(x.ended))+' · '+(x.kind==='lock'?'held ':'took ')+esc(dur(x.took_s))+(x.kind==='lock'&&x.waited_s!=null?' after waiting '+esc(dur(x.waited_s)):'')+(x.reason?' · '+esc(x.reason):'')+'</div>'+
         '<div>'+st+' <span class="small">Next:</span> '+nx+'</div></li>'; }).join('')+'</ul>';
-    return h+'<p class="small jsrc">From logs/events.jsonl: job.finished and job.cancelled, with job.started for the duration; next steps from re-queues (retry_of), watcher to-dos and the job\'s own status. Where none of those says, it reads "next step not recorded".</p></section>';
+    return h+'<p class="small jsrc">From logs/events.jsonl: lock.released, lock.reaped and lock.release_failed (task 116), and job.finished and job.cancelled with job.started for the duration. Next steps: for a lock run naming a task, that task\'s queue record (awaiting acceptance, Steven\'s decision, sent back, done); for jobs, re-queues (retry_of), watcher to-dos and the job\'s status; exit 0 with no task reads done. Where none of those says, it reads "next step not recorded".</p></section>';
+  }
+  // Lock wait and hold history (task 116): per lock, the last 7 days of lock history events.
+  function histHtml(H){
+    var h='<section class="wf-card" id="jhist" data-pg="queue"><h3>Lock wait and hold history <span class="cnt">last '+H.days+' days</span></h3>';
+    if(!H.since) return h+'<p class="small">No lock history yet: lock history logging (task 116) is on branch coord/116-lock-log and logs nothing until it is merged. Each take, wait, give-up, release and reap will show here.</p></section>';
+    h+='<p class="small">From lock history events since '+esc(hm(H.since))+'. Medians and longest; waits are how long a run queued before it got the lock (or gave up).</p>';
+    if(!H.rows.length) return h+'<p class="small">No lock was taken in the last '+H.days+' days.</p></section>';
+    function d(v){ return v==null?'<span class="jna">none</span>':esc(dur(v)); }
+    h+='<div class="wf-qt-wrap"><table class="wf-qt wf-hist"><thead><tr><th>Lock</th><th>Runs</th><th>Hold, median</th><th>Hold, longest</th><th>Held in all</th><th>Wait, median</th><th>Wait, longest</th><th>Gave up</th><th>Reaped</th><th>Release failed</th></tr></thead><tbody>';
+    h+=H.rows.map(function(r){ return '<tr><td><b>'+esc(r.lock)+'</b></td><td>'+r.runs+'</td><td>'+d(r.held_med_s)+'</td><td>'+d(r.held_max_s)+'</td><td>'+d(r.held_total_s)+'</td><td>'+d(r.wait_med_s)+'</td><td>'+d(r.wait_max_s)+'</td><td>'+r.gave_up+'</td><td>'+r.reaped+'</td><td>'+(r.release_failed?'<span class="wf-flag stop">'+r.release_failed+'</span>':'0')+'</td></tr>'; }).join('');
+    return h+'</tbody></table></div><p class="small jsrc">From logs/events.jsonl: lock.taken, lock.waiting, lock.gave_up, lock.released, lock.reaped, lock.release_failed.</p></section>';
   }
   function liveOnly(t, id){ return '<section class="jpart wf-card"'+(id?' id="'+id+'"':'')+(id==='jplay'?' data-pg="dashboard playtests"':'')+'><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>'; }
 
@@ -448,7 +459,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast;
-    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live && d.completed ? completedHtml(d.completed) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list

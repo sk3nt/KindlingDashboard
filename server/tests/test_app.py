@@ -490,3 +490,40 @@ def test_completed_jobs_next_step_only_from_records(dash):
     assert got["ok1"] == ("done", 120) and got["bad1"][0] == "rerun" and got["blk1"][0] == "blocked"
     assert got["dec1"][0] == "decision" and got["mute"] == ("none", None)              # nothing recorded: not guessed
     assert "task 116" in c["lock_note"]
+
+
+def test_lock_runs_history_and_past_bars_from_lock_events(dash):
+    now = datetime.now(timezone.utc)
+    def at(m): return (now - timedelta(minutes=m)).isoformat(timespec="seconds")
+    def e(t, m, **p):
+        return json.dumps({"type": "lock." + t, "ts": at(m), "stream": "locks", "payload": p})
+    lines = [
+        e("taken", 50, lock="gpu", by="ivar", why="timing pass for task 9001", since=at(50), waited_s=120),
+        e("released", 40, lock="gpu", by="ivar", why="timing pass for task 9001", since=at(50), held_s=600, waited_s=120, exit_code=0),
+        e("released", 30, lock="gpu", by="rasmus", why="path tracer build", since=at(35), held_s=300, exit_code=2),
+        e("reaped", 20, lock="unity-work", by="alva", why="capture", since=at(28), reaped_by="tor", reason="holder process ended", held_s=480),
+        e("gave_up", 15, lock="gpu", by="tilda", why="film", waited_s=900),
+        e("release_failed", 10, lock="gpu", by="rasmus", why="play", since=at(12), error="PermissionError: [WinError 32]"),
+        e("released", 5, lock="gaea", by="vera", why="erosion", since=at(9), held_s=240, exit_code=0),
+    ]
+    dash["events"].write_text("\n".join(lines) + "\n", encoding="utf-8")
+    c = jobs.completed()
+    L = [i for i in c["items"] if i["kind"] == "lock"]
+    assert [i["by"] for i in L] == ["vera", "rasmus", "alva", "rasmus", "ivar"]          # newest first; gave_up is not a run
+    nx = {(i["by"], i["status"]): i["next"]["tag"] for i in L}
+    assert nx[("vera", "ok")] == "done" and nx[("rasmus", "exit 2")] == "none"           # failed, nothing recorded: not guessed
+    assert nx[("alva", "abandoned")] == "none" and nx[("rasmus", "release failed")] == "blocked"
+    assert nx[("ivar", "ok")] == "done"                                                  # task 9001 is unknown: exit 0 reads done
+    assert "from lock history" in c["lock_note"] and c["history"]["since"]
+    h = {r["lock"]: r for r in c["history"]["rows"]}
+    assert h["gpu"]["runs"] == 2 and h["gpu"]["held_med_s"] == 450 and h["gpu"]["wait_max_s"] == 900
+    assert h["gpu"]["gave_up"] == 1 and h["gpu"]["release_failed"] == 1 and h["unity-work"]["reaped"] == 1
+    past = jobs.forecast(view={"resources": []})["past"]
+    assert {p["agent"] for p in past} == {"ivar", "rasmus", "alva", "vera"}
+    assert next(p for p in past if p["agent"] == "alva")["outcome"] == "holder ended, lock reaped"
+
+
+def test_no_lock_history_says_why(dash):
+    dash["events"].write_text("", encoding="utf-8")
+    c = jobs.completed()
+    assert "coord/116-lock-log" in c["lock_note"] and c["history"]["since"] is None

@@ -893,7 +893,8 @@ def metrics(view: dict | None = None, now: datetime | None = None) -> dict:
 # now, and nobody knows how much later); then the waiters take it one after another, in the order lock.py would give
 # it at that moment (kindling.locks.order: starve cap, priority, join order), each for its own --est-min. A run with no
 # estimate ends at an unknown time, and everything after it on that lock starts at an unknown time: nothing is guessed.
-# Past bars are the job runner's jobs (job.started / job.finished); lock holds are not logged, so they have no past.
+# Past bars are the job runner's jobs (job.started / job.finished) and, once task 116's lock history is logging,
+# finished lock runs (lock.released / lock.reaped), each in its holder's lane.
 LANE_DAY_END, LANE_HARD_STOP = 18, 22      # the day lane ends at 18:00; the late-evening lane stops hard at 22:00
 
 
@@ -943,6 +944,15 @@ def forecast(view: dict | None = None, now: datetime | None = None, past_hours: 
     cut = now - timedelta(hours=past_hours)
     for e in _read_events(srcs):
         ts, jid = _ts(e.get("ts")), e.get("job_id")
+        if ts and ts >= cut and e.get("type") in ("lock.released", "lock.reaped") and not (e.get("payload") or {}).get("waiter"):
+            pl = e.get("payload") or {}; st = _ts(pl.get("since"))     # task 116: finished lock runs
+            if st:
+                code = pl.get("exit_code")
+                past.append({"agent": pl.get("by") or "unknown", "resource": pl.get("lock") or "lock", "what": _plain(pl.get("why") or "")[:200],
+                             "start": _iso(st), "end": _iso(ts), "ok": e["type"] == "lock.released" and code in (0, None),
+                             "outcome": "holder ended, lock reaped" if e["type"] == "lock.reaped" else
+                             ("finished ok" if code == 0 else f"exit {code}" if code is not None else "released")})
+            continue
         if not ts or not jid:
             continue
         if e.get("type") == "job.started":
@@ -1101,13 +1111,108 @@ def branches(now: float | None = None, force: bool = False) -> dict:
 # (failed, re-run queued); an open watcher to-do naming the job (needs Steven's decision); status blocked with its
 # reason; status ok (done). Anything else is "next step not recorded". Lock runs are not logged (task 116), so
 # finished lock runs cannot be listed yet; the card says so.
-LOCK_HISTORY_NOTE = ("Finished lock runs are not listed: lock holds are not logged yet (task 116, lock history "
-                     "logging), so only the job runner's jobs have a record of finishing.")
+LOCK_HISTORY_NOTE = ("Finished lock runs are not listed yet: lock history logging (task 116) is on branch "
+                     "coord/116-lock-log and logs nothing until it is merged, so only the job runner's jobs have a record of finishing.")
+_TASK_RE = re.compile(r"\b(?:task\s*|T)(\d{1,4})\b", re.I)
 
 
-def completed(limit: int = 25) -> dict:
+def _task_next(n: int, tasks: list) -> dict | None:
+    """A lock run's next step from its task's queue record (status kind, sent back), or None when the task is unknown."""
+    t = next((x for x in tasks if x.get("n") == n), None)
+    if not t:
+        return None
+    st = _plain(t.get("status") or "")
+    st = st if len(st) <= 70 else st[:69].rsplit(" ", 1)[0] + "…"
+    if t.get("sent_back"):
+        return {"tag": "sentback", "text": f"sent back (task {n})", "link": f"#T{n}"}
+    k = t.get("k")
+    if k == "review":
+        return {"tag": "review", "text": f"needs review: Steven accepts task {n}", "link": f"#T{n}"}
+    if k == "steven":
+        return {"tag": "decision", "text": f"needs Steven's decision (task {n})", "link": "#/decisions"}
+    if k == "done":
+        return {"tag": "done", "text": f"done (task {n} accepted)"}
+    if k == "parked":
+        return {"tag": "none", "text": f"task {n} parked: {st}"}
+    return {"tag": "task", "text": f"task {n} open: {st}", "link": f"#T{n}"}
+
+
+def _lock_runs(ev: list, tasks: list) -> list:
+    out = []
+    for e in ev:
+        t = e.get("type")
+        if t not in ("lock.released", "lock.reaped", "lock.release_failed") or (e.get("payload") or {}).get("waiter"):
+            continue
+        p = e.get("payload") or {}
+        code, why = p.get("exit_code"), p.get("why") or ""
+        if t == "lock.reaped":
+            status = "abandoned"; reason = f"{p.get('reason') or 'stale'}; taken over by {p.get('reaped_by') or 'someone'}"
+        elif t == "lock.release_failed":
+            status = "release failed"; reason = p.get("error") or ""
+        else:
+            status = "ok" if code == 0 else (f"exit {code}" if code is not None else "released")
+            reason = ""
+        m = _TASK_RE.search(why)
+        nxt = _task_next(int(m.group(1)), tasks) if m else None
+        if t == "lock.release_failed":
+            nxt = {"tag": "blocked", "text": "blocked on: the lock stays held until its process ends; release it by hand"}
+        elif nxt is None:
+            nxt = {"tag": "done", "text": "done"} if code == 0 else {"tag": "none", "text": "next step not recorded"}
+        out.append({"kind": "lock", "job": "", "what": _plain(why)[:200] or "no reason given", "by": p.get("by") or "unknown",
+                    "resource": f"{p.get('lock')} lock", "ended": e.get("ts"), "took_s": p.get("held_s"),
+                    "waited_s": p.get("waited_s"), "status": status, "reason": _plain(reason)[:200], "evidence": "", "next": nxt})
+    return out
+
+
+HIST_DAYS = 7
+
+
+def lock_history(ev: list | None = None, now: datetime | None = None, days: int = HIST_DAYS) -> dict:
+    """Per lock over the last `days` days, from the lock history events: runs, hold and wait times, give-ups, reaps."""
+    if ev is None:
+        ev = _read_events([])
+    now = now or datetime.now(timezone.utc); cut = now - timedelta(days=days)
+    first = next((e.get("ts") for e in ev if str(e.get("type", "")).startswith("lock.")), None)
+    rows: dict = {}
+    for e in ev:
+        t = str(e.get("type", ""))
+        ts = _ts(e.get("ts"))
+        if not t.startswith("lock.") or not ts or ts < cut:
+            continue
+        p = e.get("payload") or {}
+        r = rows.setdefault(p.get("lock") or "?", {"lock": p.get("lock") or "?", "runs": 0, "held": [], "waited": [],
+                                                   "gave_up": 0, "reaped": 0, "release_failed": 0, "waits": 0})
+        if t == "lock.released":
+            r["runs"] += 1
+            if p.get("held_s") is not None: r["held"].append(p["held_s"])
+        elif t == "lock.taken" and p.get("waited_s") is not None:
+            r["waited"].append(p["waited_s"])
+        elif t == "lock.waiting":
+            r["waits"] += 1
+        elif t == "lock.gave_up":
+            r["gave_up"] += 1
+            if p.get("waited_s") is not None: r["waited"].append(p["waited_s"])
+        elif t == "lock.reaped":
+            r["reaped"] += 1
+        elif t == "lock.release_failed":
+            r["release_failed"] += 1
+
+    def med(v):
+        v = sorted(v); n = len(v)
+        return None if not n else (v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2)
+    out = []
+    for r in sorted(rows.values(), key=lambda r: r["lock"]):
+        out.append({"lock": r["lock"], "runs": r["runs"], "held_med_s": med(r["held"]), "held_max_s": max(r["held"], default=None),
+                    "held_total_s": round(sum(r["held"]), 1), "waits": r["waits"], "wait_med_s": med(r["waited"]),
+                    "wait_max_s": max(r["waited"], default=None), "gave_up": r["gave_up"], "reaped": r["reaped"],
+                    "release_failed": r["release_failed"]})
+    return {"rows": out, "days": days, "since": first}
+
+
+def completed(limit: int = 30) -> dict:
     sources: list = []
     ev = _read_events(sources)
+    _, tasks, _ = queue(sources)
     started, retried, todo_open, closed = {}, {}, {}, set()
     for e in ev:
         t, jid, p = e.get("type"), e.get("job_id"), e.get("payload") or {}
@@ -1139,10 +1244,15 @@ def completed(limit: int = 25) -> dict:
             nxt = {"tag": "blocked", "text": "blocked on: " + (_plain(reason)[:160] or "the reason is not recorded")}
         else:
             nxt = {"tag": "none", "text": "next step not recorded"}
-        items.append({"job": jid[:8], "what": sp.get("title") or e.get("step") or "job", "step": e.get("step") or "",
+        items.append({"kind": "job", "job": jid[:8], "what": sp.get("title") or e.get("step") or "job", "step": e.get("step") or "",
                       "by": "job runner", "resource": f"{p.get('lane') or sp.get('lane') or e.get('project') or 'runner'} lane",
                       "ended": e.get("ts"), "took_s": round((z - a).total_seconds()) if a and z else None,
                       "status": status, "reason": _plain(reason)[:200], "evidence": p.get("evidence_path") or "", "next": nxt})
         if len(items) >= limit:
             break
-    return {"items": items, "lock_note": LOCK_HISTORY_NOTE, "sources": sources}
+    items = sorted(items + _lock_runs(ev, tasks), key=lambda x: _ts(x["ended"]) or datetime.min.replace(tzinfo=timezone.utc),
+                   reverse=True)[:limit]
+    hist = lock_history(ev)
+    note = (LOCK_HISTORY_NOTE if not hist["since"] else
+            "Lock runs are listed from lock history (task 116).")
+    return {"items": items, "lock_note": note, "history": hist, "sources": sources}
