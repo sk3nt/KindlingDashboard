@@ -72,3 +72,6 @@ dialog.kmd .kbtn{min-height:44px;padding:0 16px}
 .jnolook{color:#b3261e;border-left:3px solid #b3261e;background:rgba(179,38,30,.07);padding:.35em .6em;margin:.4em 0}
 #jobs .jscore .jlfa{display:flex;flex-direction:column;gap:2px;flex:1 1 100%}
 #jobs .jscore .jlfa input{width:100%;box-sizing:border-box;min-height:44px;font:inherit;padding:0 8px}
+/* UX plan step 2: the page's counts sit in the Jobs header row; Done is a plain count, not a link */
+#jobs .jjump .jdone{display:inline-flex;align-items:center;gap:4px;padding:0 10px;color:var(--slag-soft,#666);font-size:14px}
+#jobs .jjump .jneedchip b{color:var(--amber-ink,#a35a00)}

@@ -147,8 +147,10 @@ var kmJobs = (function(){
     var head='<div class="jhead"><h2>Jobs</h2>'+(live?'<span class="jlive">Live, '+hm(d.at)+'</span>':'<span class="jsnap">Not live: '+esc(d.snapshot_of||'snapshot')+'. Start the dashboard server for live state and actions.</span>')+
       (live?(tok.on?(window.kmAct&&kmAct.hasToken()?'<span class="ok jtok">Steven token set</span>':btn('Set Steven token','token','','go')):'<span class="bad jtok">Actions off: '+esc(tok.reason)+'</span>'):'')+'</div>';
     var cs=(d.cost||{}), wait=((cs.estimates||[]).filter(function(e){return e.status==='needs approval'}).length);
-    head+='<nav class="jjump" aria-label="Jobs parts"><a href="#alltasks" data-j="needs">Needs you <b>'+n.count+'</b></a>'+(live?'<a href="#jplay">Playtests <b>'+d.playtests.length+'</b></a>'+
-      '<a href="#jlanes">Running <b>'+(d.lanes||[]).reduce(function(a,l){return a+(l.active||[]).length},0)+'</b></a><a href="#jcost">'+(cs.blocked?'Spend <b class="bad">blocked</b>':'Spend to approve <b>'+wait+'</b>')+'</a>':'')+'</nav>';
+    var ct=(snap&&snap.counts)||(d.counts)||null;   // the page's task counts (UX plan step 2: one row, in the Jobs header)
+    head+='<nav class="jjump" aria-label="Jobs parts">'+(ct?'<a href="#alltasks" data-j="f-active">In progress <b>'+ct.active+'</b></a><a href="#alltasks" data-j="f-ready">Ready <b>'+ct.ready+'</b></a>':'')+
+      '<a href="#alltasks" data-j="needs" class="jneedchip">Needs you <b>'+n.count+'</b></a>'+(live?'<a href="#jplay">Playtests <b>'+d.playtests.length+'</b></a>'+
+      '<a href="#jlanes">Running <b>'+(d.lanes||[]).reduce(function(a,l){return a+(l.active||[]).length},0)+'</b></a><a href="#jcost">'+(cs.blocked?'Spend <b class="bad">blocked</b>':'Spend to approve <b>'+wait+'</b>')+'</a>':'')+(ct?'<span class="jdone">Done <b>'+ct.done+'</b> of '+ct.total+'</span>':'')+'</nav>';
     if(live) head+='<p class="small">'+esc(d.replies_note)+'</p>';
     var body = slimHtml(n) + (live ? playHtml(d) + lanesHtml(d) + costHtml(d) :
       ['Playtests','Queued and running','Cost per run'].map(function(t){return '<div class="jpart"><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></div>'}).join(''));
@@ -176,7 +178,7 @@ var kmJobs = (function(){
     var b=ev.target.closest('[data-j]'), tb=document.getElementById('tasks');
     if(!b || !(el.contains(b) || (tb && tb.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
     var j=b.getAttribute('data-j'), K=window.kmAct;
-    if(j==='needs'){ if(window.kmBoard) window.kmBoard.filter('needyou'); var at=document.querySelector('#alltasks .filters')||document.getElementById('alltasks');   // past the epic list on phones
+    if(j==='needs' || j.slice(0,2)==='f-'){ if(window.kmBoard) window.kmBoard.filter(j==='needs'?'needyou':j.slice(2)); var at=document.querySelector('#alltasks .filters')||document.getElementById('alltasks');   // past the epic list on phones
       if(at) window.scrollTo({top:at.getBoundingClientRect().top+window.scrollY-64, behavior:'instant'}); return; }
     if(!K){ return; }
     if(j==='token') return K.askToken(refresh);

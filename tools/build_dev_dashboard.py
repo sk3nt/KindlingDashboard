@@ -173,15 +173,23 @@ def main():
         gx = [x for x in exps if re.search(rf"\b{code}\b", x["name"])]
         gate_html = ", ".join([f'<a href="#T{t["n"]}">T{t["n"]}</a> {chip(t["k"])}' for t in gates] +
                               [f'{x["e"]}' + (f' (<a href="#T{x["t"]["n"]}">T{x["t"]["n"]}</a>)' if x["t"] else " (no task yet)") for x in gx if not x["t"] or x["t"] not in gates])
-        std_rows += (f'<tr><td class="num">{esc(code)}</td><td><b>{esc(name)}</b><br><span class="small">Owner: {esc(o)}</span></td>'
-                     f'<td class="stl">{esc(w)}</td>'
-                     f'<td class="stl"><code>docs/aaa-workflow-plan.md</code> line {plan_line(code)}, section 2' + (f', detail in section {sec.group(1)}' if sec else "") + '</td>'
-                     f'<td class="stl"><span class="small">No measurement recorded; no numeric bar written yet</span></td>'
-                     f'<td><span class="stdst">Unmeasured</span></td><td class="stl"><span class="small">None recorded</span></td>'
+        src = f'docs/aaa-workflow-plan.md line {plan_line(code)}, section 2' + (f', detail in section {sec.group(1)}' if sec else "")
+        measured = ('<td class="stl"><span class="small">No measurement recorded; no numeric bar written yet</span></td>'
+                    '<td><span class="stdst">Unmeasured</span></td><td class="stl"><span class="small">None recorded</span></td>'
+                    if std_src.exists() else "")   # while nothing is measured these columns are all empty: hidden
+        std_rows += (f'<tr><td class="num">{esc(code)}</td><td><b title="Source: {esc(src)}">{esc(name)}</b><br><span class="small">Owner: {esc(o)}'
+                     f' &middot; <code>{esc(src)}</code></span></td>'
+                     f'<td class="stl">{esc(w)}</td>' + measured +
                      f'<td class="stl">{gate_html or "<span class=small>no task names it</span>"}</td></tr>')
     std_note = ("" if std_src.exists() else
                 f'<div class="blocked"><b>Unmeasured:</b> no standard has a measurement source. <code>config/standards.toml</code> '
                 f'(named by the dashboard v2 spec) does not exist, so there are no bars or checks to read; nothing here is estimated.</div>')
+    n_std = len(plan_table("S"))
+    std_head = ('<th>#</th><th>Standard</th><th>Requires</th>' +
+                ('<th>Measured vs bar</th><th>Status</th><th>Last check</th>' if std_src.exists() else '') + '<th>Gates</th>')
+    std_line = ("" if std_src.exists() else
+                f'<p class="stdline"><b>{n_std} standards, none measured:</b> no <code>config/standards.toml</code>. '
+                f'Open the table for what each requires, its source and the tasks it gates.</p>')
 
     def row(t):
         if t["est"]:  # the time and cost lead the line; the full line (who waits, basis) is the hover text
@@ -276,7 +284,9 @@ def main():
     n_est = sum(1 for t in open_tasks if t["est"])
 
     locks_html, locks_js = lock_panel()
-    jobs_snap = {"needs": jn, "snapshot_of": f"the queue at commit {commit}", "steven_token": {}}
+    jobs_snap = {"needs": jn, "snapshot_of": f"the queue at commit {commit}", "steven_token": {},
+                 "counts": {"active": counts["active"], "ready": counts["ready"],
+                            "done": counts["done"] + counts["review"], "total": total}}
     jobs_html = ('<link rel="stylesheet" href="shared/jobs.css"><section id="jobs" aria-label="Jobs"><div id="kmjobs">'
                  '<p class="jsnap">Loading Jobs...</p></div></section>')
     jobs_js = (f'<script src="shared/jobs.js"></script><script>window.kmTitleOwner=true;'
@@ -287,11 +297,13 @@ def main():
 <div class="board"><ul class="epics" role="group" aria-label="Epics">{epic_list}</ul>
 <div class="bright"><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
 <div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th><th>Actions</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div>
-<p class="small"><span class="jneed">Needs you</span> marks every item with something for you (hover it for what and why); items that are not tasks (Steven-only items, decisions, spend, held runs, blocked sources) are under <b>Decisions</b>. <span class="qpos">#3</span> is a task's position in the queue's priority order. Experiments from the workflow plan are cards under their epic. Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest shows only on a task that is asking you to play it now, and launches only the build that ask names (else the task's newest), when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p>
+<details class="howto"><summary>How this board works</summary>
+<p class="small"><span class="jneed">Needs you</span> marks every item with something for you (hover it for what and why); items that are not tasks (Steven-only items, decisions, spend, held runs, blocked sources) are under <b>Decisions</b>. <span class="qpos">#3</span> is a task's position in the queue's priority order. Experiments from the workflow plan are cards under their epic. Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic on the left; its tasks are on the right, in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest shows only on a task that is asking you to play it now, and launches only the build that ask names (else the task's newest), when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p></details>
 {f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}</section>
-<div class="counts"><div><b>{counts["active"]}</b><span>In progress</span></div><div><b>{counts["ready"]}</b><span>Ready to start</span></div><div class="steven"><b>{jn["count"]}</b><span>Need Steven</span></div><div><b>{counts["done"] + counts["review"]}</b><span>Done (of {total} tasks)</span></div></div>
-<section id="standards"><h2>Standards <span class="cnt">{len(plan_table("S"))}</span></h2><p class="small">From the workflow plan (<code>docs/aaa-workflow-plan.md</code>, section 2): every later asset is judged against them, and Steven approves each. Per standard: what it requires, where it is written, the measured value against its bar, its status (passing, failing or unmeasured), the last check, and the tasks and experiments it gates.</p>{std_note}
-<div class="tablewrap"><table class="t std"><thead><tr><th>#</th><th>Standard</th><th>Requires</th><th>Source</th><th>Measured vs bar</th><th>Status</th><th>Last check</th><th>Gates</th></tr></thead><tbody>{std_rows}</tbody></table></div></section>
+<section id="standards"><h2>Standards <span class="cnt">{n_std}</span></h2>{std_line}
+<details class="stdfold"{'' if std_line else ' open'}><summary>{'The standards table' if std_line else 'Hide the standards table'}</summary>
+<p class="small">From the workflow plan (<code>docs/aaa-workflow-plan.md</code>, section 2): every later asset is judged against them, and Steven approves each. Per standard: what it requires, where it is written (under its name; hover the name), the measured value against its bar, its status (passing, failing or unmeasured), the last check, and the tasks and experiments it gates.</p>{std_note}
+<div class="tablewrap"><table class="t std"><thead><tr>{std_head}</tr></thead><tbody>{std_rows}</tbody></table></div></details></section>
 <section id="archive"><details><summary><h2>Archive <span class="cnt">{len(done_tasks)} done</span></h2></summary>
 <div class="tablewrap"><table class="t">{thead}<tbody>{archive}</tbody></table></div></details></section>
 <p class="small">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
@@ -301,8 +313,14 @@ def main():
 #locks.strip{margin:0 0 6px;padding:0;border:0}.strip .kmv .attn{margin:0 0 4px}.strip .kmv .state{margin:0 0 2px}
 #alltasks{padding-top:6px}#tasks tr.trow{cursor:pointer}#tasks tr.trow:hover td{background:#1d6fd608}
 #tasks .xpand{border:0;background:none;cursor:pointer;padding:0 4px 0 0;font-size:12px;color:#666;transition:transform .15s}
-#tasks tr[aria-expanded=true] .xpand{transform:rotate(90deg);color:#1d6fd6}#tasks tr.detrow>td{padding:0;max-width:0;white-space:normal}#alltasks h2{margin:2px 0 8px;font-size:26px}#alltasks td.acts{white-space:nowrap}
-main#main-content{padding-top:10px}
+#tasks tr[aria-expanded=true] .xpand{transform:rotate(90deg);color:#1d6fd6}#tasks tr.detrow>td{padding:0;max-width:0;white-space:normal}#alltasks h2{margin:2px 0 8px}#alltasks td.acts{white-space:nowrap}
+main#main-content{padding:10px 24px 0;max-width:1440px;margin:0 auto;box-sizing:border-box;width:100%}
+@media(max-width:600px){main#main-content{padding:10px 14px 0}}
+main#main-content h2,#alltasks h2,#jobs .jhead h2,#archive>details>summary h2{font-size:24px;line-height:1.2}
+main#main-content table.t{font-size:14px}
+#alltasks details.howto,#standards details.stdfold{margin:8px 0}
+#alltasks details.howto>summary,#standards details.stdfold>summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;display:flex;align-items:center}
+#standards .stdline{margin:0 0 4px}
 #alltasks .board{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:16px;align-items:start}
 @media(max-width:760px){#alltasks .board{grid-template-columns:1fr}}
 #alltasks ul.epics{list-style:none;margin:0;padding:0;position:sticky;top:8px}
