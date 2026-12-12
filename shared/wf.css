@@ -436,3 +436,6 @@ a.wf-ask:hover{background:#fbd9c6}
 .wf-pend li{grid-template-columns:1fr}.wf-pend .wh{overflow-wrap:anywhere}
 .wf-qc{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px}
 .wf-tl .bar.sch{background:repeating-linear-gradient(135deg,#efe9fb 0 6px,#e2d8f7 6px 12px);border:1px dashed #7a5bc7}
+/* Game main pinned on Branches (Steven 2026-12-12) */
+.wf-br tr.wf-main td{background:#fff8f3;border-bottom:2px solid #f5c3a6}
+.wf-mainb{display:inline-block;font:800 11px/1.7 "Archivo",system-ui,sans-serif;background:#e8590c;color:#fff;border-radius:6px;padding:0 7px;vertical-align:1px}

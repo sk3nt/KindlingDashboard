@@ -956,11 +956,25 @@ def forecast(view: dict | None = None, now: datetime | None = None, past_hours: 
         if not ts or not jid:
             continue
         if e.get("type") == "job.started":
-            started[jid] = (ts, (e.get("payload") or {}).get("lane") or "runner")
+            started[jid] = (ts, e.get("payload") or {}, e.get("step"))
         elif e.get("type") == "job.finished" and jid in started and ts >= cut:
-            st, lane = started[jid]
-            past.append({"agent": "job runner", "resource": f"runner: {lane}", "what": e.get("step") or "job",
-                         "start": _iso(st), "end": _iso(ts), "ok": (e.get("payload") or {}).get("status") == "ok"})
+            st, sp, step = started[jid]
+            fp = e.get("payload") or {}
+            if sp.get("session"):                              # tools/job.py: the owner's lane, no lock
+                past.append({"agent": sp.get("by") or "unknown", "resource": "no lock", "what": _plain(sp.get("title") or "")[:200],
+                             "start": _iso(st), "end": _iso(ts), "ok": fp.get("status") == "ok",
+                             "outcome": {"ok": "finished ok", "blocked": "blocked"}.get(fp.get("status"), "failed")})
+                continue
+            past.append({"agent": "job runner", "resource": f"runner: {sp.get('lane') or 'runner'}", "what": step or "job",
+                         "start": _iso(st), "end": _iso(ts), "ok": fp.get("status") == "ok"})
+    for sj in open_session_jobs():                              # tools/job.py jobs: running in their owner's lane, no lock
+        since = _ts(sj["start"]) or now
+        est = sj.get("est_min")
+        end = since + timedelta(minutes=est) if est is not None else None
+        over = end is not None and end < now
+        items.append({"agent": sj["by"], "resource": "no lock", "what": sj["what"], "state": "running",
+                      "start": _iso(since), "end": _iso(max(end, now) if end else None), "est_end": _iso(end), "est_min": est,
+                      "over_min": round((now - end).total_seconds() / 60) if over else 0, "job": False, "session": True, "place": 0})
     ends = [(i, _ts(x["end"])) for i, x in enumerate(items) if x["end"] and x["over_min"] == 0]
     nxt = min(ends, key=lambda p: p[1])[0] if ends else None
     local = now.astimezone()
@@ -1064,6 +1078,28 @@ def _latest_playtest(repo: Path, task: str, launches: list, scores: dict, newest
     return None
 
 
+def _main_row(game: Path, gm: str, rows: list) -> dict | None:
+    """Game main, pinned first on the Branches page (Steven 2026-12-12: "list main at the very top"): its head commit,
+    subject and age, ahead and behind origin/main, and the game checkout's newest build, latest playtest and ask."""
+    if not gm:
+        return None
+    g = next((r for r in rows if r["repo"] == "game"), None)
+    row = {"repo": "game", "branch": "main", "is_main": True, "head": gm[:9],
+           "head_time": _git(game, "log", "-1", "--format=%cI", gm), "head_subject": _git(game, "log", "-1", "--format=%s", gm)[:120],
+           "path": str(game)}
+    ob = _git(game, "rev-list", "--left-right", "--count", "main...origin/main")
+    if ob:
+        a, b = (int(x) for x in ob.split())
+        row.update(origin_ahead=a, origin_behind=b)
+    else:
+        row.update(origin_ahead=None, origin_behind=None)
+    row["same_as_checkout"] = bool(g and g["branch"] == "main")
+    row["checkout_on"] = g["branch"] if g else ""
+    for k in ("build", "builds", "playtest", "ask_task", "ask_task_other_build", "task"):
+        row[k] = g.get(k) if g else None
+    return row
+
+
 def branches(now: float | None = None, force: bool = False) -> dict:
     import time
     now = now or time.time()
@@ -1090,53 +1126,65 @@ def branches(now: float | None = None, force: bool = False) -> dict:
                 repos.append((f"copies/{d.name}", d))
             else:
                 skipped.append(d.name)
+    def one(label, repo):
+            head = _git(repo, "rev-parse", "HEAD")
+            if not head:
+                skipped.append(label)
+                return None
+            br = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+            row = {"repo": label, "path": str(repo), "branch": br if br and br != "HEAD" else "", "head": head[:9],
+                   "head_time": _git(repo, "log", "-1", "--format=%cI", "HEAD"), "head_subject": _git(repo, "log", "-1", "--format=%s", "HEAD")[:120]}
+            ab = _git(repo, "rev-list", "--left-right", "--count", f"HEAD...{gm}") if gm else ""
+            if ab:
+                a, b = (int(x) for x in ab.split())
+                row.update(ahead=a, behind=b, merged=(a == 0))
+            else:
+                row.update(ahead=None, behind=None, merged=None)
+            row["task"] = _branch_task(row["branch"], label.split("/", 1)[1] if label.startswith("copies/") else "", tasks, bodies)
+            bld, nb = _newest_build(repo)
+            row["builds"] = nb
+            if bld:
+                name = Path(bld["folder"]).name
+                m = re.search(r"\b([0-9a-f]{7,10})\b", name)
+                commit = m.group(1) if m and _git(repo, "rev-parse", "--verify", "--quiet", m.group(1) + "^{commit}") else ""
+                built = datetime.fromtimestamp(bld["mtime"]).astimezone()
+                ht = _ts(row["head_time"])
+                if commit:
+                    full = _git(repo, "rev-parse", commit)
+                    moved = int(_git(repo, "rev-list", "--count", f"{full}..HEAD") or 0) if full != head else 0
+                    stale, why = moved > 0, (f"the branch head is {moved} commit{'s' if moved != 1 else ''} past this build" if moved else "built from the branch head")
+                else:
+                    stale = bool(ht and ht > built)
+                    why = ("the branch head was committed after this build" if stale else
+                           "built after the branch head was committed (commit not recorded)")
+                try:
+                    rel = str(Path(bld["folder"]).relative_to(repo if label == "game" else jobview.shared_root()))
+                except ValueError:
+                    rel = str(Path(bld["folder"]))
+                row["build"] = {"folder": str(bld["folder"]), "where": rel, "exe": Path(bld["exe"]).name, "built": built.isoformat(timespec="minutes"),
+                                "commit": commit, "stale": stale, "why": why}
+                row["ask_task"] = asks.get(str(bld["folder"]).lower())
+            else:
+                row["build"], row["ask_task"] = None, None
+            if not row["ask_task"] and row["task"] and ("task:" + row["task"]) in asks:
+                row["ask_task_other_build"] = row["task"]
+            row["playtest"] = _latest_playtest(repo, row["task"] or "", launches, scores, row["build"]["folder"] if row["build"] else None)
+            return row
+
     rows = []
     for label, repo in repos:
-        head = _git(repo, "rev-parse", "HEAD")
-        if not head:
-            skipped.append(label)
+        try:
+            row = one(label, repo)
+        except (OSError, ValueError) as exc:                # removed while being read (worktree clean-up): skip it
+            sources.append(_src(label, repo, False, f"skipped, unreadable mid-scan: {type(exc).__name__}"))
             continue
-        br = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
-        row = {"repo": label, "path": str(repo), "branch": br if br and br != "HEAD" else "", "head": head[:9],
-               "head_time": _git(repo, "log", "-1", "--format=%cI", "HEAD"), "head_subject": _git(repo, "log", "-1", "--format=%s", "HEAD")[:120]}
-        ab = _git(repo, "rev-list", "--left-right", "--count", f"HEAD...{gm}") if gm else ""
-        if ab:
-            a, b = (int(x) for x in ab.split())
-            row.update(ahead=a, behind=b, merged=(a == 0))
-        else:
-            row.update(ahead=None, behind=None, merged=None)
-        row["task"] = _branch_task(row["branch"], label.split("/", 1)[1] if label.startswith("copies/") else "", tasks, bodies)
-        bld, nb = _newest_build(repo)
-        row["builds"] = nb
-        if bld:
-            name = Path(bld["folder"]).name
-            m = re.search(r"\b([0-9a-f]{7,10})\b", name)
-            commit = m.group(1) if m and _git(repo, "rev-parse", "--verify", "--quiet", m.group(1) + "^{commit}") else ""
-            built = datetime.fromtimestamp(bld["mtime"]).astimezone()
-            ht = _ts(row["head_time"])
-            if commit:
-                full = _git(repo, "rev-parse", commit)
-                moved = int(_git(repo, "rev-list", "--count", f"{full}..HEAD") or 0) if full != head else 0
-                stale, why = moved > 0, (f"the branch head is {moved} commit{'s' if moved != 1 else ''} past this build" if moved else "built from the branch head")
-            else:
-                stale = bool(ht and ht > built)
-                why = ("the branch head was committed after this build" if stale else
-                       "built after the branch head was committed (commit not recorded)")
-            try:
-                rel = str(Path(bld["folder"]).relative_to(repo if label == "game" else jobview.shared_root()))
-            except ValueError:
-                rel = str(Path(bld["folder"]))
-            row["build"] = {"folder": str(bld["folder"]), "where": rel, "exe": Path(bld["exe"]).name, "built": built.isoformat(timespec="minutes"),
-                            "commit": commit, "stale": stale, "why": why}
-            row["ask_task"] = asks.get(str(bld["folder"]).lower())
-        else:
-            row["build"], row["ask_task"] = None, None
-        if not row["ask_task"] and row["task"] and ("task:" + row["task"]) in asks:
-            row["ask_task_other_build"] = row["task"]
-        row["playtest"] = _latest_playtest(repo, row["task"] or "", launches, scores, row["build"]["folder"] if row["build"] else None)
-        rows.append(row)
+        if row:
+            rows.append(row)
     rows.sort(key=lambda r: (r["repo"] != "game", -(datetime.fromisoformat(r["build"]["built"]).timestamp() if r["build"] else 0)))
-    data = {"rows": rows, "game_main": gm[:9], "not_git": skipped, "sources": sources,
+    data_main = _main_row(game, gm, rows)
+    if data_main and data_main.get("same_as_checkout"):
+        rows = [r for r in rows if r["repo"] != "game"]          # shown once, pinned as main
+    data = {"rows": rows, "main": data_main, "game_main": gm[:9], "not_git": skipped, "sources": sources,
             "at": datetime.now().astimezone().isoformat(timespec="seconds")}
     _BR_CACHE.update(at=now, data=data)
     return data
@@ -1271,7 +1319,10 @@ def completed(limit: int = 30) -> dict:
         a, z = _ts(st.get("ts")), _ts(e.get("ts"))
         status = p.get("status") or ("cancelled" if t == "job.cancelled" else "unknown")
         reason = p.get("blocked_reason") or p.get("reason") or ""
-        if jid in retried:
+        sess = bool(p.get("session") or sp.get("session"))
+        if sess and p.get("next"):
+            nxt = {"tag": "task", "text": "next: " + _plain(p["next"])[:200]}
+        elif jid in retried:
             nxt = {"tag": "rerun", "text": f"failed, re-run queued (job {str(retried[jid])[:8]})"}
         elif jid in todo_open and todo_open[jid] not in closed:
             nxt = {"tag": "decision", "text": "needs Steven's decision", "link": "#/decisions"}
@@ -1281,8 +1332,13 @@ def completed(limit: int = 30) -> dict:
             nxt = {"tag": "blocked", "text": "blocked on: " + (_plain(reason)[:160] or "the reason is not recorded")}
         else:
             nxt = {"tag": "none", "text": "next step not recorded"}
-        items.append({"kind": "job", "job": jid[:8], "what": sp.get("title") or e.get("step") or "job", "step": e.get("step") or "",
-                      "by": "job runner", "resource": f"{p.get('lane') or sp.get('lane') or e.get('project') or 'runner'} lane",
+        if sess and p.get("result") == "failed":
+            status = "failed"
+        items.append({"kind": "session" if sess else "job", "job": jid[:10] if sess else jid[:8],
+                      "what": sp.get("title") or p.get("title") or e.get("step") or "job", "step": e.get("step") or "",
+                      "task": sp.get("task") or p.get("task"),
+                      "by": (sp.get("by") or p.get("by") or "unknown") if sess else "job runner",
+                      "resource": "no lock (session job)" if sess else f"{p.get('lane') or sp.get('lane') or e.get('project') or 'runner'} lane",
                       "ended": e.get("ts"), "took_s": round((z - a).total_seconds()) if a and z else None,
                       "status": status, "reason": _plain(reason)[:200], "evidence": p.get("evidence_path") or "", "next": nxt})
         if len(items) >= limit:
@@ -1428,6 +1484,28 @@ def _planned_runs(tasks: list, bodies: dict, now: datetime) -> list:
     return items
 
 
+def open_session_jobs(ev: list | None = None) -> list:
+    """Session jobs (tools/job.py) started and not finished: by, what, task, start, est_min."""
+    ev = ev if ev is not None else _read_events([])
+    started, done = {}, set()
+    for e in ev:
+        p = e.get("payload") or {}
+        if p.get("session") is not True or not e.get("job_id"):
+            continue
+        if e.get("type") == "job.started":
+            started[e["job_id"]] = e
+        elif e.get("type") == "job.finished":
+            done.add(e["job_id"])
+    out = []
+    for j, e in started.items():
+        if j in done:
+            continue
+        p = e.get("payload") or {}
+        out.append({"job": j, "by": p.get("by") or "unknown", "what": _plain(p.get("title") or "")[:240],
+                    "task": p.get("task"), "start": e.get("ts"), "est_min": p.get("est_min")})
+    return out
+
+
 def pending(view: dict | None = None, now: datetime | None = None, needs_cards: list | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     sources: list = []
@@ -1450,6 +1528,13 @@ def pending(view: dict | None = None, now: datetime | None = None, needs_cards: 
                           "owner": w.get("by") or "unknown", "state": "ready",
                           "detail": f"waiting for the {r['name']} lock, {i + 1} in line", "est_min": w.get("est_min"),
                           "source": "the shared locks"})
+    for sj in open_session_jobs():
+        st0 = _ts(sj["start"])
+        old = st0 and (now - st0) > timedelta(hours=12)
+        items.append({"what": sj["what"] or "no description", "task": int(sj["task"]) if str(sj.get("task") or "").isdigit() else None,
+                      "owner": sj["by"], "state": "running",
+                      "detail": "session job, no lock" + (f"; started {round((now - st0).total_seconds() / 3600)} h ago and no finish recorded" if old else ""),
+                      "est_min": sj["est_min"], "start": sj["start"], "source": "tools/job.py"})
     for l in view.get("lanes", []) or []:
         for j in l.get("active") or []:
             st = "running" if j.get("state") == "running" else "ready"

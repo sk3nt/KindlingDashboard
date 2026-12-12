@@ -424,8 +424,11 @@ def test_branches_from_git_and_builds_folders(dash, monkeypatch):
     monkeypatch.setattr(jobs, "playtests", lambda sources=None: [{"task": 5, "build": {"exe": str(bf / "Try.exe")}}])
     d = jobs.branches(force=True)
     rows = {r["repo"]: r for r in d["rows"]}
-    g = rows["game"]
-    assert g["branch"] == "main" and g["merged"] and g["build"]["commit"] == first and g["build"]["stale"]
+    assert "game" not in rows                                   # pinned once, as main (Steven 2026-12-12)
+    g = d["main"]
+    assert g["is_main"] and g["branch"] == "main" and g["same_as_checkout"] and g["head_subject"] == "two"
+    assert g["origin_ahead"] is None                           # no origin in this test repo: said, not guessed
+    assert g["build"]["commit"] == first and g["build"]["stale"]
     assert "1 commit past" in g["build"]["why"]
     r1 = rows["copies/c1"]
     assert r1["branch"] == "x/5-thing" and r1["ahead"] == 2 and r1["behind"] == 0 and not r1["merged"] and r1["task"] == "5"
@@ -572,3 +575,24 @@ def test_pending_work_states_from_records_only(dash, monkeypatch):
     assert any(x["state"] == "waiting_steven" and x["what"] == "Pick a sky" for x in p["items"])
     order = [x["state"] for x in p["items"]]
     assert order.index("running") < order.index("ready") < order.index("scheduled") < order.index("waiting_steven") < order.index("blocked")
+
+
+def test_session_jobs_run_in_lanes_then_show_with_next_step(dash):
+    now = datetime.now(timezone.utc)
+    def at(m): return (now - timedelta(minutes=m)).isoformat(timespec="seconds")
+    def e(t, jid, m, **p):
+        return json.dumps({"type": t, "job_id": jid, "ts": at(m), "stream": "session", "payload": dict(p, session=True)})
+    dash["events"].write_text("\n".join([
+        e("job.started", "s-a", 30, title="remove nine dead-end worktrees", by="coordinator", task="93", est_min=45),
+        e("job.started", "s-b", 20, title="audit the queue", by="coordinator"),
+        e("job.finished", "s-b", 5, status="error", result="failed", next="re-run after the merge", by="coordinator"),
+        e("job.started", "s-c", 15, title="report build", by="tor"),
+        e("job.finished", "s-c", 10, status="ok", by="tor"),
+    ]) + "\n", encoding="utf-8")
+    run = [i for i in jobs.forecast(view={"resources": []})["items"] if i.get("session")]
+    assert len(run) == 1 and run[0]["agent"] == "coordinator" and run[0]["resource"] == "no lock" and run[0]["est_min"] == 45
+    pend = [x for x in jobs.pending(view={"resources": [], "lanes": []})["items"] if x["source"] == "tools/job.py"]
+    assert len(pend) == 1 and pend[0]["state"] == "running" and pend[0]["task"] == 93
+    done = {i["job"]: i for i in jobs.completed()["items"] if i["kind"] == "session"}
+    assert done["s-b"]["status"] == "failed" and done["s-b"]["next"]["text"] == "next: re-run after the merge"
+    assert done["s-c"]["next"]["tag"] == "done" and done["s-c"]["by"] == "tor" and done["s-c"]["resource"].startswith("no lock")

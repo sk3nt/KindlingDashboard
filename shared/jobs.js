@@ -334,7 +334,7 @@ var kmJobs = (function(){
   // Queued and running page (Steven 2026-12-12): "above the swimlanes the queue", then "show timeline and forecast of
   // when which job will be done next, make swimlanes for each agent". The forecast is the server's (jobs.forecast):
   // lock queue order replayed with lock.py's own rules and each run's --est-min; no estimate means unknown, never a guess.
-  var RES_C={'gpu':'#257de0','unity-work':'#00b894','gaea':'#6a4ce2','main-merge':'#ee7fac','generators':'#008a17'};
+  var RES_C={'no lock':'#c27c0e','gpu':'#257de0','unity-work':'#00b894','gaea':'#6a4ce2','main-merge':'#ee7fac','generators':'#008a17'};
   function resC(n){ return RES_C[n]||'#8a8f98'; }
   function tOf(iso){ var d=iso?new Date(iso):null; return d&&!isNaN(d)?d:null; }
   function qTableHtml(F, d){
@@ -425,10 +425,12 @@ var kmJobs = (function(){
   function brBehind(r){ var c=r.behind>=100?' far':r.behind>=20?' warn':''; return '<span class="bh'+c+'">'+r.behind+' behind</span>'; }
   function brRow(r){
     var b=r.build, rel;
-    if(r.ahead==null) rel='<span class="jna">not from game main\'s history</span>';
+    if(r.is_main) rel=(r.origin_ahead==null?'<span class="jna">origin/main not found</span>':
+      '<span class="bh'+(r.origin_ahead?' warn':'')+'">'+r.origin_ahead+' ahead of origin</span> <span class="small">'+(r.origin_ahead?'not pushed':'pushed')+(r.origin_behind?' · '+r.origin_behind+' behind origin':'')+'</span>');
+    else if(r.ahead==null) rel='<span class="jna">not from game main\'s history</span>';
     else rel=brBehind(r)+' <span class="small">'+r.ahead+' ahead · '+(r.merged?'merged':'not merged')+'</span>';
-    var h='<tr data-repo="'+esc(r.repo)+'"'+(b?'':' class="nob"')+'><td><b class="mono">'+esc(brName(r))+'</b><br><span class="small">'+esc(r.repo)+'</span>'+
-      (r.task?'<br><a href="#T'+esc(r.task)+'" class="small">Task '+esc(r.task)+'</a>':'<br><span class="small jna">task not named in the queue</span>')+'</td>'+
+    var h='<tr data-repo="'+esc(r.repo)+(r.is_main?'" class="wf-main"':'"'+(b?'':' class="nob"'))+'><td>'+(r.is_main?'<span class="wf-mainb">main</span> ':'')+'<b class="mono">'+esc(brName(r))+'</b><br><span class="small">'+esc(r.repo)+(r.is_main&&!r.same_as_checkout?' · the checkout is on '+esc(r.checkout_on||'another branch'):'')+'</span>'+
+      (r.is_main?'<br><span class="small">game main</span>':r.task?'<br><a href="#T'+esc(r.task)+'" class="small">Task '+esc(r.task)+'</a>':'<br><span class="small jna">task not named in the queue</span>')+'</td>'+
       '<td class="wf-brrel">'+rel+'</td>'+
       '<td><span class="mono" title="'+esc(r.head_subject)+'">'+esc(r.head)+'</span><br><span class="small">'+esc(ago(r.head_time))+'</span><br><span class="small">'+esc(clip(r.head_subject||'',90))+'</span></td>';
     if(!b) h+='<td><span class="jna">no build</span></td>';
@@ -459,20 +461,21 @@ var kmJobs = (function(){
     var S=brSplit();
     h+=' <span class="cnt">'+S.work.length+' with work</span></h3><p class="small">Every game checkout on this PC: the game itself and each Kindling copy, latest commit first. Behind and ahead are counted against game main '+esc(BR.game_main)+' (amber from 20 behind, red from 100). A build is the newest player in the checkout\'s Builds folder. Latest playtest: the newest Play of a build in that checkout, with its Fun and Look if scored afterwards, from logs/events.jsonl. <b>Ask</b> marks a build a task asks you to play now; Play is only on its ask card on Playtests.</p>';
     var head='<div class="wf-qt-wrap"><table class="wf-qt wf-br"><thead><tr><th>Branch</th><th>Against main</th><th>Head</th><th>Newest build</th><th>Latest playtest</th></tr></thead><tbody>';
-    h+=head+S.work.map(brRow).join('')+'</tbody></table></div>';
+    h+=head+(BR.main?brRow(BR.main):'')+S.work.map(brRow).join('')+'</tbody></table></div>';
     if(S.done.length) h+='<details class="wf-bm"><summary class="small">'+S.done.length+' merged, nothing ahead</summary>'+head+S.done.map(brRow).join('')+'</tbody></table></div></details>';
     if(S.other.length) h+='<details class="wf-bm"><summary class="small">'+S.other.length+' not from game main\'s history ('+esc(S.other.map(function(r){ return r.repo; }).join(', '))+')</summary>'+head+S.other.map(brRow).join('')+'</tbody></table></div></details>';
     if(BR.not_git&&BR.not_git.length) h+='<p class="small jsrc">Not git checkouts, so not listed: '+esc(BR.not_git.join(', '))+'.</p>';
     return h+'<p class="small jsrc">From git and the Builds folders, read '+esc(hm(BR.at))+' (refreshed every 2 min while this page or Playtests is open). Builds carry no commit stamp: a folder named for a commit (main-d5b4fc1) counts as one; otherwise a build is stale when the branch head was committed after it was built.</p></section>';
   }
   // Playtests: a short version, the branches a playtest asks for, and a link to the Branches page.
+  function brAll(){ return (BR&&BR.main?[BR.main]:[]).concat((BR&&BR.rows)||[]); }
   function brShortHtml(){
     var h='<section class="wf-card" id="jbrshort" data-pg="playtests"><h3>Branches and builds</h3>';
     if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
     if(!BR||BR.error) return h+'<p class="small">'+(BR?'Blocked: '+esc(BR.error):'Reading git…')+' <a href="#/branches">Branches</a></p></section>';
-    var S=brSplit(), asked=(BR.rows||[]).filter(function(r){ return r.ask_task; }), stale=S.work.filter(function(r){ return r.build&&r.build.stale; }).length;
-    var played=(BR.rows||[]).filter(function(r){ return r.playtest; }).sort(function(a,b){ return (tOf(b.playtest.played)||0)-(tOf(a.playtest.played)||0); });
-    h+='<p class="small">'+S.work.length+' branches with work not in main; '+stale+' of them have a stale newest build. '+played.length+' of '+(BR.rows||[]).length+' checkouts have a recorded playtest; the rest were never playtested. <a href="#/branches"><b>All branches and their builds</b></a></p>';
+    var S=brSplit(), asked=brAll().filter(function(r){ return r.ask_task; }), stale=S.work.filter(function(r){ return r.build&&r.build.stale; }).length;
+    var played=brAll().filter(function(r){ return r.playtest; }).sort(function(a,b){ return (tOf(b.playtest.played)||0)-(tOf(a.playtest.played)||0); });
+    h+='<p class="small">'+S.work.length+' branches with work not in main; '+stale+' of them have a stale newest build. '+played.length+' of '+brAll().length+' checkouts have a recorded playtest; the rest were never playtested. <a href="#/branches"><b>All branches and their builds</b></a></p>';
     if(played.length) h+='<p class="small">Latest playtests:</p><ul class="wf-bl">'+played.slice(0,3).map(function(r){ var t=r.playtest;
       return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span>'+(r.ask_task?'<span class="wf-ask">Ask</span>':'<span></span>')+'<span class="small">'+esc(r.repo)+' · '+esc(hm(t.played))+(t.task?' · task '+esc(t.task):'')+' · '+(t.score?'Fun '+esc(t.score.fun)+', Look '+esc(t.score.look):'not scored')+'</span></a></li>'; }).join('')+'</ul>';
     if(asked.length) h+='<p class="small">Asked now:</p><ul class="wf-bl">'+asked.map(function(r){ return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span><span class="wf-ask">Ask · task '+esc(r.ask_task)+'</span><span class="small">'+esc(r.repo)+(r.build?' · build '+(r.build.stale?'stale':'current'):' · no build')+' · '+(r.playtest?'last played '+esc(hm(r.playtest.played)):'never playtested')+'</span></a></li>'; }).join('')+'</ul>';
@@ -484,14 +487,14 @@ var kmJobs = (function(){
   function dur(s){ if(s==null) return 'duration not recorded'; return s<90?s+' s':s<5400?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h'; }
   function completedHtml(C){
     var h='<section class="wf-card" id="jdone" data-pg="queue"><h3>Recent activity <span class="cnt">'+C.items.length+'</span></h3>';
-    h+='<p class="small">Completed lock runs and runner jobs, newest first, with their outcome and next step. '+esc(C.lock_note)+(C.history&&C.history.since?' It began '+esc(hm(C.history.since))+'.':'')+'</p>';
+    h+='<p class="small">Completed lock runs, session jobs (tools/job.py) and runner jobs, newest first, with their outcome and next step. '+esc(C.lock_note)+(C.history&&C.history.since?' It began '+esc(hm(C.history.since))+'.':'')+'</p>';
     if(!C.items.length) return h+'<p class="small">No job has finished yet.</p></section>';
     var last=tOf(C.items[0].ended); if(last && Date.now()-last>7*864e5) h+='<p class="small"><b>The newest finished job is from '+esc(hm(C.items[0].ended))+'</b>: the job runner has not run anything since.</p>';
     h+='<ul class="wf-done">'+C.items.map(function(x){
       var st=x.status==='ok'?'<span class="wf-pill fr">ok</span>':'<span class="wf-pill '+(x.status==='cancelled'||x.status==='released'?'':'bad')+'">'+esc(x.status)+'</span>';
       var nx=x.next.link?'<a class="nx t-'+esc(x.next.tag)+'" href="'+esc(x.next.link)+'">'+esc(x.next.text)+'</a>':'<span class="nx t-'+esc(x.next.tag)+'">'+esc(x.next.text)+'</span>';
       return '<li><div class="w"><b>'+esc(x.what)+'</b> <span class="small mono">'+esc(x.job)+'</span></div>'+
-        '<div class="small">'+esc(x.by)+' · '+esc(x.resource)+' · ended '+esc(hm(x.ended))+' · '+(x.kind==='lock'?'held ':'took ')+esc(dur(x.took_s))+(x.kind==='lock'&&x.waited_s!=null?' after waiting '+esc(dur(x.waited_s)):'')+(x.reason?' · '+esc(x.reason):'')+'</div>'+
+        '<div class="small">'+esc(x.by)+(x.task?' · task '+esc(x.task):'')+' · '+esc(x.resource)+' · ended '+esc(hm(x.ended))+' · '+(x.kind==='lock'?'held ':'took ')+esc(dur(x.took_s))+(x.kind==='lock'&&x.waited_s!=null?' after waiting '+esc(dur(x.waited_s)):'')+(x.reason?' · '+esc(x.reason):'')+'</div>'+
         '<div>'+st+' <span class="small">Next:</span> '+nx+'</div></li>'; }).join('')+'</ul>';
     return h+'<p class="small jsrc">From logs/events.jsonl: lock.released, lock.reaped and lock.release_failed (task 116), and job.finished and job.cancelled with job.started for the duration. Next steps: for a lock run naming a task, that task\'s queue record (awaiting acceptance, Steven\'s decision, sent back, done); for jobs, re-queues (retry_of), watcher to-dos and the job\'s status; exit 0 with no task reads done. Where none of those says, it reads "next step not recorded".</p></section>';
   }
