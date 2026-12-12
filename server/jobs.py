@@ -708,3 +708,80 @@ def metrics(view: dict | None = None, now: datetime | None = None) -> dict:
             "times": {"queue_wait_s": _spread(waits), "run_s": _spread(run_s),
                       "first": dated[0] if dated else None, "last": dated[-1] if dated else None},
             "sources": srcs}
+
+
+# --- Forecast (Steven 2026-12-12: "show timeline and forecast of when which job will be done next, make swimlanes for
+# each agent", then "above the swimlanes the queue") ----------------------------------------------------------------
+# Each lock is a line: the holder ends at its start + --est-min (now, if it is already over: it ends no earlier than
+# now, and nobody knows how much later); then the waiters take it one after another, in the order lock.py would give
+# it at that moment (kindling.locks.order: starve cap, priority, join order), each for its own --est-min. A run with no
+# estimate ends at an unknown time, and everything after it on that lock starts at an unknown time: nothing is guessed.
+# Past bars are the job runner's jobs (job.started / job.finished); lock holds are not logged, so they have no past.
+LANE_DAY_END, LANE_HARD_STOP = 18, 22      # the day lane ends at 18:00; the late-evening lane stops hard at 22:00
+
+
+def _iso(t):
+    return t.isoformat(timespec="seconds") if t else None
+
+
+def forecast(view: dict | None = None, now: datetime | None = None, past_hours: float = 3.0) -> dict:
+    from kindling import locks as L
+    now = now or datetime.now(timezone.utc)
+    view = view if view is not None else jobview.payload()
+    items = []
+    for r in view.get("resources", []):
+        name, t, known, floor = r["name"], now, True, False     # floor: the holder is over its estimate, so later times are earliest-possible
+        if r.get("held"):
+            since = _ts(r.get("since")) or now
+            est = r.get("est_min")
+            end = since + timedelta(minutes=est) if est is not None else None
+            over = end is not None and end < now
+            items.append({"agent": r.get("by") or "unknown", "resource": name, "what": r.get("why") or "", "state": "running",
+                          "start": _iso(since), "end": _iso(max(end, now) if end else None), "est_end": _iso(end),
+                          "est_min": est, "over_min": round((now - end).total_seconds() / 60) if over else 0,
+                          "job": bool(r.get("job")), "place": 0})
+            if end is None:
+                known = False
+            else:
+                t, floor = max(end, now), over
+        rest = [dict(w, _k=i) for i, w in enumerate(sorted((r.get("queue") or r.get("waiters") or []), key=lambda w: str(w.get("enqueued") or "")))]
+        place = 0
+        while rest:
+            place += 1
+            nxt = L.order(rest, now=t if known else now)[0]
+            rest = [w for w in rest if w["_k"] != nxt["_k"]]
+            est = nxt.get("est_min")
+            start = t if known else None
+            end = start + timedelta(minutes=est) if (start is not None and est is not None) else None
+            items.append({"agent": nxt.get("by") or "unknown", "resource": name, "what": nxt.get("why") or "", "state": "queued",
+                          "start": _iso(start), "end": _iso(end), "est_end": _iso(end), "est_min": est, "over_min": 0,
+                          "enqueued": nxt.get("enqueued"), "priority": bool(nxt.get("priority")), "order_why": nxt.get("order_why", ""),
+                          "job": bool(nxt.get("job")), "place": place, "earliest": floor})
+            if end is None:
+                known = False
+            else:
+                t = end
+    srcs: list = []
+    past, started = [], {}
+    cut = now - timedelta(hours=past_hours)
+    for e in _read_events(srcs):
+        ts, jid = _ts(e.get("ts")), e.get("job_id")
+        if not ts or not jid:
+            continue
+        if e.get("type") == "job.started":
+            started[jid] = (ts, (e.get("payload") or {}).get("lane") or "runner")
+        elif e.get("type") == "job.finished" and jid in started and ts >= cut:
+            st, lane = started[jid]
+            past.append({"agent": "job runner", "resource": f"runner: {lane}", "what": e.get("step") or "job",
+                         "start": _iso(st), "end": _iso(ts), "ok": (e.get("payload") or {}).get("status") == "ok"})
+    ends = [(i, _ts(x["end"])) for i, x in enumerate(items) if x["end"] and x["over_min"] == 0]
+    nxt = min(ends, key=lambda p: p[1])[0] if ends else None
+    local = now.astimezone()
+    day_end = local.replace(hour=LANE_DAY_END, minute=0, second=0, microsecond=0)
+    stop = local.replace(hour=LANE_HARD_STOP, minute=0, second=0, microsecond=0)
+    for x in items:
+        e = _ts(x["end"])
+        x["past_stop"] = bool(e and e > stop)
+        x["end_unknown"] = x["end"] is None
+    return {"at": _iso(now), "items": items, "past": past, "next": nxt, "past_hours": past_hours,
+            "day_end": _iso(day_end), "hard_stop": _iso(stop), "sources": srcs}

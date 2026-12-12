@@ -375,3 +375,28 @@ def test_metrics_from_locks_and_runner_events_only(dash):
     assert m["times"]["queue_wait_s"] == {"n": 1, "min": 10.0, "median": 10.0, "max": 10.0}
     assert m["times"]["run_s"]["n"] == 2 and m["times"]["run_s"]["max"] == 60.0
     assert m["board"] == {"ready": 1, "review": 1}
+
+
+def test_forecast_follows_lock_order_and_never_guesses(dash):
+    now = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+    iso = lambda m: (now + timedelta(minutes=m)).isoformat()
+    view = {"resources": [
+        {"name": "gpu", "held": True, "by": "ivar", "why": "anim gym", "since": iso(-10), "est_min": 20,
+         "queue": [{"by": "rasmus", "why": "stills", "est_min": 10, "enqueued": iso(-5)},
+                   {"by": "alva", "why": "gate", "enqueued": iso(-3)},
+                   {"by": "tilda", "why": "after", "est_min": 5, "enqueued": iso(-1)},
+                   {"by": "old", "why": "starved", "est_min": 40, "enqueued": iso(-45)}]},
+        {"name": "unity-work", "held": True, "by": "worldfix", "since": iso(-30), "est_min": 15,
+         "queue": [{"by": "steven", "why": "playtest", "est_min": 15, "enqueued": iso(-2)}]},
+        {"name": "gaea", "held": False, "queue": []}]}
+    f = jobs.forecast(view, now=now)
+    gpu = [x for x in f["items"] if x["resource"] == "gpu"]
+    assert [x["agent"] for x in gpu] == ["ivar", "old", "rasmus", "alva", "tilda"]    # the starve cap puts "old" first
+    assert gpu[0]["end"] == iso(10) and gpu[1]["start"] == iso(10) and gpu[1]["end"] == iso(50)
+    assert gpu[3]["start"] == iso(60) and gpu[3]["end"] is None                       # no estimate: end unknown
+    assert gpu[4]["start"] is None and gpu[4]["end"] is None                          # after an unknown: start unknown
+    uw = [x for x in f["items"] if x["resource"] == "unity-work"][0]
+    assert uw["over_min"] == 15 and uw["end"] == iso(0)                               # overrunning: ends no earlier than now
+    after = [x for x in f["items"] if x["resource"] == "unity-work"][1]
+    assert after["start"] == iso(0) and after["earliest"] and not gpu[1]["earliest"]  # behind an overrun: earliest possible
+    assert f["items"][f["next"]]["agent"] == "ivar"                                   # the overrun one has no known end

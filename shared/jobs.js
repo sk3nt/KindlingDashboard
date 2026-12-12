@@ -264,6 +264,78 @@ var kmJobs = (function(){
       return '<div><p class="wf-mh">'+x[0]+' <span class="small">'+x[1]+(v?', '+v.n+' jobs':'')+'</span></p>'+(v?'<dl><dt>Min</dt><dd>'+dur(v.min)+'</dd><dt>Median</dt><dd>'+dur(v.median)+'</dd><dt>Max</dt><dd>'+dur(v.max)+'</dd></dl>':'<p class="small">No pairs of events to time.</p>')+'</div>'; }).join('')+
       '</div><p class="small jsrc">Runner jobs '+esc(span)+', from logs/events.jsonl. No lock history is logged, so lock waits and holds are not timed.</p></section>';
   }
+  // Queued and running page (Steven 2026-12-12): "above the swimlanes the queue", then "show timeline and forecast of
+  // when which job will be done next, make swimlanes for each agent". The forecast is the server's (jobs.forecast):
+  // lock queue order replayed with lock.py's own rules and each run's --est-min; no estimate means unknown, never a guess.
+  var RES_C={'gpu':'#257de0','unity-work':'#00b894','gaea':'#6a4ce2','main-merge':'#ee7fac','generators':'#008a17'};
+  function resC(n){ return RES_C[n]||'#8a8f98'; }
+  function tOf(iso){ var d=iso?new Date(iso):null; return d&&!isNaN(d)?d:null; }
+  function qTableHtml(F, d){
+    var Q=F.items.filter(function(x){ return x.state==='queued'; }).sort(function(a,b){ var A=tOf(a.start),B=tOf(b.start); return (A?A:9e15)-(B?B:9e15); });
+    var nx=F.next!=null?F.items[F.next]:null, h='<section class="wf-card" id="jqtable" data-pg="queue"><h3>Queue <span class="cnt">'+Q.length+'</span></h3>';
+    h+='<p class="small">'+(nx?'Finishes next: <b>'+esc(nx.agent)+'</b> on '+esc(nx.resource)+', '+esc(plain(nx.what)||'no reason given')+', done about <b>'+hmS(tOf(nx.end))+'</b>.':'No run has a known end time, so nothing can be named as finishing next.')+'</p>';
+    var jq=[]; (d.lanes||[]).forEach(function(l){ (l.active||[]).filter(function(j){ return j.state==='queued'; }).forEach(function(j,i,a){ jq.push([l,j,i+1,a.length]); }); });
+    if(!Q.length && !jq.length) return h+'<p class="small">Nothing queued: no run is waiting for a lock and the job runner has nothing queued.</p></section>';
+    h+='<div class="wf-qt-wrap"><table class="wf-qt"><thead><tr><th>Place</th><th>Run</th><th>Asked by</th><th>Resource</th><th>Estimate</th><th>Predicted start</th><th>Predicted done</th></tr></thead><tbody>';
+    Q.forEach(function(x){ var s=tOf(x.start), e=tOf(x.end);
+      h+='<tr'+(x===nx?' class="nx"':'')+'><td><span class="pl">#'+x.place+'</span></td><td>'+esc(plain(x.what)||'no reason given')+(x.priority?' <span class="wf-flag">priority</span>':'')+(x===nx?' <span class="wf-pill lk">finishes next</span>':'')+'</td><td>'+esc(x.agent)+(x.job?' (runner job)':'')+'</td>'+
+        '<td><i class="dot" style="background:'+resC(x.resource)+'"></i>'+esc(x.resource)+'</td><td>'+(x.est_min!=null?x.est_min+' min':'<span class="jna">unknown</span>')+'</td>'+
+        '<td>'+(s?(x.earliest?'from ':'')+hmS(s):'<span class="jna">unknown</span>')+'</td><td>'+(e?(x.earliest?'from ':'')+hmS(e)+(x.past_stop?' <span class="wf-flag stop">past 22:00</span>':''):'<span class="jna">unknown</span>')+'</td></tr>'; });
+    jq.forEach(function(q){ var l=q[0], j=q[1];
+      h+='<tr><td><span class="pl">#'+q[2]+'</span></td><td>'+esc(j.step+(j.reason?': '+plain(j.reason):''))+'</td><td>job runner</td><td>'+esc(l.name)+' lane</td><td>'+(j.estimate_usd!=null?usd(j.estimate_usd):'<span class="jna">unknown</span>')+'</td><td><span class="jna">unknown</span></td><td>'+(j.eta?hm(j.eta):'<span class="jna">unknown</span>')+'</td></tr>'; });
+    return h+'</tbody></table></div><p class="small jsrc">Place is the run\'s place in its lock\'s line. Predicted times follow the lock queue order (starve cap, priority, join order) and each run\'s --est-min; a run with no estimate makes everything after it on that lock unknown.</p></section>';
+  }
+  function timelineHtml(F){
+    var now=tOf(F.at)||new Date(), M=60000, it=F.items, past=F.past||[];
+    var t0=now-15*M, t1=now.getTime()+60*M;
+    it.forEach(function(x){ var s=tOf(x.start), q=tOf(x.enqueued), e=tOf(x.end); if(s&&x.state==='running') t0=Math.min(t0,s); if(q) t0=Math.min(t0,q); if(e) t1=Math.max(t1,e.getTime()+10*M); if(s) t1=Math.max(t1,s.getTime()+10*M); });
+    past.forEach(function(p){ var s=tOf(p.start); if(s) t0=Math.min(t0,s); });
+    t0=Math.max(t0, now-(F.past_hours||3)*3600000);
+    var de=tOf(F.day_end), hs=tOf(F.hard_stop);
+    [de,hs].forEach(function(b){ if(b && b>now && b.getTime()-t1<20*M && b.getTime()-t1>0) t1=b.getTime()+15*M; });   // a boundary just past the forecast is brought in
+    var span=t1-t0, X=function(t){ return Math.max(0,Math.min(100,(t-t0)/span*100)); };
+    var lanes={}, order=[]; function lane(n){ if(!lanes[n]){ lanes[n]=[]; order.push(n); } return lanes[n]; }
+    it.filter(function(x){ return x.state==='running'; }).forEach(function(x){ lane(x.agent); });
+    it.forEach(function(x){ var e=tOf(x.end), s=tOf(x.start), q=tOf(x.enqueued);
+      lane(x.agent).push({x:x, a:(x.state==='queued'?(q||s||now):s).getTime(), z:(e?e.getTime():t1)}); });
+    past.forEach(function(p){ var s=tOf(p.start), e=tOf(p.end); if(s&&e) lane('job runner').push({p:p, a:s.getTime(), z:e.getTime()}); });
+    function tip(x){ var s=tOf(x.start), e=tOf(x.end);
+      return (plain(x.what)||'no reason given')+'\n'+x.resource+' · '+(x.state==='running'?'running':'queued, #'+x.place+' in line')+'\nEstimate: '+(x.est_min!=null?x.est_min+' min':'unknown')+
+        '\nStart: '+(s?(x.earliest?'no earlier than ':'')+hmS(s)+(x.state==='running'?'':' (predicted)'):'unknown')+'\nDone: '+(x.over_min?'unknown, '+x.over_min+' min past its estimate':e?(x.earliest?'no earlier than ':'')+hmS(e)+' (predicted)':'unknown')+(x.earliest?'\nThe run ahead is over its estimate, so these times are the earliest possible':'')+(x.past_stop?'\nCrosses the 22:00 hard stop':''); }
+    var h='<section class="wf-card" id="jtl" data-pg="queue"><h3>Timeline and forecast</h3><div class="wf-tl-scroll"><div class="wf-tl">';
+    var step=span>8*3600000?2*3600000:span>3*3600000?3600000:1800000, tk=Math.ceil(t0/step)*step, ax='';
+    for(;tk<t1;tk+=step) ax+='<span class="tk" style="left:'+X(tk)+'%">'+hmS(new Date(tk))+'</span>';
+    h+='<div class="wf-tl-row ax"><div class="ln"></div><div class="tr">'+ax+'</div></div>';
+    var marks='', off=[], fl=function(b){ return X(b)>78?' fl':''; };
+    function inH(b){ var m=Math.round((b-now)/M); return (m>=60?Math.floor(m/60)+' h ':'')+(m%60)+' min'; }
+    if(de&&de>t0&&de<t1) marks+='<i class="mk day'+fl(de)+'" style="left:'+X(de)+'%"><b>18:00 day lane ends</b></i>'; else if(de&&de>now) off.push('18:00 day lane ends in '+inH(de));
+    if(hs&&hs>t0&&hs<t1) marks+='<i class="mk stop'+fl(hs)+'" style="left:'+X(hs)+'%"><b>22:00 hard stop</b></i>'; else if(hs&&hs>now) off.push('22:00 hard stop in '+inH(hs));
+    marks+='<i class="mk now'+fl(now)+'" style="left:'+X(now)+'%"><b>now '+hmS(now)+'</b></i>';
+    if(!order.length) h+='<div class="wf-tl-row"><div class="ln"></div><div class="tr"><span class="small">No lock is held or queued, and the job runner finished nothing in the last '+(F.past_hours||3)+' h.</span></div></div>';
+    order.forEach(function(n){
+      var rows=[]; lanes[n].sort(function(a,b){ return a.a-b.a; }).forEach(function(b){ for(var i=0;i<rows.length;i++){ if(rows[i]<=b.a){ rows[i]=b.z; b.r=i; return; } } b.r=rows.length; rows.push(b.z); });
+      var bars='';
+      lanes[n].forEach(function(b){ var top='top:'+(6+b.r*30)+'px';
+        if(b.p){ var p=b.p; bars+='<span class="bar pastrun'+(p.ok?'':' fail')+'" style="'+top+';left:'+X(b.a)+'%;width:'+Math.max(.4,X(b.z)-X(b.a))+'%" data-tip="'+esc(p.what+'\n'+p.resource+' · '+(p.ok?'finished ok':'failed')+'\n'+hmS(tOf(p.start))+' to '+hmS(tOf(p.end)))+'"></span>'; return; }
+        var x=b.x, c=resC(x.resource), s=tOf(x.start), e=tOf(x.end), ee=tOf(x.est_end), q=tOf(x.enqueued), T=esc(tip(x)), nx=(F.next!=null&&F.items[F.next]===x);
+        if(x.state==='queued'){ var ws=(q||now).getTime(), we=s?s.getTime():t1;
+          bars+='<span class="bar wait" style="'+top+';left:'+X(ws)+'%;width:'+Math.max(.3,X(we)-X(ws))+'%;--c:'+c+'" data-tip="'+esc('Waiting for '+x.resource+(s?' until about '+hmS(s):', start unknown')+'\n'+(plain(x.what)||''))+'">'+(s?'':'<em>start unknown</em>')+'</span>'; }
+        if(s){ var a=s.getTime(), z=e?e.getTime():t1, nw=now.getTime(), lab=(x.over_min?'over '+x.over_min+' min, end unknown':e?'done '+(x.earliest?'≥ ':'')+hmS(e):'end unknown')+(x.past_stop?' ⚠ past 22:00':'');
+          if(x.state==='running' && a<nw){ var ez=ee?Math.min(ee.getTime(),nw):nw;
+            bars+='<span class="bar act" style="'+top+';left:'+X(a)+'%;width:'+Math.max(.3,X(ez)-X(a))+'%;--c:'+c+'" data-tip="'+T+'"></span>';
+            if(ee&&ee.getTime()<nw) bars+='<span class="bar over" style="'+top+';left:'+X(ee)+'%;width:'+Math.max(.3,X(nw)-X(ee))+'%" data-tip="'+T+'"><em class="out">'+esc(lab)+'</em></span>';
+            a=Math.max(a,nw); }
+          if(z>a || !e) bars+='<span class="bar fc'+(e?'':' open')+(nx?' nx':'')+(x.past_stop?' late':'')+'" style="'+top+';left:'+X(a)+'%;width:'+Math.max(.6,X(z)-X(a))+'%;--c:'+c+'" data-tip="'+T+'"><em'+((X(z)-X(a))*7<lab.length+(nx?7:0)?' class="out"':'')+'>'+(nx?'next · ':'')+esc(lab)+'</em></span>';
+          else if(x.state==='running' && !x.over_min) bars+='<span class="bar fc nx-end'+(nx?' nx':'')+'" style="'+top+';left:'+X(z)+'%;width:.6%;--c:'+c+'" data-tip="'+T+'"><em>'+(nx?'next · ':'')+esc(lab)+'</em></span>'; }
+      });
+      h+='<div class="wf-tl-row" style="height:'+(rows.length*30+10)+'px"><div class="ln" title="'+esc(n)+'">'+esc(n)+'</div><div class="tr">'+bars+'</div></div>';
+    });
+    h+='<div class="wf-tl-marks"><div class="ln"></div><div class="tr">'+marks+'</div></div></div></div>';
+    var used={}; it.forEach(function(x){ used[x.resource]=1; });
+    h+='<div class="wf-tl-key">'+Object.keys(used).map(function(r){ return '<span><i class="dot" style="background:'+resC(r)+'"></i>'+esc(r)+'</span>'; }).join('')+
+      (off.length?'<span class="tl-off">'+esc(off.join(' · '))+'</span>':'')+'<span><i class="sw act"></i>ran so far</span><span><i class="sw fc"></i>forecast</span><span><i class="sw wait"></i>waiting</span><span><i class="sw over"></i>over estimate</span>'+(past.length?'<span><i class="sw pastrun"></i>runner job (actual)</span>':'')+'</div>';
+    return h+'<p class="small jsrc">One lane per agent, named as lock.py --by names it. Past bars are the job runner\'s jobs from logs/events.jsonl; lock holds are not logged, so a lock run shows from its start. Hover a bar for its details.</p></section>';
+  }
   function liveOnly(t, id){ return '<section class="jpart wf-card"'+(id?' id="'+id+'"':'')+(id==='jplay'?' data-pg="dashboard playtests"':'')+'><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>'; }
 
   function render(){
@@ -273,7 +345,8 @@ var kmJobs = (function(){
     var ct=(snap&&snap.counts)||(d.counts)||null;
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
-    var centre = statsHtml(n, ct) + slimHtml(n) + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + (M ? runsHtml(M) : '');
+    var F=live&&d.forecast;
+    var centre = statsHtml(n, ct) + slimHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
     if(elT) elT.innerHTML = top; else side = top + side;
@@ -332,6 +405,11 @@ var kmJobs = (function(){
     el=target; elR=right||null; elT=rightTop||null; base=b||''; snap=snapshot; if(snap) snap.live=false;
     el.addEventListener('click', onClick); el.addEventListener('input', keep);
     if(elR) elR.addEventListener('click', onClick);
+    var tlt=document.createElement('div'); tlt.className='wf-tltip'; tlt.hidden=true; document.body.appendChild(tlt);
+    el.addEventListener('mousemove', function(ev){ var b=ev.target.closest&&ev.target.closest('.wf-tl .bar'); if(!b){ tlt.hidden=true; return; }
+      tlt.textContent=b.getAttribute('data-tip'); tlt.hidden=false; var w=tlt.offsetWidth;
+      tlt.style.left=Math.min(innerWidth-w-8, ev.clientX+14)+'px'; tlt.style.top=(ev.clientY+16)+'px'; });
+    el.addEventListener('mouseleave', function(){ tlt.hidden=true; });
     el.addEventListener('mousemove', function(ev){ var g=ev.target.closest&&ev.target.closest('.wf-tp .col'), tip=el.querySelector('.wf-tip'); if(!tip) return;
       if(!g){ tip.hidden=true; return; } var box=tip.parentNode.getBoundingClientRect(); tip.textContent=g.getAttribute('data-tip'); tip.hidden=false;
       tip.style.left=Math.min(box.width-tip.offsetWidth, Math.max(0, ev.clientX-box.left+10))+'px'; tip.style.top=(ev.clientY-box.top-34)+'px'; });
