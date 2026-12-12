@@ -400,3 +400,15 @@ body.wf[data-page=decisions] #tasks td:nth-child(3),body.wf[data-page=decisions]
 .wf-bm{margin-top:8px}.wf-bm summary{cursor:pointer}
 #jbranches tr.flash td{background:#fff6f0;transition:background .4s}
 #tasks td.acts:has(.jdec){min-width:200px}
+/* Completed jobs (Queued and running) and the feed under Open tasks (Steven 2026-12-12) */
+.wf-done{list-style:none;margin:0;padding:0}
+.wf-done li{padding:10px 0;border-bottom:1px solid #f0f1f3;display:grid;gap:3px;font-size:13px}
+.wf-done li:last-child{border-bottom:0}
+.wf-pill.bad{background:#fdecec;color:#a42626}
+.wf-done .nx{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;background:#eef0f3;color:#3d4249;text-decoration:none}
+.wf-done .nx.t-done{background:#e6f4ec;color:#17643b}
+.wf-done .nx.t-decision{background:#fde9de;color:#a8400f}
+.wf-done .nx.t-blocked{background:#fdecec;color:#a42626}
+.wf-done .nx.t-rerun{background:#e8f0fb;color:#1f4f99}
+.wf-done .nx.t-none{background:#f3f4f6;color:#6b7078;font-weight:600}
+#kmfeed{margin-top:16px}

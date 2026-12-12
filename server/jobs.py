@@ -1093,3 +1093,56 @@ def branches(now: float | None = None, force: bool = False) -> dict:
             "at": datetime.now().astimezone().isoformat(timespec="seconds")}
     _BR_CACHE.update(at=now, data=data)
     return data
+
+
+# --- Completed jobs (Steven 2026-12-12: "under the timeline and forecast, add list of completed jobs as "recent
+# activity", with their status and next steps for the job (done, needs review, ... )") ------------------------------
+# From logs/events.jsonl only. The next step is what a record says: a later job queued with retry_of = this job
+# (failed, re-run queued); an open watcher to-do naming the job (needs Steven's decision); status blocked with its
+# reason; status ok (done). Anything else is "next step not recorded". Lock runs are not logged (task 116), so
+# finished lock runs cannot be listed yet; the card says so.
+LOCK_HISTORY_NOTE = ("Finished lock runs are not listed: lock holds are not logged yet (task 116, lock history "
+                     "logging), so only the job runner's jobs have a record of finishing.")
+
+
+def completed(limit: int = 25) -> dict:
+    sources: list = []
+    ev = _read_events(sources)
+    started, retried, todo_open, closed = {}, {}, {}, set()
+    for e in ev:
+        t, jid, p = e.get("type"), e.get("job_id"), e.get("payload") or {}
+        if t == "job.started" and jid:
+            started[jid] = e
+        elif t == "job.queued" and p.get("retry_of"):
+            retried[p["retry_of"]] = jid
+        elif t == "todo.opened" and jid:
+            todo_open[jid] = p.get("todo_id") or jid
+        elif t == "todo.closed" and p.get("todo_id"):
+            closed.add(p["todo_id"])
+    items = []
+    for e in reversed(ev):
+        t, jid, p = e.get("type"), e.get("job_id"), e.get("payload") or {}
+        if t not in ("job.finished", "job.cancelled") or not jid:
+            continue
+        st = started.get(jid) or {}
+        sp = st.get("payload") or {}
+        a, z = _ts(st.get("ts")), _ts(e.get("ts"))
+        status = p.get("status") or ("cancelled" if t == "job.cancelled" else "unknown")
+        reason = p.get("blocked_reason") or p.get("reason") or ""
+        if jid in retried:
+            nxt = {"tag": "rerun", "text": f"failed, re-run queued (job {str(retried[jid])[:8]})"}
+        elif jid in todo_open and todo_open[jid] not in closed:
+            nxt = {"tag": "decision", "text": "needs Steven's decision", "link": "#/decisions"}
+        elif status == "ok":
+            nxt = {"tag": "done", "text": "done"}
+        elif status == "blocked":
+            nxt = {"tag": "blocked", "text": "blocked on: " + (_plain(reason)[:160] or "the reason is not recorded")}
+        else:
+            nxt = {"tag": "none", "text": "next step not recorded"}
+        items.append({"job": jid[:8], "what": sp.get("title") or e.get("step") or "job", "step": e.get("step") or "",
+                      "by": "job runner", "resource": f"{p.get('lane') or sp.get('lane') or e.get('project') or 'runner'} lane",
+                      "ended": e.get("ts"), "took_s": round((z - a).total_seconds()) if a and z else None,
+                      "status": status, "reason": _plain(reason)[:200], "evidence": p.get("evidence_path") or "", "next": nxt})
+        if len(items) >= limit:
+            break
+    return {"items": items, "lock_note": LOCK_HISTORY_NOTE, "sources": sources}

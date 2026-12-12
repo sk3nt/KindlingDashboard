@@ -468,3 +468,25 @@ def test_decide_records_word_hides_item_and_undo_brings_it_back(dash):
     assert d2["status"] == "read" and d2["read_by"] == "coordinator" and d2["undo_left_s"] == 0
     with pytest.raises(ValueError, match="too late"):
         jobs.undo(o2["reply_id"])
+
+
+def test_completed_jobs_next_step_only_from_records(dash):
+    def e(t, jid, ts, **p):
+        return json.dumps({"type": t, "job_id": jid, "ts": ts, "step": "s." + jid, "payload": p})
+    lines = [
+        e("job.started", "ok1", "2026-12-12T10:00:00+00:00", title="build.player (build)", lane="build"),
+        e("job.finished", "ok1", "2026-12-12T10:02:00+00:00", status="ok", lane="build"),
+        e("job.finished", "bad1", "2026-12-12T10:03:00+00:00", status="error"),
+        e("job.queued", "bad1b", "2026-12-12T10:04:00+00:00", retry_of="bad1"),
+        e("job.finished", "blk1", "2026-12-12T10:05:00+00:00", status="blocked", blocked_reason="no profile"),
+        e("job.finished", "dec1", "2026-12-12T10:06:00+00:00", status="error"),
+        e("todo.opened", "dec1", "2026-12-12T10:06:01+00:00", todo_id="t-dec1"),
+        e("job.finished", "mute", "2026-12-12T10:07:00+00:00", status="error"),
+    ]
+    dash["events"].write_text("\n".join(lines) + "\n", encoding="utf-8")
+    c = jobs.completed()
+    got = {i["job"]: (i["next"]["tag"], i["took_s"]) for i in c["items"]}
+    assert [i["job"] for i in c["items"]] == ["mute", "dec1", "blk1", "bad1", "ok1"]   # newest first
+    assert got["ok1"] == ("done", 120) and got["bad1"][0] == "rerun" and got["blk1"][0] == "blocked"
+    assert got["dec1"][0] == "decision" and got["mute"] == ("none", None)              # nothing recorded: not guessed
+    assert "task 116" in c["lock_note"]

@@ -417,6 +417,22 @@ var kmJobs = (function(){
     if(BR.not_git&&BR.not_git.length) h+='<p class="small jsrc">Not git checkouts, so not listed: '+esc(BR.not_git.join(', '))+'.</p>';
     return h+'<p class="small jsrc">From git and the Builds folders, read '+esc(hm(BR.at))+' (refreshed every 2 min on this page). Builds carry no commit stamp: a folder named for a commit (main-d5b4fc1) counts as one; otherwise a build is stale when the branch head was committed after it was built.</p></section>';
   }
+  // Completed jobs on Queued and running, under the timeline (Steven 2026-12-12): newest first, with the outcome and
+  // the next step a record gives (server: jobs.completed). Lock runs are not logged yet (task 116), and the card says so.
+  function dur(s){ if(s==null) return 'duration not recorded'; return s<90?s+' s':s<5400?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h'; }
+  function completedHtml(C){
+    var h='<section class="wf-card" id="jdone" data-pg="queue"><h3>Recent activity <span class="cnt">'+C.items.length+'</span></h3>';
+    h+='<p class="small">Completed jobs, newest first, with their outcome and next step. '+esc(C.lock_note)+'</p>';
+    if(!C.items.length) return h+'<p class="small">No job has finished yet.</p></section>';
+    var last=tOf(C.items[0].ended); if(last && Date.now()-last>7*864e5) h+='<p class="small"><b>The newest finished job is from '+esc(hm(C.items[0].ended))+'</b>: the job runner has not run anything since.</p>';
+    h+='<ul class="wf-done">'+C.items.map(function(x){
+      var st=x.status==='ok'?'<span class="wf-pill fr">ok</span>':'<span class="wf-pill '+(x.status==='cancelled'?'':'bad')+'">'+esc(x.status)+'</span>';
+      var nx=x.next.link?'<a class="nx t-'+esc(x.next.tag)+'" href="'+esc(x.next.link)+'">'+esc(x.next.text)+'</a>':'<span class="nx t-'+esc(x.next.tag)+'">'+esc(x.next.text)+'</span>';
+      return '<li><div class="w"><b>'+esc(x.what)+'</b> <span class="small mono">'+esc(x.job)+'</span></div>'+
+        '<div class="small">'+esc(x.by)+' · '+esc(x.resource)+' · ended '+esc(hm(x.ended))+' · took '+esc(dur(x.took_s))+(x.reason?' · '+esc(x.reason):'')+'</div>'+
+        '<div>'+st+' <span class="small">Next:</span> '+nx+'</div></li>'; }).join('')+'</ul>';
+    return h+'<p class="small jsrc">From logs/events.jsonl: job.finished and job.cancelled, with job.started for the duration; next steps from re-queues (retry_of), watcher to-dos and the job\'s own status. Where none of those says, it reads "next step not recorded".</p></section>';
+  }
   function liveOnly(t, id){ return '<section class="jpart wf-card"'+(id?' id="'+id+'"':'')+(id==='jplay'?' data-pg="dashboard playtests"':'')+'><h3>'+t+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server: python -m server in KindlingDashboard.</div></section>'; }
 
   function render(){
@@ -427,9 +443,12 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast;
-    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live && d.completed ? completedHtml(d.completed) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + branchSideHtml() + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
-    var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
+    var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
+    var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
+    if(!fd && at){ fd=document.createElement('div'); fd.id='kmfeed'; fd.setAttribute('data-pg','tasks'); at.after(fd); }
+    if(fd) fd.innerHTML = live ? feedCard(d) : liveOnly('Recent activity','jfeed');
     if(elT) elT.innerHTML = top; else side = top + side;
     if(elR){ el.innerHTML = centre; elR.innerHTML = side; }
     else el.innerHTML = '<div class="wf-status">'+statusHtml(d)+'</div>' + centre + side;
