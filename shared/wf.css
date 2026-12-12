@@ -369,3 +369,21 @@ body.wf[data-page=queue] #jbench{grid-row:1/7}
 .wf-br tr.nob td{color:var(--wf-soft)}
 .wf-br a.toask{font-weight:600;color:#a8400f}
 .wf-br th:nth-child(1){width:24%}.wf-br th:nth-child(2){width:16%}.wf-br th:nth-child(4){width:13%}
+/* Decisions you can action (Steven 2026-12-12) */
+body.wf:not([data-page=decisions]) #tasks tr.nrow.ontask,body.wf:not([data-page=decisions]) #tasks tr.nrow.ontask+tr.detrow{display:none}
+#tasks td.acts .jdec{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;max-width:340px}
+#tasks td.acts .jdec .jb{white-space:normal;text-align:left;line-height:1.3}
+#tasks td.acts .jdec .rec{display:inline-block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;background:rgba(255,255,255,.25);border-radius:4px;padding:0 4px;margin-right:2px}
+#tasks td.acts .optsrc{display:block;margin-top:4px;color:var(--wf-soft)}
+.wf-flag.noopt{display:inline-block;margin-top:6px;background:#fff4e5;color:#8a4b00}
+#tasks tr.deciding{opacity:.45;transition:opacity .2s}
+.wf-pill.wt{background:#fff4e5;color:#8a4b00}
+.wf-dd{list-style:none;margin:0;padding:0}
+.wf-dd li{padding:10px 0;border-bottom:1px solid #f0f1f3;display:grid;gap:4px;font-size:13px}
+.wf-dd li:last-child{border-bottom:0}
+.wf-dd .dq{color:var(--wf-soft)}
+.wf-dd .jb{margin-left:6px}
+body.wf[data-page=decisions] #tasks td.acts{min-width:230px;width:34%}
+body.wf[data-page=decisions] #tasks td:nth-child(3),body.wf[data-page=decisions] #tasks th:nth-child(3){display:none}
+#tasks td.acts .jdec .jb{max-width:100%}
+#tasks td.acts .optsrc{white-space:normal}

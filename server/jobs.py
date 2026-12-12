@@ -193,7 +193,7 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
                 cards.append(_card("blocking", "session", f"Answer {s.get('name')}: {s.get('needs') or 'it waits for you'}",
                                    "the session takes input only from you, in the Claude app",
                                    f"the session is idle until you answer (waiting since {s.get('status_since') or '?'})",
-                                   "live sessions", target=f"session:{s.get('name')}", session=s.get("name")))
+                                   "live sessions", target=f"session:{s.get('name')}", session=s.get("name"), since=s.get("status_since")))
         for e in ev:
             if e.get("type") == "budget.hold":
                 try:
@@ -212,11 +212,188 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
                                    "spending money is yours (rule 10); no approval means no spend",
                                    f"the job holds at dispatch; the estimate expires {x['expires_at'][:16]}",
                                    "logs/spend.jsonl", estimate_id=x["estimate_id"]))
+    for c in cards:
+        c["key"] = _key(c)
+        c["options"], c["options_from"] = _options(c, bodies)
+    cards, decided = _drop_decided(cards, sources, now)
     cards.sort(key=lambda c: c["rank"])
     for i, c in enumerate(cards, 1):
         c["no"] = i
     groups = {g: sum(1 for c in cards if c["group"] == g) for g in RANK}
-    return {"cards": cards, "groups": groups, "group_titles": GROUP_TITLE, "sources": sources, "count": len(cards)}
+    return {"cards": cards, "groups": groups, "group_titles": GROUP_TITLE, "sources": sources, "count": len(cards),
+            "decided": decided, "undo_s": replies.UNDO_S}
+
+
+# --- Deciding from the page (Steven 2026-12-12: "On the dashboard I should be able to action each decision, so it
+# unblocks and is removed from the decisions queue") ----------------------------------------------------------------
+# Options are only what the decision itself offers: its kind (accept or send back; approve or reject spend, a held run
+# or a merge), options written in its source as (a)/(b)/(c) or "Option A:", or a "yes or no" question. Nothing is
+# guessed: a decision with none shows Reply only and says "no options written". One click records Steven's word in
+# logs/steven-replies.jsonl (kind decision, his choice verbatim, "decides" = the decision's key); accept, send back
+# and approve spend also do what those buttons always did. Merges, deletes and pushes are only recorded: the
+# coordinator carries them out. A decided item leaves the queue for DECIDED_HIDE (a session's question comes back if
+# the session asks again later), and today's decisions are listed with their pickup state.
+DECIDED_HIDE = timedelta(hours=24)
+
+
+def _key(c: dict) -> str:
+    ref = c.get("target") or c.get("id") or c.get("estimate_id") or re.sub(r"\W+", "-", (c.get("action") or "").lower())[:60]
+    return f"{c['kind']}|{ref}"
+
+
+def _opt(label: str, rec: bool = False, mech: str | None = None, note: bool = False) -> dict:
+    return {"label": label, "rec": rec, "mech": mech, "note": note}
+
+
+def _lettered(text: str) -> list[dict]:
+    """The last run of written options (a) (b) ... or Option A / Option B in the text, in order, at least two."""
+    fixed = []
+    for m in re.finditer(r"\(([a-eA-E])\)\s*|\bOption ([A-E])\b[:.)]?\s*", text):
+        fixed.append((m.start(), m.end(), (m.group(1) or m.group(2)).lower()))
+    runs, cur = [], []
+    for mk in fixed:
+        if mk[2] == "a":
+            if len(cur) >= 2:
+                runs.append(cur)
+            cur = [mk]
+        elif cur and ord(mk[2]) == ord(cur[-1][2]) + 1:
+            cur.append(mk)
+        else:
+            if len(cur) >= 2:
+                runs.append(cur)
+            cur = []
+    if len(cur) >= 2:
+        runs.append(cur)
+    if not runs:
+        return []
+    run, out = runs[-1], []
+    for i, (a, b, l) in enumerate(run):
+        end = run[i + 1][0] if i + 1 < len(run) else len(text)
+        body = re.split(r"\n\s*\n|\n\s*[-*#]", text[b:end])[0]
+        body = re.sub(r"\s+", " ", body).strip().rstrip(",;").strip()
+        body = re.sub(r"(?:,|;)?\s*(?:or|and)$", "", body).strip()
+        if len(body) > 140:
+            body = body[:137].rsplit(" ", 1)[0] + "..."
+        out.append(_opt(f"({l}) {body}", rec=bool(re.search(r"recommend", body, re.I))))
+    return sorted(out, key=lambda o: not o["rec"])
+
+
+def _options(c: dict, bodies: dict) -> tuple[list[dict], str | None]:
+    k, action = c["kind"], c.get("action") or ""
+    if k == "accept":
+        return [_opt("Accept", mech="accept"), _opt("Send back", mech="sendback", note=True)], "an accept decision"
+    if k == "approve":
+        return [_opt("Approve", mech="approve"), _opt("Reject")], "a spend estimate"
+    if k == "held run":
+        return [_opt("Approve"), _opt("Reject")], "a held run"
+    if k == "play":
+        return [], "play"
+    if k == "task" and c.get("task") is not None:
+        text, where = bodies.get(c["task"], "") or bodies.get(str(c["task"]), ""), f"tasks/{c['task']}.md"
+    else:
+        text, where = action, c.get("source") or "the item"
+    lett = _lettered(text)
+    if lett:
+        return lett, f"written in {where}"
+    yn = re.search(r"\byes or no\b(?: to)?:?\s*(.*)", action, re.I)
+    if yn and not re.search(r",|;|\band\b", yn.group(1)):     # one question; a list of several is not one yes or no
+        return [_opt("Yes"), _opt("No")], "a yes-or-no question"
+    if re.search(r"\bmerge\b", action, re.I) and not re.search(r"\bwhen to merge\b", action, re.I):
+        return [_opt("Approve the merge"), _opt("Reject")], "a merge (the coordinator carries it out)"
+    m = re.match(r"(Approve|Sign off)\b", action)
+    if m:
+        return [_opt(m.group(1)), _opt("Reject" if m.group(1) == "Approve" else "Not yet")], "an approval"
+    return [], None
+
+
+def _drop_decided(cards: list, sources: list, now: datetime | None) -> tuple[list, list]:
+    now = now or datetime.now(timezone.utc)
+    try:
+        recs = [r for r in replies.entries() if r.get("decides")]
+    except (replies.RepliesError, OSError) as exc:
+        sources.append(_src("decisions made", replies.path(), False, f"unreadable: {exc}"))
+        return cards, []
+    live = {}
+    for r in recs:
+        ts = _ts(r.get("ts"))
+        if r["status"] == "withdrawn" or not ts or now - ts > DECIDED_HIDE:
+            continue
+        live[r["decides"]] = r
+    keep = []
+    for c in cards:
+        r = live.get(c["key"])
+        if r and c["kind"] == "session":
+            since = _ts(c.get("since"))
+            if since and since > _ts(r["ts"]):
+                r = None                       # the session asked again after his answer
+        if not r:
+            keep.append(c)
+    today = now.astimezone().date()
+    decided = []
+    for r in sorted(recs, key=lambda r: r.get("ts") or "", reverse=True):
+        ts = _ts(r.get("ts"))
+        if not ts or ts.astimezone().date() != today or r["status"] == "withdrawn":
+            continue
+        age = (now - ts).total_seconds()
+        decided.append({"id": r["id"], "key": r["decides"], "ask": r.get("ask") or r.get("title") or "", "choice": r.get("choice") or r.get("text"),
+                        "text": r.get("text"), "ts": r.get("ts"), "target": r.get("target"), "status": r["status"],
+                        "read_by": r.get("read_by") or r.get("answered_by"), "read_at": r.get("read_at") or r.get("answered_at"),
+                        "mechanical": r.get("mechanical") or ("sent back: notes line and reply" if r.get("kind") == "sent_back" else None),
+                        "undo_left_s": max(0, int(replies.UNDO_S - age)) if (r["status"] == "open" and r.get("kind") == "decision" and not r.get("mechanical")) else 0})
+    return keep, decided
+
+
+def decide(key: str, choice: str, note: str = "", view: dict | None = None) -> dict:
+    """Record Steven's choice on one open decision; for accept, send back and approve spend, also do the action."""
+    n = needs(view=view if view is not None else jobview.payload())
+    c = next((x for x in n["cards"] if x["key"] == key), None)
+    if c is None:
+        raise ValueError("this decision is no longer open (decided already, or its source changed): reload the page")
+    note = dashactions._one_line(note or "", 2000)
+    if choice == "Other":
+        if not note:
+            raise ValueError("write what you decide")
+        opt = _opt("Other")
+    else:
+        opt = next((o for o in c["options"] if o["label"] == choice), None)
+        if opt is None:
+            raise ValueError(f"{choice!r} is not one of this decision's options")
+        if opt["note"] and not note:
+            raise ValueError("say what to change (it goes to the session)")
+    text = note if choice == "Other" else choice + (f": {note}" if note else "")
+    task = str(c["task"]) if c.get("task") is not None else None
+    target = c.get("target") or "coordinator"
+    extra = {"decides": key, "choice": choice, "ask": (c.get("action") or "")[:600], "card_kind": c["kind"],
+             "options": [o["label"] for o in c["options"]]}
+    mech = None
+    if opt["mech"] == "sendback":
+        out = send_back(task, note, **extra)
+        rid, mech = out["reply_id"], "sent back: a notes line and a reply for the session"
+    else:
+        if opt["mech"] == "accept":
+            mech = accept(task)["line"] + " written to the task file"
+        elif opt["mech"] == "approve":
+            mech = "approval file " + approve(c["estimate_id"])["file"]
+        rid = replies.add("decision", target, text, task=task, title=dashactions.task_title(task) if task else "",
+                          mechanical=mech, **extra)["id"]
+    dashactions.log("decide", {"reply_id": rid, "decides": key, "choice": choice, "target": target, "mechanical": mech})
+    return {"reply_id": rid, "key": key, "choice": choice, "text": text, "target": target, "mechanical": mech}
+
+
+def undo(reply_id: str) -> dict:
+    """Withdraw a decision Steven just made, while nobody has picked it up. Actions that wrote files are not undone here."""
+    r = next((x for x in replies.entries() if x["id"] == reply_id), None)
+    if r is None:
+        raise ValueError(f"no decision {reply_id!r}")
+    if r.get("mechanical") or r.get("kind") != "decision":
+        raise ValueError("this decision already did its action (" + (r.get("mechanical") or r.get("kind")) +
+                         "), so the page cannot undo it: tell the coordinator")
+    try:
+        replies.withdraw(reply_id)
+    except replies.RepliesError as exc:
+        raise ValueError(str(exc)) from exc
+    dashactions.log("undo", {"reply_id": reply_id, "decides": r.get("decides")})
+    return {"reply_id": reply_id, "withdrawn": True, "key": r.get("decides")}
 
 
 # --- Playtests ---------------------------------------------------------------------------------------------------
@@ -546,7 +723,7 @@ def accept(task: str, today: str | None = None) -> dict:
     return {"task": str(task), "verdict": "accepted", "line": line.strip(), "file": str(tf)}
 
 
-def send_back(task: str, reason: str, now: datetime | None = None) -> dict:
+def send_back(task: str, reason: str, now: datetime | None = None, **extra) -> dict:
     """Send a task's work back: a signed notes line, a reply for its session, and an acceptance event."""
     tf = dashactions._task_file(task)
     reason = dashactions._one_line(reason, 2000)
@@ -554,7 +731,7 @@ def send_back(task: str, reason: str, now: datetime | None = None) -> dict:
         raise ValueError("say what to change (the reason goes to the session)")
     stamp = (now or datetime.now()).strftime("%Y-%m-%d %H:%M")
     dashactions._append_note(tf, f"  - Steven, sent back (dashboard, {stamp}): {reason}\n")
-    rec = replies.add("sent_back", replies.task_target(task), reason, task=str(task), title=dashactions.task_title(task))
+    rec = replies.add("sent_back", replies.task_target(task), reason, task=str(task), title=dashactions.task_title(task), **extra)
     events.emit("acceptance", path=_events_path(), game="kindling", project="unspecified", stream="dashboard",
                 payload={"task": str(task), "verdict": "sent_back", "reason": reason, "by": "steven (dashboard)"})
     return {"task": str(task), "verdict": "sent_back", "reason": reason, "reply_id": rec["id"]}

@@ -433,3 +433,38 @@ def test_branches_from_git_and_builds_folders(dash, monkeypatch):
     assert r1["ask_task"] == 5
     assert rows["copies/c2"]["build"] is None and rows["copies/c2"]["behind"] == 0 and rows["copies/c2"]["merged"] and rows["copies/c2"]["ask_task"] is None
     assert "notgit" in d["not_git"]
+
+
+def test_decide_records_word_hides_item_and_undo_brings_it_back(dash):
+    from kindling import replies as R
+    (dash["root"] / "config").mkdir(exist_ok=True)
+    (dash["root"] / "config/stevo-only.toml").write_text(
+        '[[item]]\nid = "canary"\naction = "Approve the live canary run"\nwhy = "only Steven"\ncost = "agents wait"\n\n'
+        '[[item]]\nid = "pick"\naction = "Pick the beach path: (a) keep the cliff stair (Recommended), (b) a ramp"\nwhy = "design"\ncost = "x"\n\n'
+        '[[item]]\nid = "vague"\naction = "Think about the sky"\nwhy = "y"\ncost = "z"\n', encoding="utf-8")
+    cards = {c["key"]: c for c in jobs.needs(view={})["cards"]}
+    assert [o["label"] for o in cards["stevo-only|canary"]["options"]] == ["Approve", "Reject"]
+    pick = [o["label"] for o in cards["stevo-only|pick"]["options"]]
+    assert pick[0].startswith("(a) keep the cliff stair") and cards["stevo-only|pick"]["options"][0]["rec"] and pick[1] == "(b) a ramp"
+    assert cards["stevo-only|vague"]["options"] == []                                     # no options written: none guessed
+    with pytest.raises(ValueError, match="not one of"):
+        jobs.decide("stevo-only|canary", "Maybe", view={})
+    with pytest.raises(ValueError, match="write what you decide"):
+        jobs.decide("stevo-only|vague", "Other", view={})
+    out = jobs.decide("stevo-only|canary", "Approve", view={})
+    rec = next(r for r in R.entries() if r["id"] == out["reply_id"])
+    assert rec["kind"] == "decision" and rec["target"] == "coordinator" and rec["text"] == "Approve" and rec["decides"] == "stevo-only|canary"
+    n = jobs.needs(view={})
+    assert "stevo-only|canary" not in {c["key"] for c in n["cards"]}                     # left the queue at once
+    d = n["decided"][0]
+    assert d["choice"] == "Approve" and d["status"] == "open" and d["undo_left_s"] > 0
+    with pytest.raises(ValueError, match="no longer open"):
+        jobs.decide("stevo-only|canary", "Reject", view={})
+    jobs.undo(out["reply_id"])
+    assert "stevo-only|canary" in {c["key"] for c in jobs.needs(view={})["cards"]}       # undone: back in the queue
+    o2 = jobs.decide("stevo-only|vague", "Other", "leave it until the sky freeze lifts", view={})
+    R.mark(o2["reply_id"], "read", "coordinator")
+    d2 = next(x for x in jobs.needs(view={})["decided"] if x["id"] == o2["reply_id"])
+    assert d2["status"] == "read" and d2["read_by"] == "coordinator" and d2["undo_left_s"] == 0
+    with pytest.raises(ValueError, match="too late"):
+        jobs.undo(o2["reply_id"])

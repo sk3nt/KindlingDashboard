@@ -38,12 +38,37 @@ var kmJobs = (function(){
       '<a href="#/tasks" data-j="needs">'+(nb+no)+' items</a> ('+nb+' tasks on the board, <a href="#/decisions">'+no+' under Decisions</a>'+(ns?', '+ns+' of them session'+(ns>1?'s':'')+' waiting on you':'')+').</p></div>';
   }
   var KIND={'session':'Session','stevo-only':'Steven only','watcher to-do':'To-do','blocked step':'Step','decision':'Decision','approve':'Spend','held run':'Held run','task':'Task','accept':'Accept'};
+  // Steven 2026-12-12: "I should be able to action each decision, so it unblocks and is removed from the decisions
+  // queue". Each row offers the options its source offers (server: jobs._options), recommended first, then Other;
+  // rows whose source offers none say so and keep Reply. Task rows also sit on the board, so outside the Decisions
+  // page they stay hidden here.
+  function decActs(c){
+    if(!live) return '';
+    var h=(c.options||[]).map(function(o){ return btn((o.rec?'<span class="rec">Recommended</span> ':'')+esc(o.label)+(o.note?'…':''),'dec',A('key',c.key)+' '+A('choice',o.label)+' '+A('mech',o.mech||'')+' '+A('note',o.note?1:'')+' '+A('ask',c.action),o.rec?'go':''); }).join('');
+    if(c.kind==='play') h+='<a class="jb" href="#/playtests">Score it on Playtests</a>';
+    h+=btn('Other…','dec-other',A('key',c.key)+' '+A('ask',c.action));
+    if(c.target && c.target!=='coordinator') h+=btn('Reply','reply',A('target',c.target)+' '+A('label',c.session||('T'+c.task))+' '+A('ask',c.action));
+    return '<div class="jdec">'+h+'</div>'+(!(c.options||[]).length&&c.kind!=='play'?'<span class="wf-flag noopt" title="The ask names no options. The fix is upstream, in how the ask is written; nothing is guessed here.">no options written</span>':
+      (c.kind==='play'?'':'<span class="small optsrc">Options from '+esc(c.options_from||'')+'</span>'));
+  }
+  function decidedHtml(n){
+    var D=n.decided||[], h='<section class="wf-card" id="jdecided" data-pg="decisions"><h3>Decided today <span class="cnt">'+D.length+'</span></h3>';
+    if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
+    if(!D.length) return h+'<p class="small">Nothing decided from the page today. A decision you make leaves the list below at once and shows here.</p></section>';
+    h+='<ul class="wf-dd">'+D.map(function(x){
+      var st=x.status==='open'?'<span class="wf-pill wt">decided, waiting for pickup</span>':'<span class="wf-pill fr">picked up</span> <span class="small">by '+esc(x.read_by||'?')+(x.read_at?' at '+hmS(tOf(x.read_at)):'')+'</span>';
+      var un=x.undo_left_s>0?btn('Undo ('+Math.ceil(x.undo_left_s/60)+' min left)','undo',A('id',x.id)+' '+A('ask',x.ask)):
+        (x.status==='open'&&x.mechanical?'<span class="small">Undo: ask the coordinator (it already did: '+esc(x.mechanical)+')</span>':'');
+      return '<li><div class="dq">'+esc(clip(x.ask,160))+'</div><div><b>'+esc(x.choice)+'</b>'+(x.text&&x.text!==x.choice?' <span class="small">“'+esc(clip(x.text,200))+'”</span>':'')+
+        ' <span class="small">at '+hmS(tOf(x.ts))+' · to '+esc(x.target)+'</span></div><div>'+st+' '+un+'</div></li>'; }).join('')+'</ul>';
+    return h+'<p class="small jsrc">From logs/steven-replies.jsonl. The coordinator\'s replies check relays each one to its session as your word; it shows picked up once read. Undo works for '+Math.round((n.undo_s||300)/60)+' min and only before pickup.</p></section>';
+  }
   function decRows(n){
-    var rs=others(n).map(function(c){
-      var b=(live&&c.kind==='approve')?btn('Approve '+esc((c.action.match(/\$[\d.]+/)||[''])[0]),'approve',A('est',c.estimate_id)+' '+A('what',c.action),'go'):
-        (live&&c.kind==='session'&&c.target)?btn('Reply','reply',A('target',c.target)+' '+A('label',c.session||'session')+' '+A('ask',c.action)):'';
+    var rows0=boardRows();
+    var rs=n.cards.map(function(c){
+      var b=decActs(c), ontask=onBoard(c, rows0);
       var det=c.action+'\nWhy you: '+c.why+'\nWaiting costs: '+c.cost+'\nSource: '+c.source;
-      return '<tr class="trow nrow needyou" data-epic="Decisions" data-k="steven" data-detail="'+esc(det)+'" aria-expanded="false"><td class="num">'+esc(KIND[c.kind]||(/^to-do/.test(c.kind)?'To-do':c.kind))+'</td>'+
+      return '<tr class="trow nrow needyou'+(ontask?' ontask':'')+'" data-epic="Decisions" data-k="steven" data-key="'+esc(c.key)+'" data-detail="'+esc(det)+'" aria-expanded="false"><td class="num">'+esc(KIND[c.kind]||(/^to-do/.test(c.kind)?'To-do':c.kind))+'</td>'+
         '<td><button type="button" class="xpand" aria-label="Expand">&#9656;</button><span title="'+esc(det)+'">'+md(c.action)+'</span> <span class="jneed">Needs you</span></td>'+
         '<td><span class="small">'+esc(n.group_titles[c.group])+'</span></td><td class="stl">Steven</td><td class="stl"><span title="'+esc(c.cost)+'">Waiting costs: '+esc(clip(c.cost,60))+'</span></td><td class="acts">'+b+'</td></tr>';
     });
@@ -65,7 +90,8 @@ var kmJobs = (function(){
       if(t) t.after(' ', s);
       var acc=cs.some(function(c){ return c.kind==='accept'; }), a=r.querySelector('td.acts');
       if(live&&acc&&a){ var w=document.createElement('span'); w.className='jneedacts';
-        w.innerHTML=btn('Accept','accept',A('task',k))+btn('Send back','sendback',A('task',k)); a.prepend(w); }
+        var ac=cs.filter(function(c){ return c.kind==='accept'; })[0];
+        w.innerHTML=btn('Accept','dec',A('key',ac.key)+' '+A('choice','Accept')+' '+A('mech','accept')+' '+A('ask',ac.action))+btn('Send back…','dec',A('key',ac.key)+' '+A('choice','Send back')+' '+A('mech','sendback')+' '+A('note',1)+' '+A('ask',ac.action)); a.prepend(w); }
     });
     var tb=document.querySelector('#tasks tbody');
     var h=decRows(n).join('');
@@ -382,7 +408,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast;
-    var centre = statsHtml(n, ct) + slimHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? qTableHtml(F, d) + timelineHtml(F) : '') + (live ? playHtml(d) : liveOnly('Playtests','jplay')) + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) + feedCard(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost') + liveOnly('Recent activity','jfeed');
     if(elT) elT.innerHTML = top; else side = top + side;
@@ -423,6 +449,18 @@ var kmJobs = (function(){
     if(j!=='reply' && !K.hasToken()) return K.askToken();
     var task=b.getAttribute('data-task');
     if(j==='reply') return K.replyTo(b.getAttribute('data-target'), b.getAttribute('data-label'), b.getAttribute('data-ask'));
+    if(j==='dec' || j==='dec-other'){
+      var key=b.getAttribute('data-key'), ask=b.getAttribute('data-ask')||'', ch=j==='dec'?b.getAttribute('data-choice'):'Other', mech=b.getAttribute('data-mech'), note='';
+      if(j==='dec-other'){ note=window.prompt('Your decision on:\n'+ask+'\n\nIt goes to the owner verbatim.'); if(!note||!note.trim()) return; }
+      else if(b.getAttribute('data-note')){ note=window.prompt(ch+': what should change? (goes to the session)\n'+ask); if(!note||!note.trim()) return; }
+      var go=function(){ return K.post('/api/action/decide',{key:key, choice:ch, note:note}); };
+      if(mech==='accept') return confirmAct('Accept', esc(ask)+'<br>Writes <code>Accepted: Steven</code> to the task file and logs it, then records your decision. The page cannot undo this.', go);
+      if(mech==='approve') return confirmAct('Approve spend', esc(ask)+'<br>Writes the one-time approval file, then records your decision. The page cannot undo this.', go);
+      if(mech==='sendback') return confirmAct('Send back', esc(ask)+'<br><i>'+esc(note)+'</i><br>Adds a signed line to the task\'s notes and a reply for its session.', go);
+      b.disabled=true; var row=b.closest('tr'); if(row) row.classList.add('deciding');   // one click: Undo covers a mis-click
+      return go().then(function(){ refresh(); }).catch(function(e){ b.disabled=false; if(row) row.classList.remove('deciding'); window.alert('Not recorded: '+e.message); });
+    }
+    if(j==='undo'){ b.disabled=true; return K.post('/api/action/undo',{reply_id:b.getAttribute('data-id')}).then(function(){ refresh(); }).catch(function(e){ b.disabled=false; window.alert('Not undone: '+e.message); }); }
     if(j==='play') return K.playtest(task, b.getAttribute('data-title'), b.getAttribute('data-exe'));
     if(j==='accept') return confirmAct('Accept T'+task, 'Writes <code>Accepted: Steven, '+new Date().toISOString().slice(0,10)+' (dashboard)</code> at the end of <code>handover/queue/tasks/'+esc(task)+'.md</code>, regenerates the queue index and logs an acceptance event.', function(){ return K.post('/api/action/accept',{task:task}); });
     if(j==='sendback'){

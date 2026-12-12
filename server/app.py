@@ -56,6 +56,8 @@ ACTIONS = {
     "/api/action/sendback": lambda b: jobs.send_back(str(b.get("task") or ""), str(b.get("reason") or "")),
     "/api/action/reply": lambda b: jobs.reply(str(b.get("target") or ""), str(b.get("text") or "")),
     "/api/action/approve": lambda b: jobs.approve(str(b.get("estimate_id") or "")),
+    "/api/action/decide": lambda b: jobs.decide(str(b.get("key") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
+    "/api/action/undo": lambda b: jobs.undo(str(b.get("reply_id") or "")),
 }
 
 
