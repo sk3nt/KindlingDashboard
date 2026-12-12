@@ -106,6 +106,55 @@ var kmJobs = (function(){
     return '<li><b>'+esc(b.exe.split(/[\\/]/).slice(-2).join('/'))+'</b>'+(why?' <span class="small">('+esc(why)+')</span>':'')+'<br><span class="small">'+(b.commit?'commit '+esc(b.commit)+', ':'')+'built '+esc(b.built)+', from '+esc(b.report)+'</span><br><span class="small">Smoke: '+esc(b.smoke)+'</span></li>';
   }
 
+  // To judge (Steven 2026-12-12: "on the dashboard, show me what I need to judge"). Only work a judge has passed for
+  // his eye (his rule: nothing to Steven until the judge passed it); work still with a judge is a greyed line with no
+  // buttons. Pass / Needs changes go to the coordinator as a decision reply, like the Decisions buttons, so the item
+  // leaves the list. Judges add items with the engine's tools/judge.py (review.ready events). Server: jobs.to_judge.
+  function jUrl(id, n){ return base+'/judgemedia/'+encodeURIComponent(id)+'/'+n; }
+  function judgeTopHtml(d){
+    var t=d.to_judge, h='<section class="wf-card jpart jjtop" id="jjudgetop" data-pg="dashboard"><h3><a href="#/judge">To judge</a> <span class="cnt">'+(t&&!t.error?t.count:'?')+'</span></h3>';
+    if(!t) return h+'<p class="small">Loading…</p></section>';
+    if(t.error) return h+'<div class="jblocked"><b>Blocked:</b> the To judge list is unreadable: '+esc(t.error)+'</div></section>';
+    if(!t.items.length) h+='<p class="small">Nothing a judge has passed is waiting for you.</p>';
+    else h+='<ul class="jj-mini">'+t.items.map(function(x){ return '<li><a href="#/judge" data-j="tojudge" data-id="'+esc(x.id)+'"><b>'+esc(x.what)+'</b></a> <span class="small">'+
+      (x.task?'T'+esc(x.task)+' · ':'')+esc(x.judge)+' '+esc(x.verdict)+(x.score?' · '+esc(x.score):'')+'</span>'+(x.steven_said?' <span class="wf-pill wt">your notes owed</span>':'')+'</li>'; }).join('')+'</ul>';
+    if(t.with_judge&&t.with_judge.length) h+='<p class="small jna">Still with the judge, not for you yet: '+t.with_judge.map(function(w){ return esc(w.what)+' ('+esc(w.judge)+')'; }).join(', ')+'.</p>';
+    return h+'</section>';
+  }
+  function judgeItem(x){
+    var h='<article class="jj-item" id="jj-'+esc(x.id)+'"><h4>'+esc(x.what)+'</h4><p class="small">'+(x.task?'<a href="#T'+esc(x.task)+'">T'+esc(x.task)+'</a> '+esc(x.task_title||'')+' · ':'')+
+      'Judge <b>'+esc(x.judge)+'</b>: <b>'+esc(x.verdict)+'</b>'+(x.score?' · '+esc(x.score):'')+(x.commit?' · verdict commit <span class="mono">'+esc(x.commit)+'</span>':'')+' · listed '+esc(hm(x.ts))+'</p>';
+    if(x.note) h+='<p class="small">'+md(x.note)+'</p>';
+    if(x.steven_said) h+='<div class="jj-said"><b>You already said “'+esc(x.steven_said)+'”</b> outside the dashboard, with no notes. Write what needs to change below and send it, or Pass if you have changed your mind.</div>';
+    var vids=(x.media||[]).filter(function(m){ return m.kind==='video'; }), imgs=(x.media||[]).filter(function(m){ return m.kind!=='video'; });
+    if(vids.length) h+='<div class="jj-vids">'+vids.map(function(m){ return '<figure>'+(m.ok?'<video controls preload="metadata" playsinline src="'+esc(jUrl(x.id,m.n))+'"></video>':'<div class="jblocked">missing</div>')+'<figcaption class="small mono">'+esc(m.name)+'</figcaption></figure>'; }).join('')+'</div>';
+    if(imgs.length) h+='<div class="jj-imgs">'+imgs.map(function(m){ return '<figure>'+(m.ok?'<a href="'+esc(jUrl(x.id,m.n))+'" target="_blank" rel="noopener"><img loading="lazy" src="'+esc(jUrl(x.id,m.n))+'" alt="'+esc(m.name)+'"></a>':'<div class="jblocked">missing</div>')+'<figcaption class="small mono">'+esc(m.name)+(m.sheet?' (contact sheet; opens full size)':'')+'</figcaption></figure>'; }).join('')+'</div>';
+    if(x.play){
+      var pb=x.play_build;
+      h+='<div class="jj-play">'+(pb?btn('Play '+esc(pb.folder),'play',A('task',pb.task)+' '+A('title',pb.title)+' '+A('exe',pb.exe),'go')+' <span class="small">Through the usual Play: your token, the GPU lock, full screen.'+(x.play==='main'?' Score it under <a href="#/playtests">Play main</a>.':'')+'</span>':
+        '<div class="jblocked"><b>No build to play:</b> '+esc(x.play_note||'the build is missing')+'</div>')+'</div>';
+      if(x.play==='main') h+='<p class="small"><b>Latest playtest of main:</b> '+mainLatest(x.latest)+'</p>';
+    }
+    if(x.look_for&&x.look_for.length) h+='<div class="jj-look"><b>Look for</b><ul>'+x.look_for.map(function(l){ return '<li>'+md(l)+'</li>'; }).join('')+'</ul></div>';
+    if(live) h+='<div class="jj-acts">'+btn('<span class="rec">Recommended</span> Pass','jpass',A('id',x.id),'go')+
+      '<details class="jj-nc"'+(x.steven_said?' open':'')+'><summary class="jb">Needs changes…</summary><textarea class="jnote" data-id="'+esc(x.id)+'" rows="3" placeholder="What needs to change (goes to the coordinator, for the judge and the owner)" aria-label="Notes for '+esc(x.what)+'">'+esc(drafts['j:'+x.id]||'')+'</textarea>'+
+      btn('Send: needs changes','jneedch',A('id',x.id))+'</details></div>';
+    return h+'</article>';
+  }
+  function judgeHtml(d){
+    var t=d.to_judge, h='<section class="wf-card jpart" id="jjudge" data-pg="judge">';
+    if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
+    if(!t) return h+'<p class="small">Loading…</p></section>';
+    if(t.error) return h+'<div class="jblocked"><b>Blocked:</b> the To judge list is unreadable: '+esc(t.error)+'</div></section>';
+    h+=t.items.length?t.items.map(judgeItem).join(''):'<p>Nothing a judge has passed is waiting for you.</p>';
+    if(t.with_judge&&t.with_judge.length) h+='<h3>Still with the judge</h3><ul class="jj-grey">'+t.with_judge.map(function(w){ return '<li><b>'+esc(w.what)+'</b> · with '+esc(w.judge)+(w.task?' · T'+esc(w.task):'')+(w.note?' · '+esc(w.note):'')+'</li>'; }).join('')+'</ul>';
+    if(t.answered&&t.answered.length) h+='<h3>Answered today</h3><ul class="wf-dd">'+t.answered.map(function(a){
+      var st=a.status==='open'?'<span class="wf-pill wt">waiting for pickup</span>':'<span class="wf-pill fr">picked up</span> <span class="small">by '+esc(a.read_by||'?')+'</span>';
+      return '<li><div class="dq">'+esc(clip(a.what,160))+'</div><div><b>'+esc(a.choice)+'</b>'+(a.text&&a.text!==a.choice?' <span class="small">“'+esc(clip(a.text,200))+'”</span>':'')+' <span class="small">at '+esc(hm(a.ts))+'</span></div><div>'+st+' '+
+        (a.undo_left_s>0?btn('Undo ('+Math.ceil(a.undo_left_s/60)+' min left)','undo',A('id',a.id)):'')+'</div></li>'; }).join('')+'</ul>';
+    return h+'<p class="small jsrc">Judges add items with the engine\'s <code>py -3 tools/judge.py ready --id … --what … --judge … --verdict … --media … --look-for …</code> (review.ready in logs/events.jsonl; <code>with-judge</code> lists work still with them, greyed). Your answer is a decision in logs/steven-replies.jsonl for the coordinator, as on Decisions.</p></section>';
+  }
+
   // Play main (Steven 2026-12-12: "playtests should have a section to play main, main should always have a latest
   // playtest"): main's exception to the asks-only rule. The newest Builds/main-<sha>-playtest player, Play any time
   // (token, gpu lock and full screen as every Play), and main's latest playtest. Server: jobs.main_play.
@@ -584,7 +633,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast; fcData=F;
-    var centre = statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = (live ? judgeTopHtml(d) : '') + judgeHtml(d) + statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
@@ -604,10 +653,12 @@ var kmJobs = (function(){
     markBoard(n);
     if(live){ var asked={}; d.playtests.forEach(function(p){ asked[String(p.task)]=1; });   // a board Playtest only where a task asks
       document.querySelectorAll('#tasks button[data-act="playtest"]').forEach(function(x){ x.hidden=!asked[x.getAttribute('data-task')]; }); }
+    var nj=document.querySelector('.wf-side [data-n="judge"]'); if(nj) nj.textContent=live&&d.to_judge&&d.to_judge.count?d.to_judge.count:'';
     var np=document.querySelector('.wf-side [data-n="play"]'); if(np) np.textContent=live&&d.playtests.length?d.playtests.length:'';
     var nd=document.querySelector('.wf-side [data-n="decisions"]'); if(nd){ var c=document.querySelectorAll('#tasks tr.nrow').length; nd.textContent=c||''; }
   }
-  function keep(ev){ var f=ev.target.closest && ev.target.closest('form.jscore'); if(!f) return;
+  function keep(ev){ var jn=ev.target.closest && ev.target.closest('textarea.jnote'); if(jn){ drafts['j:'+jn.getAttribute('data-id')]=jn.value; return; }
+    var f=ev.target.closest && ev.target.closest('form.jscore'); if(!f) return;
     drafts[f.getAttribute('data-task')]={fun:f.fun.value, look:f.look.value, note:f.note.value, elsewhere:f.elsewhere.checked,
       lf:[].map.call(f.querySelectorAll('input[name=lf]'),function(x){ return x.value; })}; }
   function busy(){ var a=document.activeElement; return a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); }
@@ -624,6 +675,8 @@ var kmJobs = (function(){
     if(!b || !(el.contains(b) || (tb && tb.contains(b)) || (elR && elR.contains(b)) || (elT && elT.contains(b)) || (st && st.contains(b)))) return; ev.preventDefault(); ev.stopPropagation();
     var j=b.getAttribute('data-j'), K=window.kmAct;
     if(j==='tlr'){ tlRange=b.getAttribute('data-r'); var tc=document.getElementById('jtl'); if(tc){ tc.outerHTML=timelineHtml(fcData, data.pending); tlScroll(); } return; }
+    if(j==='tojudge'){ var jid=b.getAttribute('data-id'); if(window.kmGo) window.kmGo('judge'); else location.hash='#/judge';
+      setTimeout(function(){ var a=document.getElementById('jj-'+jid); if(a) a.scrollIntoView({block:'start', behavior:'instant'}); }, 350); return; }
     if(j==='todec'){ if(window.kmGo) window.kmGo('decisions'); else location.hash='#/decisions'; return; }
     if(j==='tobr'){ var rp=b.getAttribute('data-repo'); if(window.kmGo) window.kmGo('branches'); else location.hash='#/branches';
       [350, 800].forEach(function(ms){ setTimeout(function(){ var tr=document.querySelector('#jbranches tr[data-repo="'+rp.replace(/"/g,'')+'"]'); if(!tr) return;   // after the page switch has scrolled
@@ -647,6 +700,13 @@ var kmJobs = (function(){
       if(mech==='sendback') return confirmAct('Send back', esc(ask)+'<br><i>'+esc(note)+'</i><br>Adds a signed line to the task\'s notes and a reply for its session.', go);
       b.disabled=true; var row=b.closest('tr'); if(row) row.classList.add('deciding');   // one click: Undo covers a mis-click
       return go().then(function(){ refresh(); }).catch(function(e){ b.disabled=false; if(row) row.classList.remove('deciding'); window.alert('Not recorded: '+e.message); });
+    }
+    if(j==='jpass' || j==='jneedch'){
+      var iid=b.getAttribute('data-id'), ta=j==='jneedch'?b.closest('.jj-nc').querySelector('textarea'):null, nt=ta?ta.value.trim():'';
+      if(j==='jneedch' && !nt){ ta.focus(); window.alert('Write what needs to change first.'); return; }
+      b.disabled=true; var art=b.closest('.jj-item'); if(art) art.classList.add('deciding');   // one click: Undo covers a mis-click
+      return K.post('/api/action/judge',{id:iid, choice:j==='jpass'?'Pass':'Needs changes', note:nt}).then(function(){ delete drafts['j:'+iid]; refresh(); })
+        .catch(function(e){ b.disabled=false; if(art) art.classList.remove('deciding'); window.alert('Not recorded: '+e.message); });
     }
     if(j==='undo'){ b.disabled=true; return K.post('/api/action/undo',{reply_id:b.getAttribute('data-id')}).then(function(){ refresh(); }).catch(function(e){ b.disabled=false; window.alert('Not undone: '+e.message); }); }
     if(j==='play') return K.playtest(task, b.getAttribute('data-title'), b.getAttribute('data-exe'));

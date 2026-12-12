@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import mimetypes
 import sys
 import time
@@ -58,6 +59,7 @@ ACTIONS = {
     "/api/action/approve": lambda b: jobs.approve(str(b.get("estimate_id") or "")),
     "/api/action/decide": lambda b: jobs.decide(str(b.get("key") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
     "/api/action/undo": lambda b: jobs.undo(str(b.get("reply_id") or "")),
+    "/api/action/judge": lambda b: jobs.judge_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
 }
 
 
@@ -91,7 +93,11 @@ def jobs_payload() -> dict:
         pmain = jobs.main_play()
     except Exception as exc:  # noqa: BLE001 - shown as blocked on the card, never a fake build
         pmain = {"error": f"{type(exc).__name__}: {exc}"}
-    return {"at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "playtests": jobs.playtests(srcs),
+    try:
+        tj = jobs.to_judge()
+    except Exception as exc:  # noqa: BLE001 - the page says the list is unreadable, never an empty "nothing to judge"
+        tj = {"error": f"{type(exc).__name__}: {exc}"}
+    return {"to_judge": tj, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "playtests": jobs.playtests(srcs),
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
             "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view), "forecast": jobs.forecast(view), "completed": jobs.completed(),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},
@@ -128,6 +134,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, code: int, body: bytes, ctype: str, private: bool = False) -> None:
         self._head(code, ctype, len(body), private)
+        self.wfile.write(body)
+
+    def _send_file(self, f) -> None:
+        """A media file, with byte ranges so a video can seek."""
+        size, ctype = f.stat().st_size, mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", (self.headers.get("Range") or "").strip())
+        a, b = 0, size - 1
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                a, b = int(m.group(1)), min(int(m.group(2)) if m.group(2) else size - 1, size - 1)
+            else:
+                a = max(0, size - int(m.group(2)))
+            if a > b:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+        with open(f, "rb") as fh:
+            fh.seek(a)
+            body = fh.read(b - a + 1)
+        self.send_response(206 if m and (m.group(1) or m.group(2)) else 200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Accept-Ranges", "bytes")
+        if m and (m.group(1) or m.group(2)):
+            self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "private, max-age=300")
+        self.end_headers()
         self.wfile.write(body)
 
     def _json(self, code: int, obj, private: bool = True) -> None:
@@ -233,6 +267,13 @@ class Handler(BaseHTTPRequestHandler):
             except PermissionError as exc:
                 return self._send(404, str(exc).encode(), "text/plain")
             self._send(200, f.read_bytes(), mimetypes.guess_type(f.name)[0] or "application/octet-stream")
+        elif path.startswith("/judgemedia/"):
+            try:
+                item, n = urllib.parse.unquote(path[len("/judgemedia/"):]).rsplit("/", 1)
+                f = jobs.judge_media_file(item, int(n))
+            except (PermissionError, ValueError) as exc:
+                return self._send(404, str(exc).encode(), "text/plain")
+            self._send_file(f)
         elif path == "/locks":
             page = PAGE % (lockview.CSS + lockview.ACTIONS_CSS, lockview.ACTIONS_JS + "kmAct.init('');" + lockview.RENDER_JS, lockview.STREAM_JS)
             self._send(200, page.encode(), "text/html; charset=utf-8")

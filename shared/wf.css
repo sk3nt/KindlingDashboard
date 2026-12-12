@@ -256,7 +256,7 @@ body.wf #jplay.noask{padding:12px 20px}body.wf #jplay.noask h3{margin:0 0 4px;fo
 body.wf[data-page] [data-pg]{display:none}
 body.wf[data-page=dashboard] [data-pg~=dashboard],body.wf[data-page=tasks] [data-pg~=tasks],body.wf[data-page=decisions] [data-pg~=decisions],
 body.wf[data-page=playtests] [data-pg~=playtests],body.wf[data-page=standards] [data-pg~=standards],body.wf[data-page=archive] [data-pg~=archive],
-body.wf[data-page=queue] [data-pg~=queue],body.wf[data-page=branches] [data-pg~=branches]{display:block}
+body.wf[data-page=queue] [data-pg~=queue],body.wf[data-page=judge] [data-pg~=judge],body.wf[data-page=branches] [data-pg~=branches]{display:block}
 body.wf[data-page=dashboard] .wf-stats[data-pg]{display:grid}
 /* Steven 2026-12-12: "keep the queued and loading right sidebar": the right column is on every page; on Queued and
    running it is the page itself; on a phone it folds below the page. */
@@ -464,3 +464,19 @@ a.wf-ask:hover{background:#fbd9c6}
 .wf-tl .pt{position:absolute;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);z-index:2;cursor:default}
 .wf-tl-key .pt.sw0{position:relative;display:inline-block;margin:0 6px 0 2px;transform:rotate(45deg);width:9px;height:9px;vertical-align:0;border:0}
 .pt.k-merge{background:#e8590c}.pt.k-decision{background:#2f6fd0}.pt.k-playtest{background:#1f9d5a}.pt.k-score{background:#7a5bc7}
+/* To judge (Steven 2026-12-12) */
+.jj-item{border:1px solid var(--wf-line,#e3e3e3);border-radius:10px;padding:12px 14px;margin:0 0 14px}
+.jj-item h4{margin:0 0 4px;font-size:16px}
+.jj-item.deciding{opacity:.5}
+.jj-said{background:#fff4e0;border-left:3px solid #e8590c;padding:6px 10px;margin:8px 0;font-size:13px}
+.jj-vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:10px 0}
+.jj-vids video{width:100%;border-radius:6px;background:#111;display:block}
+.jj-imgs{margin:6px 0}.jj-imgs img{max-width:100%;max-height:360px;border-radius:6px;display:block}
+.jj-vids figure,.jj-imgs figure{margin:0}
+.jj-look{background:#f6f8fb;border-radius:8px;padding:8px 12px;margin:10px 0}.jj-look ul{margin:4px 0 0;padding-left:18px}
+.jj-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:10px}
+.jj-nc{flex:1 1 280px}.jj-nc summary{list-style:none;display:inline-block;cursor:pointer}.jj-nc summary::-webkit-details-marker{display:none}
+.jj-nc textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0 6px;font:inherit;font-size:13px}
+.jj-grey{color:#888}.jj-grey li{margin:2px 0}
+.jj-mini{margin:4px 0 0;padding-left:18px}.jj-mini li{margin:3px 0}
+.jj-play{margin:8px 0}

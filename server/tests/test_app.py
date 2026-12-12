@@ -648,3 +648,40 @@ def test_timeline_keeps_history_points(dash, monkeypatch):
     f = jobs.forecast(view={"resources": []})
     pts = [p for p in f["points"] if p["lane"] == "Steven"]
     assert f["past_hours"] == 168 and len(pts) == 1 and pts[0]["kind"] == "decision"   # refused Play and 9-day-old point left out
+
+
+def test_to_judge_lists_judge_passed_work_and_takes_steven_answer(dash, tmp_path):
+    from kindling import judgeq
+    import time as _t
+    clip = tmp_path / "cap" / "1-jump.mp4"; clip.parent.mkdir(); clip.write_bytes(b"\x00" * 1000)
+    sheet = tmp_path / "cap" / "b1_sheet.jpg"; sheet.write_bytes(b"\xff\xd8")
+    judgeq.ready("b1-jump", "Batch 1 jump reel", "Albin", "PASS", task="120", score="stand 6", commit="9140017a",
+                 media=[str(clip), str(sheet)], look_for=["one arc into the apex"], steven_said="Needs changes", path=dash["events"])
+    judgeq.with_judge("water-flicker", "Water flicker package", "Tor", note="re-measure tomorrow", path=dash["events"])
+    judgeq.ready("gone", "Withdrawn thing", "Tor", "PASS", media=[str(clip)], path=dash["events"])
+    judgeq.withdraw("gone", path=dash["events"])
+    with pytest.raises(ValueError):
+        judgeq.ready("bad", "x", "Albin", "PASS", media=[str(tmp_path / "nope.mp4")], path=dash["events"])
+    t = jobs.to_judge()
+    assert [x["id"] for x in t["items"]] == ["b1-jump"] and t["count"] == 1
+    it = t["items"][0]
+    assert it["steven_said"] == "Needs changes" and it["options"] == ["Pass", "Needs changes"]
+    assert [(m["kind"], m["sheet"]) for m in it["media"]] == [("video", False), ("image", True)]
+    assert [w["id"] for w in t["with_judge"]] == ["water-flicker"]
+    assert jobs.judge_media_file("b1-jump", 0) == clip
+    for bad in (("b1-jump", 5), ("water-flicker", 0), ("gone", 0)):
+        with pytest.raises(PermissionError):
+            jobs.judge_media_file(*bad)
+    with pytest.raises(ValueError):
+        jobs.judge_answer("b1-jump", "Needs changes", "")          # notes are needed
+    with pytest.raises(ValueError):
+        jobs.judge_answer("water-flicker", "Pass")                 # still with its judge: no buttons, no answer
+    out = jobs.judge_answer("b1-jump", "Needs changes", "elbow flick still there on the walk take-off")
+    rec = next(r for r in replies.entries() if r["id"] == out["reply_id"])
+    assert rec["decides"] == "judge:b1-jump" and rec["target"] == "coordinator" and rec["kind"] == "decision"
+    assert "Albin PASS" in rec["ask"] and "9140017a" in rec["ask"]
+    t = jobs.to_judge()
+    assert t["items"] == [] and t["answered"][0]["choice"] == "Needs changes"
+    _t.sleep(1.1)                                                  # the judge passes a new round: back on the list
+    judgeq.ready("b1-jump", "Batch 1 jump reel, round 3", "Albin", "PASS", media=[str(clip)], path=dash["events"])
+    assert [x["what"] for x in jobs.to_judge()["items"]] == ["Batch 1 jump reel, round 3"]

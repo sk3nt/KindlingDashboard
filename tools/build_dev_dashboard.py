@@ -133,6 +133,7 @@ def _ic(d):
 
 SIDE = [("General", [("Dashboard", "#/", _ic('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>'), "dashboard"),
                      ("Open tasks", "#/tasks", _ic('<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.5" cy="5" r=".8"/><circle cx="3.5" cy="10" r=".8"/><circle cx="3.5" cy="15" r=".8"/>'), "tasks"),
+                     ("To judge", "#/judge", _ic('<path d="M10 3v14M5 17h10M4 7h12M4 7l-2 5a2.2 2.2 0 0 0 4 0zM16 7l-2 5a2.2 2.2 0 0 0 4 0z"/>'), "judge"),
                      ("Playtests", "#/playtests", _ic('<path d="M6 4.5v11l9-5.5z"/>'), "play"),
                      ("Branches", "#/branches", _ic('<circle cx="6" cy="4.5" r="1.8"/><circle cx="6" cy="15.5" r="1.8"/><circle cx="14" cy="7" r="1.8"/><path d="M6 6.3v7.4M14 8.8c0 3-8 2.5-8 4.9"/>'), ""),
                      ("Decisions", "#/decisions", _ic('<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>'), "decisions")]),
@@ -151,7 +152,7 @@ def wf_page(centre, right, scripts, n_need):
         for name, href, ic, key in items:
             cur = ' aria-current="page"' if name == "Dashboard" else ""
             extra = f' data-side="{key}"' if key else ""
-            n = f'<span class="wf-n" data-n="{key}"></span>' if key in ("play", "decisions") else ""
+            n = f'<span class="wf-n" data-n="{key}"></span>' if key in ("play", "decisions", "judge") else ""
             side += f'<a href="{href}"{cur}{extra}{' data-page="' + key + '"' if href.startswith("#/") else ""}>{ic}<span>{esc(name)}</span>{n}</a>'
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -418,8 +419,9 @@ var saved=null;try{saved=localStorage.kmEpic}catch(e){}
 ep=(saved&&saved!=='Decisions'&&eb.some(function(b){return b.dataset.epic===saved}))?saved:null;draw();
 // Steven 2026-12-12: "sidebar selection has own main page, not a section of the main page." Each sidebar item is a
 // page of its own at #/<page> (linkable, back button works); the top bar and sidebar stay. Dashboard is the overview.
-var PAGES={dashboard:'Dashboard',tasks:'Open tasks',playtests:'Playtests',branches:'Branches',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive'},
+var PAGES={dashboard:'Dashboard',tasks:'Open tasks',judge:'To judge',playtests:'Playtests',branches:'Branches',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive'},
     SUB={dashboard:'Kindling engine work: what needs you, the open tasks, and what holds the bench.',tasks:'Every task that is not done, by epic, with what needs you marked.',
+      judge:'Work a judge has passed for your eye (Albin for animation, Tor for water and sky): watch or play it, then Pass or say what needs changing.',
       playtests:'Builds a task is asking you to play now, with what to look for.',branches:'Every branch with work not in game main, across the game and the Kindling copies: how far behind, its task, its newest build and any playtest ask.',decisions:'Items for you that are not tasks: Steven-only items, decisions, spend, held runs, sessions waiting on you.',
       queue:'The bench: what holds each lock and why, who waits, the job runner, spend and recent activity.',standards:'Standards from the workflow plan, and what they gate.',archive:'Tasks that are done.'},
     keepEp=ep, pending=null;

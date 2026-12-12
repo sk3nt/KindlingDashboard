@@ -1711,3 +1711,117 @@ def pending(view: dict | None = None, now: datetime | None = None, needs_cards: 
     counts = {s: sum(1 for x in items if x["state"] == s) for s in PENDING_ORDER if s != "waiting_steven"}
     return {"items": items, "counts": counts, "labels": STATE_LABEL, "order": [s for s in PENDING_ORDER if s != "waiting_steven"],
             "sources": sources, "notes_dir": bool(os.environ.get("KINDLING_SHARED_NOTES")), "on_decisions": steven_n}
+
+
+# --- To judge (Steven 2026-12-12: "on the dashboard, show me what I need to judge") -----------------------------------
+# His rule: nothing reaches him until its judge passed it (Albin for animation, Tor for water and sky). Judges feed the
+# page with tools/judge.py in the engine (review.ready / review.with_judge / review.withdrawn events, kindling/judgeq.py).
+# His Pass / Needs changes is a decision reply (decides "judge:<id>") on the same path as the Decisions buttons, so the
+# coordinator's replies check picks it up and the item leaves the list; a later review.ready of the same id brings it back.
+JUDGE_OPTIONS = ("Pass", "Needs changes")
+
+
+def _title(task) -> str:
+    try:
+        return dashactions.task_title(str(task)) if task else ""
+    except (OSError, ValueError):
+        return ""
+
+
+def _judge_media(m: str) -> dict:
+    p = Path(m)
+    kind = "video" if p.suffix.lower() in (".mp4", ".webm", ".mov") else "image"
+    ok = p.is_file()
+    return {"name": p.name, "kind": kind, "ok": ok, "bytes": p.stat().st_size if ok else None,
+            "sheet": kind == "image" and "sheet" in p.stem.lower()}
+
+
+def to_judge(now: datetime | None = None) -> dict:
+    from kindling import judgeq
+    now = now or datetime.now(timezone.utc)
+    sources: list = []
+    folded = judgeq.items(_read_events(sources))
+    try:
+        answers = [r for r in replies.entries() if str(r.get("decides") or "").startswith("judge:")]
+    except (replies.RepliesError, OSError) as exc:
+        sources.append(_src("Steven's answers", replies.path(), False, f"unreadable: {exc}"))
+        answers = []
+    last = {}
+    for r in answers:
+        if r["status"] != "withdrawn":
+            last[r["decides"][6:]] = r
+    ready, with_judge, answered = [], [], []
+    mp = None
+    for i, it in sorted(folded.items(), key=lambda kv: kv[1].get("ts") or ""):
+        r = last.get(i)
+        its = _ts(it.get("ts"))
+        if r and (_ts(r.get("ts")) or now) >= (its.replace(microsecond=0) if its else now):   # replies are stamped to the second
+            continue                              # answered after the judge last passed it: off the list
+        title = _title(it.get("task"))
+        x = dict(it, task_title=title)
+        if it["state"] == "with_judge":
+            with_judge.append({k: x.get(k) for k in ("id", "what", "judge", "task", "task_title", "note", "ts")})
+            continue
+        x["media"] = [dict(_judge_media(m), n=n) for n, m in enumerate(it.get("media") or [])]
+        if it.get("play") == "main":
+            if mp is None:
+                try:
+                    mp = main_play()
+                except Exception as exc:  # noqa: BLE001 - said on the card, never a made-up build
+                    mp = {"error": f"{type(exc).__name__}: {exc}"}
+            b = mp.get("build")
+            x["play_build"] = ({"task": "main", "exe": b["exe"], "folder": b["folder_name"], "current": b.get("current"),
+                                "title": "game main " + str(b.get("commit"))} if b and not mp.get("missing") else None)
+            x["play_note"] = mp.get("error") or mp.get("missing") or ""
+            x["latest"] = mp.get("latest")
+        elif it.get("play"):
+            x["play_build"] = {"task": it.get("task"), "exe": it["play"], "folder": Path(it["play"]).parent.name,
+                               "title": it["what"]}
+        x["options"] = list(JUDGE_OPTIONS)
+        ready.append(x)
+    today = now.astimezone().date()
+    for r in sorted(answers, key=lambda r: r.get("ts") or "", reverse=True):
+        ts = _ts(r.get("ts"))
+        if not ts or ts.astimezone().date() != today or r["status"] == "withdrawn":
+            continue
+        answered.append({"id": r["id"], "item": r["decides"][6:], "what": r.get("ask") or "", "choice": r.get("choice"),
+                         "text": r.get("text"), "ts": r.get("ts"), "status": r["status"],
+                         "read_by": r.get("read_by") or r.get("answered_by"),
+                         "undo_left_s": max(0, int(replies.UNDO_S - (now - ts).total_seconds())) if r["status"] == "open" else 0})
+    sources.append(_src("Steven's answers", replies.path()))
+    return {"items": ready, "with_judge": with_judge, "answered": answered, "count": len(ready), "sources": sources}
+
+
+def judge_answer(item_id: str, choice: str, note: str = "") -> dict:
+    """Steven's Pass / Needs changes on one To judge item: a decision reply for the coordinator, logged."""
+    tj = to_judge()
+    it = next((x for x in tj["items"] if x["id"] == item_id), None)
+    if it is None:
+        raise ValueError("this item is no longer waiting for you (answered already, withdrawn, or still with its judge): reload the page")
+    if choice not in JUDGE_OPTIONS:
+        raise ValueError(f"{choice!r} is not one of {list(JUDGE_OPTIONS)}")
+    note = dashactions._one_line(note or "", 2000)
+    if choice == "Needs changes" and not note:
+        raise ValueError("say what needs to change (it goes to the coordinator for the judge and the owner)")
+    text = choice + (f": {note}" if note else "")
+    task = str(it["task"]) if it.get("task") else None
+    ask = f"To judge: {it['what']} ({it['judge']} {it['verdict']}" + (f", {it['score']}" if it.get("score") else "") + \
+          (f", verdict {it['commit']}" if it.get("commit") else "") + ")"
+    rec = replies.add("decision", "coordinator", text, task=task, title=_title(task),
+                      decides="judge:" + item_id, choice=choice, ask=ask[:600], card_kind="judge", options=list(JUDGE_OPTIONS),
+                      judge=it["judge"], verdict_commit=it.get("commit") or "")
+    dashactions.log("judge", {"reply_id": rec["id"], "item": item_id, "choice": choice, "task": task, "judge": it["judge"]})
+    return {"reply_id": rec["id"], "item": item_id, "choice": choice, "text": text}
+
+
+def judge_media_file(item_id: str, n: int) -> Path:
+    """Only a file a To judge item lists, by its index; PermissionError for anything else."""
+    from kindling import judgeq
+    it = judgeq.items(_read_events([])).get(item_id)
+    media = (it or {}).get("media") or []
+    if not it or not (0 <= n < len(media)):
+        raise PermissionError("no such To judge media")
+    p = Path(media[n])
+    if p.suffix.lower() not in judgeq.MEDIA_EXT or not p.is_file():
+        raise PermissionError("To judge media missing or not media")
+    return p
