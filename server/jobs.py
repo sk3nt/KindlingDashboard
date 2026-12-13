@@ -557,7 +557,7 @@ def playtests(sources: list | None = None) -> list[dict]:
         p = e.get("payload") or {}
         if e.get("type") in ("score", "acceptance") and p.get("task"):
             last.setdefault(str(p["task"]), {})[e["type"]] = {"ts": e.get("ts"), **p}
-        if e.get("type") == "dashboard.action" and p.get("action") == "playtest" and p.get("result") in ("launched", "queued for the gpu lock"):
+        if e.get("type") == "dashboard.action" and p.get("action") == "playtest" and _launched(p.get("result")):
             last.setdefault(str(p.get("task")), {})["played"] = {"ts": e.get("ts"), "exe": p.get("exe")}
     out = []
     for t in tasks:
@@ -593,7 +593,23 @@ def play_build(task: str) -> dict | None:
     return next((p["build"] for p in playtests() if str(p["task"]) == str(task)), None)
 
 
-def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False) -> dict:
+_LAUNCH_S: dict = {}
+
+
+def _launched(result) -> bool:
+    """A Play that started the game: launched, launching (taking the bench, Steven 2026-12-13) or the older queued."""
+    return isinstance(result, str) and (result in ("launched", "queued for the gpu lock") or result.startswith("launching"))
+
+
+def playtest_status(run_id: str) -> dict:
+    from kindling import preempt
+    st = preempt.read_status(run_id)
+    if st is None:
+        raise ValueError("no such playtest run (yet)")
+    return st
+
+
+def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, clicked_at: float | None = None) -> dict:
     """Launch only the build the task's current ask names; never an older one, never a task that asks nothing.
     Task "main": only game main's newest playtest build (Steven 2026-12-12, main's exception to the asks-only rule)."""
     if task == "main":
@@ -602,13 +618,13 @@ def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False) -> 
             raise PermissionError("there is no main playtest build (Builds/main-<sha>-playtest) to play")
         if exe != m["build"]["exe"]:
             raise PermissionError("that is not game main's newest playtest build; Play never launches an older build")
-        return dashactions.launch_checked("main", exe, dry_run, confirm_lane=confirm_lane)
+        return dashactions.launch_checked("main", exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at)
     b = play_build(task)
     if b is None:
         raise PermissionError(f"T{task} has no current playtest ask, so Play offers no build")
     if exe != b["exe"]:
         raise PermissionError("that is not the build this task asks you to test; Play never launches an older build")
-    return dashactions.playtest(task, exe, dry_run, confirm_lane=confirm_lane)
+    return dashactions.playtest(task, exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at)
 
 
 def gpu_busy() -> str:
@@ -828,7 +844,8 @@ def main_play() -> dict:
         folder = Path(l["exe"]).parent.name
         m = re.match(r"main-([0-9a-f]{7,40})", folder, re.I)
         s2 = sc if sc and (_ts(sc["ts"]) or datetime.min.replace(tzinfo=timezone.utc)) >= (_ts(l["ts"]) or datetime.max.replace(tzinfo=timezone.utc)) else None
-        latest = {"played": l["ts"], "how": "Play on the dashboard" + (" (queued for the gpu)" if l["result"] != "launched" else ""),
+        latest = {"played": l["ts"], "how": "Play on the dashboard" + (" (queued for the gpu)" if l["result"] == "queued for the gpu lock" else ""),
+                  "click_to_launch_s": _LAUNCH_S.get(l.get("run_id")),
                   "task": l["task"] or "", "build": folder, "commit": m.group(1) if m else "", "score": s2}
     elif sc:
         latest = {"played": sc["ts"], "how": "scored, played elsewhere" if sc.get("played") == "elsewhere" else "scored",
@@ -1094,7 +1111,7 @@ def forecast(view: dict | None = None, now: datetime | None = None, past_hours: 
         pl0 = e.get("payload") or {}
         if ts and ts >= cut and (e.get("type") in ("acceptance", "score") or
                                  (e.get("type") == "dashboard.action" and pl0.get("action") in POINT_ACTIONS
-                                  and (pl0.get("action") != "playtest" or pl0.get("result") in ("launched", "queued for the gpu lock")))):
+                                  and (pl0.get("action") != "playtest" or _launched(pl0.get("result"))))):
             t0_ = e.get("type")
             act = pl0.get("action") if t0_ == "dashboard.action" else t0_
             what = {"decide": f"decision: {pl0.get('decides') or ''} = {pl0.get('choice') or ''}",
@@ -1216,8 +1233,11 @@ def _playtest_records(sources: list) -> tuple[list, dict]:
     launches, scores = [], {}
     for e in _read_events(sources):
         p = e.get("payload") or {}
-        if e.get("type") == "dashboard.action" and p.get("action") == "playtest" and p.get("result") in ("launched", "queued for the gpu lock") and p.get("exe"):
-            launches.append({"ts": e.get("ts"), "exe": p["exe"], "task": str(p.get("task") or ""), "result": p.get("result")})
+        if e.get("type") == "dashboard.action" and p.get("action") == "playtest" and _launched(p.get("result")) and p.get("exe"):
+            launches.append({"ts": e.get("ts"), "exe": p["exe"], "task": str(p.get("task") or ""), "result": p.get("result"),
+                             "run_id": p.get("run_id")})
+        elif e.get("type") == "playtest.launched" and p.get("run_id"):
+            _LAUNCH_S[p["run_id"]] = p.get("click_to_launch_s")
         elif e.get("type") == "score" and p.get("task"):
             scores[str(p["task"])] = {"ts": e.get("ts"), "fun": p.get("fun"), "look": p.get("look"), "note": p.get("note") or "",
                                       "played": p.get("played") or ""}
@@ -1235,7 +1255,8 @@ def _latest_playtest(repo: Path, task: str, launches: list, scores: dict, newest
         if sc and (_ts(sc["ts"]) or datetime.min.replace(tzinfo=timezone.utc)) < (_ts(l["ts"]) or datetime.min.replace(tzinfo=timezone.utc)):
             sc = None
         folder = str(Path(l["exe"]).parent)
-        return {"played": l["ts"], "how": "Play on the dashboard" + (" (queued for the gpu)" if l["result"] != "launched" else ""),
+        return {"played": l["ts"], "how": "Play on the dashboard" + (" (queued for the gpu)" if l["result"] == "queued for the gpu lock" else ""),
+                  "click_to_launch_s": _LAUNCH_S.get(l.get("run_id")),
                 "task": l["task"], "build": Path(folder).name, "exe": Path(l["exe"]).name,
                 "newest": bool(newest_folder) and folder.lower() == str(newest_folder).lower(), "score": sc}
     sc = scores.get(task) if task else None

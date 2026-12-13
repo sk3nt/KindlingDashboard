@@ -214,7 +214,7 @@ var kmJobs = (function(){
   function mainLatest(t){
     if(!t) return '<span class="small jna">main has not been played from the dashboard or scored yet</span>';
     var sc=t.score;
-    return '<span class="small"><b>'+esc(hm(t.played))+'</b> · '+esc(t.how)+(t.build?' · <span class="mono">'+esc(t.build)+'</span>':'')+'</span><br>'+
+    return '<span class="small"><b>'+esc(hm(t.played))+'</b> · '+esc(t.how)+(t.build?' · <span class="mono">'+esc(t.build)+'</span>':'')+(t.click_to_launch_s!=null?' · <b>launched '+esc(t.click_to_launch_s)+' s after the click</b>':'')+'</span><br>'+
       (sc?'<span class="small">Fun <b>'+esc(sc.fun)+'</b> · Look <b>'+esc(sc.look)+'</b>'+(sc.note?' · “'+esc(clip(sc.note,160))+'”':'')+'</span>':'<span class="small jna">not scored</span>');
   }
   function mainPlayHtml(d){
@@ -227,7 +227,7 @@ var kmJobs = (function(){
     if(b) h+='<ul class="jbuilds"><li><b class="mono">'+esc(b.folder_name)+'</b> '+(b.current?'<span class="wf-pill fr">current</span>':'<span class="wf-flag stop">stale</span>')+'<br><span class="small">'+esc(b.exe.split(/[\\/]/).pop())+' · built '+esc(hm(b.built))+' · from '+esc(b.commit)+' · '+esc(b.why)+'</span></li></ul>';
     h+='<p class="small"><b>Latest playtest of main:</b><br>'+mainLatest(m.latest)+'</p>';
     if(live && b){
-      h+=(d.gpu_busy?'<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU, except in the late-evening lane, where you can choose to queue.</div>':'')+
+      h+=(d.gpu_busy?'<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Your Play takes priority: the holder gets 20 s to yield, then its player is stopped and it is told to re-run after you.</div>':'')+
         '<div class="jbs">'+btn('Play main','play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe),'go')+'</div>'+
         '<form class="jscore" data-task="main"><label>Fun <select name="fun" aria-label="Fun 1 to 10">'+opts+'</select></label><label>Look <select name="look" aria-label="Look 1 to 10">'+opts+'</select></label>'+
         '<input name="note" placeholder="Note" aria-label="Score note"><label class="small"><input type="checkbox" name="elsewhere"> I played it outside the dashboard</label>'+btn('Save score','score',A('task','main'))+'</form>';

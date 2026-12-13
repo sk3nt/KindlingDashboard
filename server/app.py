@@ -47,7 +47,8 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lock
 
 ACTIONS = {
     "/api/action/playtest": lambda b: jobs.playtest(str(b.get("task") or ""), str(b.get("exe") or ""),
-                                                    bool(b.get("dry_run", True)), confirm_lane=b.get("confirm_lane") is True),
+                                                    bool(b.get("dry_run", True)), confirm_lane=b.get("confirm_lane") is True,
+                                                    clicked_at=float(b["clicked_at"]) if isinstance(b.get("clicked_at"), (int, float)) else None),
     "/api/action/guidance": lambda b: dashactions.guidance(str(b.get("task") or ""), str(b.get("text") or "")),
     "/api/action/review": lambda b: dashactions.review(str(b.get("task") or ""), str(b.get("file") or ""),
                                                        str(b.get("verdict") or ""), str(b.get("note") or "")),
@@ -245,6 +246,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, jobs_payload())
         elif path == "/api/branches":
             self._json(200, jobs.branches())
+        elif path == "/api/playtest/status":
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                self._json(200, jobs.playtest_status((q.get("id") or [""])[0]))
+            except ValueError as exc:
+                self._json(404, {"error": str(exc)})
         elif path == "/api/thread":
             try:
                 self._json(200, {"thread": jobs.thread((q.get("target") or [""])[0])})
