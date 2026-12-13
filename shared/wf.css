@@ -492,3 +492,7 @@ a.wf-ask:hover{background:#fbd9c6}
 .uq-ub{margin:6px 0}
 .uq-note{display:block;width:100%;box-sizing:border-box;margin:6px 0;font:inherit;font-size:13px}
 .uq-clear{columns:2 320px;margin:4px 0 0;padding-left:18px;font-size:13px}.uq-clear li{break-inside:avoid;margin:2px 0}
+.uq-ctx{font-size:12.5px;line-height:1.45;color:#4a5260;background:#f6f8fb;border-radius:6px;padding:5px 8px;margin:6px 0}
+.uq-ctx b{color:#2b313b}
+td .uq-ctx{margin-top:4px}
+.uq-idle{margin:10px 0}.uq-idle summary{cursor:pointer;color:#666}.uq-idle ul{margin:4px 0;padding-left:18px;color:#777}

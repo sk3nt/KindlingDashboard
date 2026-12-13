@@ -717,3 +717,23 @@ def test_unblock_groups_everything_waiting_on_steven_by_task(dash):
     u = jobs.unblock()
     assert 5 not in {g["task"] for g in u["groups"]} and 5 in {c["task"] for c in u["clear"]}
     assert jobs.to_judge()["answered"][0]["choice"] == "Merge now"
+
+
+def test_session_cards_only_for_real_questions_never_the_coordinator(dash, monkeypatch):
+    monkeypatch.setenv("KINDLING_SHARED_NOTES", str(dash["root"] / "local_coord123"))
+    def s(name, needs, host="local_x", summary=""):
+        return {"name": name, "needs": needs, "attention": "needs_you", "host_id": host, "summary": summary, "status_since": "2026-12-13T10:00:00+00:00"}
+    view = {"sessions": [s("Rig: zero allocation", "ready for your review", summary="pick24-gym building"),
+                         s("Kindling engine (fork)", "decide whether to merge 107", host="local_coord123"),
+                         s("Worldfix task 114", "Confirm which branch to prepare for part B", summary="part B ready on w/114"),
+                         s("VFX sheets", "pick direction (a) soft glow, (b) pin-point core")], "resources": [], "lanes": []}
+    n = jobs.needs(view=view)
+    sess = [c for c in n["cards"] if c["kind"] == "session"]
+    assert sorted(c["session"] for c in sess) == ["VFX sheets", "Worldfix task 114"]
+    assert [x["name"] for x in n["idle_sessions"]] == ["Rig: zero allocation"]
+    w = next(c for c in sess if c["session"] == "Worldfix task 114")
+    assert w["task"] == 114 and w["context"]["done"] == "part B ready on w/114" and w["context"]["unblocks"].startswith("the session is idle")
+    v = next(c for c in sess if c["session"] == "VFX sheets")
+    assert [o["label"] for o in v["options"]][:2] == ["(a) soft glow", "(b) pin-point core"]
+    acc = next(c for c in n["cards"] if c["kind"] == "accept")
+    assert acc["context"]["task"] == 6 and acc["context"]["task_title"] == "Built thing"

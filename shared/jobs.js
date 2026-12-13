@@ -69,7 +69,7 @@ var kmJobs = (function(){
       var b=decActs(c), ontask=onBoard(c, rows0);
       var det=c.action+'\nWhy you: '+c.why+'\nWaiting costs: '+c.cost+'\nSource: '+c.source;
       return '<tr class="trow nrow needyou'+(ontask?' ontask':'')+'" data-epic="Decisions" data-k="steven" data-key="'+esc(c.key)+'" data-detail="'+esc(det)+'" aria-expanded="false"><td class="num">'+esc(KIND[c.kind]||(/^to-do/.test(c.kind)?'To-do':c.kind))+'</td>'+
-        '<td><button type="button" class="xpand" aria-label="Expand">&#9656;</button><span title="'+esc(det)+'">'+md(c.action)+'</span> <span class="jneed">Needs you</span></td>'+
+        '<td><button type="button" class="xpand" aria-label="Expand">&#9656;</button><span title="'+esc(det)+'">'+md(c.action)+'</span> <span class="jneed">Needs you</span>'+ctxHtml(c.context)+'</td>'+
         '<td><span class="small">'+esc(n.group_titles[c.group])+'</span></td><td class="stl">Steven</td><td class="stl"><span title="'+esc(c.cost)+'">Waiting costs: '+esc(clip(c.cost,60))+'</span></td><td class="acts">'+b+'</td></tr>';
     });
     (n.sources||[]).filter(function(s){return !s.ok}).forEach(function(s){
@@ -146,13 +146,19 @@ var kmJobs = (function(){
   // waits on him, grouped by task, tasks others wait on first; each item one question, lettered options with the
   // recommended one first, a notes box and what answering unblocks. Tasks with nothing waiting on him are one line each.
   // Server: jobs.unblock (Decisions cards, judge-passed reviews, steven.ask events from tools/judge.py ask).
+  // Steven 2026-12-13: "I need more context here". Two lines on every card: the task and what was done, then what
+  // answering unblocks (server: needs() card.context).
+  function ctxHtml(c){ if(!c) return ''; var l1=(c.task!=null?'<a href="#T'+esc(c.task)+'">T'+esc(c.task)+'</a>'+(c.task_title?' '+esc(clip(c.task_title,90)):'')+(c.done?': ':''):'')+(c.done?esc(clip(c.done,220)):'');
+    return '<div class="uq-ctx">'+(l1?'<div>'+l1+'</div>':'<div class="jna">No task or progress line is recorded for this.</div>')+'<div><b>Answering unblocks:</b> '+(c.unblocks?esc(clip(c.unblocks,200)):'<span class="jna">not written in the source</span>')+'</div></div>'; }
+  function idleHtml(list){ if(!list||!list.length) return '';
+    return '<details class="uq-idle"><summary class="small">'+list.length+' session'+(list.length>1?'s':'')+' idle with no question for you</summary><ul class="small">'+list.map(function(x){ return '<li><b>'+esc(x.name)+'</b>: “'+esc(clip(x.needs,80))+'”'+(x.summary?' · '+esc(clip(x.summary,140)):'')+'</li>'; }).join('')+'</ul><p class="small jna">They show as a card once the session writes a real question.</p></details>'; }
   var LET='abcdefgh';
   function uqItem(it){
     var opts=(it.options||[]).slice().sort(function(a,b){ return (b.rec?1:0)-(a.rec?1:0); }), via=it.answer.via;
     var h='<article class="uq-item" id="uq-'+esc(it.id.replace(/[^\w-]/g,'_'))+'"><div class="uq-q"><span class="uq-k k-'+esc(it.kind.replace(/\W/g,''))+'">'+esc(it.label)+'</span> '+md(it.question)+'</div>';
     if(it.review) h+=reviewBody(it.review, false);
     if(it.note) h+='<p class="small">'+md(it.note)+'</p>';
-    h+='<p class="small uq-ub">'+(it.unblocks?'<b>Answering unblocks:</b> '+md(it.unblocks):it.cost?'<b>Until you answer:</b> '+md(it.cost):'<span class="jna">What it unblocks is not written in the source.</span>')+'</p>';
+    h+=it.context?ctxHtml(it.context):'<p class="small uq-ub">'+(it.unblocks?'<b>Answering unblocks:</b> '+md(it.unblocks):'<span class="jna">What it unblocks is not written in the source.</span>')+'</p>';
     if(live){
       var bs=opts.map(function(o,i){ var lab='('+LET[i]+') '+esc(String(o.label).replace(/^\(\w\)\s*/,''))+(o.note?'…':'');
         if(via==='decide') return btn((o.rec?'<span class="rec">Recommended</span> ':'')+lab,'dec',A('key',it.answer.key)+' '+A('choice',o.label)+' '+A('mech',o.mech||'')+' '+A('note',o.note?1:'')+' '+A('ask',it.question),o.rec?'go':'');
@@ -180,6 +186,7 @@ var kmJobs = (function(){
     h+=u.groups.map(function(g){
       return '<div class="uq-g" id="uqg-'+esc(g.task==null?'none':g.task)+'"><h3>'+(g.task!=null?'<a href="#T'+esc(g.task)+'">T'+esc(g.task)+'</a> ':'')+esc(g.title)+' <span class="cnt">'+g.items.length+'</span></h3>'+
         (g.downstream.length?'<p class="small uq-down">Tasks waiting on it: '+g.downstream.map(function(n){ return '<a href="#T'+n+'">T'+n+'</a>'; }).join(', ')+'</p>':'')+g.items.map(uqItem).join('')+'</div>'; }).join('');
+    h+=idleHtml(u.idle_sessions);
     var t=d.to_judge; if(t&&t.with_judge&&t.with_judge.length) h+='<h3>Still with the judge, not for you yet</h3><ul class="jj-grey">'+t.with_judge.map(function(w){ return '<li><b>'+esc(w.what)+'</b> · with '+esc(w.judge)+(w.task?' · T'+esc(w.task):'')+(w.note?' · '+esc(w.note):'')+'</li>'; }).join('')+'</ul>';
     if(t&&t.answered&&t.answered.length) h+='<h3>Answered today</h3><ul class="wf-dd">'+t.answered.map(function(a){
       var st=a.status==='open'?'<span class="wf-pill wt">waiting for pickup</span>':'<span class="wf-pill fr">picked up</span> <span class="small">by '+esc(a.read_by||'?')+'</span>';
@@ -679,7 +686,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast; fcData=F;
-    var centre = (live ? ubTop(d) : '') + ubHtml(d) + statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = (live ? ubTop(d) : '') + ubHtml(d) + statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list

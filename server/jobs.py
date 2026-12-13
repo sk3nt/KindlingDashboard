@@ -115,6 +115,7 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
     r = root()
     text, tasks, bodies = queue(sources)
     cards = []
+    idle: list = []
     # Steven's to-do, kept by the chat integrator in the queue header
     for kind, what, why in QS.parse_todo(text):
         group = "accept" if kind in ("accept", "score", "play") else (
@@ -188,12 +189,27 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
                                "the engine build order stops at this step", f"logs/events.jsonl step {no}"))
     if not static:
         now = now or datetime.now(timezone.utc)
+        # Steven 2026-12-13 ("what should i review", "I need more context here", "show me the plans first"): a session
+        # shows as a card only when it carries a real question; a bare "ready for your review" or "waiting" goes to a
+        # folded "sessions idle" line, and the coordinator's own session never shows (it relays his answers itself).
+        coord = _coordinator_ids()
         for s in (view or {}).get("sessions", []):
-            if s.get("attention") == "needs_you":
-                cards.append(_card("blocking", "session", f"Answer {s.get('name')}: {s.get('needs') or 'it waits for you'}",
-                                   "the session takes input only from you, in the Claude app",
-                                   f"the session is idle until you answer (waiting since {s.get('status_since') or '?'})",
-                                   "live sessions", target=f"session:{s.get('name')}", session=s.get("name"), since=s.get("status_since")))
+            if s.get("attention") != "needs_you":
+                continue
+            if s.get("host_id") in coord or s.get("name") in coord:
+                continue
+            q = (s.get("needs") or "").strip()
+            if not _real_question(q):
+                idle.append({"name": s.get("name"), "needs": q or "nothing written", "summary": s.get("summary") or "",
+                             "since": s.get("status_since")})
+                continue
+            m = _TASK_REF.search(f"{s.get('name') or ''} {q}")
+            cards.append(_card("blocking", "session", f"{s.get('name')}: {q}",
+                               "the session takes input only from you, in the Claude app",
+                               f"the session is idle until you answer (waiting since {s.get('status_since') or '?'})",
+                               "live sessions", target=f"session:{s.get('name')}", session=s.get("name"),
+                               since=s.get("status_since"), done=s.get("summary") or "",
+                               task=int(m.group(1)) if m else None))
         for e in ev:
             if e.get("type") == "budget.hold":
                 try:
@@ -220,8 +236,37 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
     for i, c in enumerate(cards, 1):
         c["no"] = i
     groups = {g: sum(1 for c in cards if c["group"] == g) for g in RANK}
+    titles = {t["n"]: t for t in tasks}
+    for c in cards:                       # two lines of context: the task and what was done, then what answering unblocks
+        t = titles.get(int(c["task"])) if str(c.get("task") or "").isdigit() else None
+        c["context"] = {"task": c.get("task"), "task_title": _plain((t or {}).get("title") or "")[:140],
+                        "done": c.get("done") or _plain((t or {}).get("status") or "")[:220],
+                        "unblocks": c.get("cost") or ""}
     return {"cards": cards, "groups": groups, "group_titles": GROUP_TITLE, "sources": sources, "count": len(cards),
-            "decided": decided, "undo_s": replies.UNDO_S}
+            "decided": decided, "undo_s": replies.UNDO_S, "idle_sessions": idle}
+
+
+_BARE = re.compile(r"^(?:ready for (?:your )?review|waiting(?: for you| on you| for input| for your (?:input|answer|review))?|"
+                   r"(?:it )?waits for you|needs? (?:you|your input|your review)|idle|done|finished|awaiting\b.*|review(?: please)?|"
+                   r"over to you|your turn)[.!]?$", re.I)
+_ASKS = re.compile(r"\?|\([a-e]\)|\b(?:decide|choose|pick|confirm|approve|sign[- ]off|merge|ask me to|run the|accept|which|whether|yes or no|"
+                   r"go ahead|ok to|play|score)\b", re.I)
+
+
+def _real_question(q: str) -> bool:
+    """A session's needs line is a question Steven can answer from the card, not a bare 'ready for your review'."""
+    q = (q or "").strip()
+    return bool(q) and not _BARE.match(q) and bool(_ASKS.search(q))
+
+
+def _coordinator_ids() -> set:
+    """The coordinator's own session (never a card for Steven): its id is the shared notes folder's name, plus any
+    KINDLING_COORDINATOR_SESSIONS (comma-separated ids or names)."""
+    out = {x.strip() for x in (os.environ.get("KINDLING_COORDINATOR_SESSIONS") or "").split(",") if x.strip()}
+    nd = os.environ.get("KINDLING_SHARED_NOTES")
+    if nd and Path(nd).name.startswith("local_"):
+        out.add(Path(nd).name)
+    return out
 
 
 # --- Deciding from the page (Steven 2026-12-12: "On the dashboard I should be able to action each decision, so it
@@ -1917,7 +1962,8 @@ def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetim
                                for o in c.get("options") or []],
                    "answer": {"via": "decide", "key": c["key"]}, "unblocks": "", "cost": c.get("cost") or "",
                    "options_from": c.get("options_from"), "source": c.get("source") or "",
-                   "target": c.get("target"), "session": c.get("session"), "why": c.get("why")})
+                   "target": c.get("target"), "session": c.get("session"), "why": c.get("why"),
+                   "context": c.get("context")})
     titles = {t["n"]: t for t in tasks}
     out, clear = [], []
     for key, items in groups.items():
@@ -1932,7 +1978,7 @@ def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetim
                       "status": _plain(t.get("status") or "")[:160], "downstream": down.get(t["n"], [])})
     clear.sort(key=lambda c: (c["k"] == "parked", -len(c["downstream"]), c["task"]))
     count = sum(len(g["items"]) for g in out)
-    return {"groups": out, "clear": clear, "count": count, "open_tasks": sum(1 for t in tasks if t.get("k") != "done"),
+    return {"groups": out, "clear": clear, "count": count, "idle_sessions": n.get("idle_sessions") or [], "open_tasks": sum(1 for t in tasks if t.get("k") != "done"),
             "sources": sources + list(tj.get("sources") or [])}
 
 
