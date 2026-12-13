@@ -745,3 +745,24 @@ def test_session_cards_only_for_real_questions_never_the_coordinator(dash, monke
     assert [o["label"] for o in v["options"]][:2] == ["(a) soft glow", "(b) pin-point core"]
     acc = next(c for c in n["cards"] if c["kind"] == "accept")
     assert acc["context"]["task"] == 6 and acc["context"]["task_title"] == "Built thing"
+
+
+def test_a_to_judge_item_offers_its_build_without_a_queue_ask(dash):
+    # 2026-12-13, Steven on t114: "this one does not have a build to play" (the item named a build; the queue had no ask)
+    from server import app as appmod
+    from kindling import judgeq
+    exe = str((dash["game"] / "Builds/demo-1/Demo.exe").resolve())
+    assert appmod.task_info("5")["builds"] == []
+    with pytest.raises(PermissionError):
+        jobs.playtest("5", exe, True)
+    judgeq.ready("t5-play", "Demo build", "Tor", "not judged yet", task="5", play=exe + " -someFlag", look_for=["x"], path=dash["events"])
+    judgeq.ready("t5-main", "Not named in 5's reports", "Tor", "x", task="5",
+                 play=str(dash["game"] / "Builds/main-abc1234/Main.exe"), path=dash["events"])
+    info = appmod.task_info("5")
+    assert [(b["exe"], b["args"]) for b in info["builds"]] == [(exe, ["-someFlag"])] and info["play_note"] == ""
+    r = jobs.playtest("5", exe, True, args=["-someFlag"])
+    assert r["result"].startswith("dry run: would launch")
+    with pytest.raises(PermissionError):
+        jobs.playtest("5", str(dash["game"] / "Builds/main-abc1234/Main.exe"), True)   # only builds 5's reports name
+    jobs.judge_answer("t5-play", "Needs changes", "not now")
+    assert appmod.task_info("5")["builds"] == []                                        # answered: no longer offered

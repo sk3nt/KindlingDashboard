@@ -73,7 +73,9 @@ def task_info(task: str) -> dict:
         return jobs.main_task_info()
     j = dashactions.task_info(task)
     b = jobs.play_build(task)
-    j["builds"] = [b] if b else []
+    j["builds"] = ([b] if b else []) + [x for x in jobs.judge_play_builds(task)
+                                         if not b or str(x["exe"]).lower() != str(b["exe"]).lower()]
+    b = b or (j["builds"][0] if j["builds"] else None)
     j["play_note"] = "" if b else ("This task asks for no playtest now, so no build is offered. "
                                    "Its older builds are not offered as if they were waiting for you.")
     return j

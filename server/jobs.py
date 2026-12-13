@@ -593,6 +593,22 @@ def play_build(task: str) -> dict | None:
     return next((p["build"] for p in playtests() if str(p["task"]) == str(task)), None)
 
 
+def judge_play_builds(task: str) -> list[dict]:
+    """Builds an open To judge item asks Steven to play for this task (2026-12-13: the t114 card had a build but its
+    task's queue entry had no playtest ask, so Play offered nothing). Only exes the task's own reports name and that
+    exist (dashactions.task_builds), with the item's launch flags; never main, never an answered item."""
+    named = {str(Path(b["exe"])).lower(): b for b in dashactions.task_builds(str(task))}
+    out = []
+    for it in to_judge().get("items", []):
+        pb = it.get("play_build") or {}
+        if str(it.get("task")) != str(task) or it.get("play") in (None, "", "main") or not pb.get("exe"):
+            continue
+        b = named.get(str(Path(pb["exe"])).lower())
+        if b and all(str(Path(o["exe"])).lower() != str(Path(b["exe"])).lower() for o in out):
+            out.append(dict(b, args=list(pb.get("args") or []), report=f'{b["report"]} (To judge: {it["id"]})'))
+    return out
+
+
 _LAUNCH_S: dict = {}
 
 
@@ -640,10 +656,12 @@ def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, cli
         return dashactions.launch_checked("main", exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
                                           args=_check_args(exe, args))
     b = play_build(task)
-    if b is None:
-        raise PermissionError(f"T{task} has no current playtest ask, so Play offers no build")
-    if exe != b["exe"]:
-        raise PermissionError("that is not the build this task asks you to test; Play never launches an older build")
+    if b is None or Path(exe) != Path(b["exe"]):
+        jb = next((x for x in judge_play_builds(task) if Path(x["exe"]) == Path(exe)), None)
+        if jb is None:
+            raise PermissionError(f"T{task} has no current playtest ask, so Play offers no build" if b is None else
+                                  "that is not the build this task asks you to test; Play never launches an older build")
+        b = jb
     return dashactions.playtest(task, exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
                                 args=_check_args(exe, args, b.get("args")))
 
