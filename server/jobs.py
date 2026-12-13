@@ -609,7 +609,26 @@ def playtest_status(run_id: str) -> dict:
     return st
 
 
-def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, clicked_at: float | None = None) -> dict:
+def offered_args(exe: str, report_args=None) -> list[tuple]:
+    """The launch-flag sets Play may add for this exe: none, the report line's, and each open To judge item's that
+    plays this exe (2026-12-13, task 100's -kindlingWaterFftEveryFrame)."""
+    from kindling import judgeq
+    sets = [(), tuple(report_args or ())]
+    for it in judgeq.items(_read_events([])).values():
+        if it.get("state") != "with_judge" and it.get("play") and Path(it["play"]) == Path(exe):
+            sets.append(tuple(it.get("play_args") or ()))
+    return sets
+
+
+def _check_args(exe: str, args, report_args=None) -> list[str]:
+    args = dashactions.play_args(args)
+    if tuple(args) not in offered_args(exe, report_args):
+        raise PermissionError("those launch flags are not offered for this build (a report line or a To judge item names them)")
+    return args
+
+
+def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, clicked_at: float | None = None,
+             args=None) -> dict:
     """Launch only the build the task's current ask names; never an older one, never a task that asks nothing.
     Task "main": only game main's newest playtest build (Steven 2026-12-12, main's exception to the asks-only rule)."""
     if task == "main":
@@ -618,13 +637,15 @@ def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, cli
             raise PermissionError("there is no main playtest build (Builds/main-<sha>-playtest) to play")
         if exe != m["build"]["exe"]:
             raise PermissionError("that is not game main's newest playtest build; Play never launches an older build")
-        return dashactions.launch_checked("main", exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at)
+        return dashactions.launch_checked("main", exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
+                                          args=_check_args(exe, args))
     b = play_build(task)
     if b is None:
         raise PermissionError(f"T{task} has no current playtest ask, so Play offers no build")
     if exe != b["exe"]:
         raise PermissionError("that is not the build this task asks you to test; Play never launches an older build")
-    return dashactions.playtest(task, exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at)
+    return dashactions.playtest(task, exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
+                                args=_check_args(exe, args, b.get("args")))
 
 
 def gpu_busy() -> str:
@@ -1842,7 +1863,7 @@ def to_judge(now: datetime | None = None) -> dict:
             x["latest"] = mp.get("latest")
         elif it.get("play"):
             x["play_build"] = {"task": it.get("task"), "exe": it["play"], "folder": Path(it["play"]).parent.name,
-                               "title": it["what"]}
+                               "title": it["what"], "args": it.get("play_args") or []}
         x["options"] = list(JUDGE_OPTIONS)
         ready.append(x)
     today = now.astimezone().date()

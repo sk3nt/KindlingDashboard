@@ -48,7 +48,8 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lock
 ACTIONS = {
     "/api/action/playtest": lambda b: jobs.playtest(str(b.get("task") or ""), str(b.get("exe") or ""),
                                                     bool(b.get("dry_run", True)), confirm_lane=b.get("confirm_lane") is True,
-                                                    clicked_at=float(b["clicked_at"]) if isinstance(b.get("clicked_at"), (int, float)) else None),
+                                                    clicked_at=float(b["clicked_at"]) if isinstance(b.get("clicked_at"), (int, float)) else None,
+                                                    args=[str(a) for a in b.get("args") or []] if isinstance(b.get("args"), list) else []),
     "/api/action/guidance": lambda b: dashactions.guidance(str(b.get("task") or ""), str(b.get("text") or "")),
     "/api/action/review": lambda b: dashactions.review(str(b.get("task") or ""), str(b.get("file") or ""),
                                                        str(b.get("verdict") or ""), str(b.get("note") or "")),

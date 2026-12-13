@@ -622,11 +622,19 @@ def test_play_main_offers_only_mains_newest_playtest_build(dash, monkeypatch):
     m = jobs.main_play()
     assert m["build"]["current"] and m["missing"] == "" and m["older"][0]["folder_name"] == f"main-{old}-playtest"
     calls = []
-    monkeypatch.setattr(jobs.dashactions, "launch_checked", lambda task, exe, dry, confirm_lane=False, clicked_at=None: calls.append((task, exe)) or {"result": "dry run"})
+    monkeypatch.setattr(jobs.dashactions, "launch_checked", lambda task, exe, dry, confirm_lane=False, clicked_at=None, args=None: calls.append((task, exe, tuple(args or ()))) or {"result": "dry run"})
     with pytest.raises(PermissionError):
         jobs.playtest("main", str(d / "Game.exe"), True)                      # never the older build
     jobs.playtest("main", str(d2 / "Game.exe"), True)
-    assert calls == [("main", str(d2 / "Game.exe"))]
+    assert calls == [("main", str(d2 / "Game.exe"), ())]
+    with pytest.raises(PermissionError):
+        jobs.playtest("main", str(d2 / "Game.exe"), True, args=["-notOffered"])   # flags only when an item offers them
+    from kindling import judgeq
+    judgeq.ready("main-flag", "main with a flag", "Tor", "PASS", play=str(d2 / "Game.exe") + " -kindlingWaterFftEveryFrame", path=dash["events"])
+    jobs.playtest("main", str(d2 / "Game.exe"), True, args=["-kindlingWaterFftEveryFrame"])
+    assert calls[-1] == ("main", str(d2 / "Game.exe"), ("-kindlingWaterFftEveryFrame",))
+    pb = next(x for x in jobs.to_judge()["items"] if x["id"] == "main-flag")["play_build"]
+    assert pb["args"] == ["-kindlingWaterFftEveryFrame"]
     info = jobs.main_task_info()
     assert [b["exe"] for b in info["builds"]] == [str(d2 / "Game.exe")]
     with pytest.raises(ValueError):

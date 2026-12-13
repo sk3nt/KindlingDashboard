@@ -132,7 +132,7 @@ var kmJobs = (function(){
     if(imgs.length) h+='<div class="jj-imgs">'+imgs.map(function(m){ return '<figure>'+(m.ok?'<a href="'+esc(jUrl(x.id,m.n))+'" target="_blank" rel="noopener"><img loading="lazy" src="'+esc(jUrl(x.id,m.n))+'" alt="'+esc(m.name)+'"></a>':'<div class="jblocked">missing</div>')+'<figcaption class="small mono">'+esc(m.name)+(m.sheet?' (contact sheet; opens full size)':'')+'</figcaption></figure>'; }).join('')+'</div>';
     if(x.play){
       var pb=x.play_build;
-      h+='<div class="jj-play">'+(pb?btn('Play '+esc(pb.folder),'play',A('task',pb.task)+' '+A('title',pb.title)+' '+A('exe',pb.exe),'go')+' <span class="small">Through the usual Play: your token, the GPU lock, full screen.'+(x.play==='main'?' Score it under <a href="#/playtests">Play main</a>.':'')+'</span>':
+      h+='<div class="jj-play">'+(pb?btn('Play '+esc(pb.folder),'play',A('task',pb.task)+' '+A('title',pb.title)+' '+A('exe',pb.exe)+' '+A('args',(pb.args||[]).join(' ')),'go')+((pb.args||[]).length?' <code class="small">'+pb.args.map(esc).join(' ')+'</code>':'')+' <span class="small">Through the usual Play: your token, the GPU lock, full screen.'+(x.play==='main'?' Score it under <a href="#/playtests">Play main</a>.':'')+'</span>':
         '<div class="jblocked"><b>No build to play:</b> '+esc(x.play_note||'the build is missing')+'</div>')+'</div>';
       if(x.play==='main') h+='<p class="small"><b>Latest playtest of main:</b> '+mainLatest(x.latest)+'</p>';
     }
@@ -771,7 +771,7 @@ var kmJobs = (function(){
         .catch(function(e){ b.disabled=false; if(art) art.classList.remove('deciding'); window.alert('Not recorded: '+e.message); });
     }
     if(j==='undo'){ b.disabled=true; return K.post('/api/action/undo',{reply_id:b.getAttribute('data-id')}).then(function(){ refresh(); }).catch(function(e){ b.disabled=false; window.alert('Not undone: '+e.message); }); }
-    if(j==='play') return K.playtest(task, b.getAttribute('data-title'), b.getAttribute('data-exe'));
+    if(j==='play') return K.playtest(task, b.getAttribute('data-title'), b.getAttribute('data-exe'), (b.getAttribute('data-args')||'').split(' ').filter(Boolean));
     if(j==='accept') return confirmAct('Accept T'+task, 'Writes <code>Accepted: Steven, '+new Date().toISOString().slice(0,10)+' (dashboard)</code> at the end of <code>handover/queue/tasks/'+esc(task)+'.md</code>, regenerates the queue index and logs an acceptance event.', function(){ return K.post('/api/action/accept',{task:task}); });
     if(j==='sendback'){
       var why=window.prompt('Send T'+task+' back: what should change? (goes to its notes and to the session as a reply)'); if(!why||!why.trim()) return;
