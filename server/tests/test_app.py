@@ -796,3 +796,35 @@ def test_play_paths_look_for_and_closed_tasks(dash):
     assert info["builds"] == [] and info["main_build"] is None and "closed" in info["play_note"]
     with pytest.raises(PermissionError):
         jobs.playtest("5", exe, True)
+
+
+def test_open_tasks_board_groups_now_next_later_in_queue_order(tmp_path):
+    # Steven 2026-12-14: "the queued list should be prioritized to now/next/later"
+    import re as _re
+    import subprocess
+    from server import queue_state as QS
+    q = ("# Kindling task queue\n\n## Steven's to-do\n\n## Tasks\n\n"
+         "### 9. Later by default\n- Status: ready\n\n"
+         "### 3. Next one\n- Priority: next (Steven)\n- Status: ready\n\n"
+         "### 7. Now second\n- Priority: now\n- Status: awaiting Steven: playtest\n\n"
+         "### 5. Now first\n- Priority: now\n- Status: ready\n\n"
+         "### 4. Tagged later\n- Priority: later\n- Status: ready\n\n"
+         "### 6. Parked\n- Priority: now\n- Status: parked: waiting\n\n"
+         "### 8. Closed\n- Priority: now\n- Status: done, accepted\n")
+    tasks, _ = QS.parse_queue(q)
+    assert {t["n"]: t["prio"] for t in tasks} == {9: "", 3: "next", 7: "now", 5: "now", 4: "later", 6: "now", 8: "now"}
+    site = tmp_path / "site"
+    shutil.copytree(Path(__file__).resolve().parents[2], site, ignore=shutil.ignore_patterns(".git", "*.html", "__pycache__"))
+    root = tmp_path / "kindling"; (root / "handover/queue").mkdir(parents=True); (root / "reports").mkdir()
+    (root / "handover/queue/kindling-task-queue.md").write_text(q, encoding="utf-8")
+    (root / "docs").mkdir(); shutil.copy(ENGINE / "docs/aaa-workflow-plan.md", root / "docs/aaa-workflow-plan.md")
+    env = dict(os.environ, KINDLING_VIEW_ENGINE=str(ENGINE))
+    py = [shutil.which("py"), "-3"] if shutil.which("py") else [sys.executable]   # the builder needs Python 3.12+
+    subprocess.run(py + [str(site / "tools/build_dev_dashboard.py"), str(root)], check=True, env=env,
+                   capture_output=True, text=True, cwd=str(site))
+    h = (site / "dev-dashboard.html").read_text(encoding="utf-8")
+    tb = h[h.index('<table class="t" id="tasks">'):]; tb = tb[:tb.index("</table>")]
+    seq = [m.group(1) or "T" + m.group(2) for m in
+           _re.finditer(r'<tr class="pgrp" data-prio="([a-z]+)">|<tr class="trow[^"]*" id="T(\d+)"', tb)]
+    seq = seq[:seq.index("exp")] if "exp" in seq else seq                        # the plan doc's experiments follow
+    assert seq == ["now", "T7", "T5", "next", "T3", "later", "T9", "T4", "parked", "T6"]   # queue order kept; T8 closed

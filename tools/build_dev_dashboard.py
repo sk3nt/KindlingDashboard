@@ -274,7 +274,14 @@ def main():
     # not done, in state order (in progress, needs Steven, to accept, ready, waiting, parked), then priority.
     BOARD_K = ["active", "steven", "review", "ready", "blocked", "parked"]
     board_tasks = [t for t in tasks if t["k"] in BOARD_K]
-    board_tasks.sort(key=lambda t: (BOARD_K.index(t["k"]), rank.get(t["n"], 999), t["n"]))
+    # Steven 2026-12-14: "the queued list should be prioritized to now/next/later". Open tasks under Now, Next, Later
+    # (no Priority line: Later), each in order.txt order (the queue's own order); parked tasks stay last as before.
+    PRIO = ["now", "next", "later"]
+    qpos_of = {t["n"]: i for i, t in enumerate(tasks)}
+    def prio_of(t):
+        return t.get("prio") or "later"
+    board_tasks.sort(key=lambda t: (t["k"] == "parked", PRIO.index(prio_of(t)) if t["k"] != "parked" else 0,
+                                    qpos_of[t["n"]] if t["k"] != "parked" else (rank.get(t["n"], 999), t["n"])))
     # Items per epic: open tasks, experiments without an open task, and the needs-Steven items that are not tasks
     # (Steven 2026-12-11: "remove the "needs steven" block, instead add this to the Open tasks block, as an item"),
     # which live under "Decisions"; Jobs fills that epic from the same ranked list as the tab title.
@@ -313,7 +320,7 @@ def main():
         if t["n"] in exp_of:
             mark += xbadge(exp_of[t["n"]])
         est = f'<span title="{esc(t["est"])}">{esc(clip(t["est"], 70))}</span>' if t["est"] else '<span class="small">not estimated</span>'
-        return (f'<tr class="trow{" needyou" if cs else ""}" id="T{t["n"]}" data-epic="{esc(t["epic"])}" data-k="{t["k"]}" data-task="{t["n"]}" aria-expanded="false"><td class="num">T{t["n"]}{qpos(t["n"])}</td>'
+        return (f'<tr class="trow{" needyou" if cs else ""}" id="T{t["n"]}" data-epic="{esc(t["epic"])}" data-k="{t["k"]}" data-task="{t["n"]}" data-prio="{"parked" if t["k"] == "parked" else prio_of(t)}" aria-expanded="false"><td class="num">T{t["n"]}{qpos(t["n"])}</td>'
                 f'<td><button type="button" class="xpand" aria-label="Expand task {t["n"]}">&#9656;</button><span title="{esc(clip(t["status"], 300))}">{esc(t["title"])}</span>{mark}'
                 f'{"<br><span class=prop>epic proposed: " + esc(t["epic"]) + "</span>" if t["proposed"] else ""}</td>'
                 f'<td>{chip(t["k"])}</td><td class="stl">{esc(clip(t["owner"], 60)) or "<span class=small>none named</span>"}</td><td class="stl">{est}</td>'
@@ -334,13 +341,26 @@ def main():
                   f'\nSource: docs/aaa-workflow-plan.md line {x["line"]}, section 4' +
                   (f"\nTask: T{t['n']}, {t['status']}" if t else "\nNo queue task yet.") + (f"\nResults: {', '.join(rep)}" if rep else ""))
         res = (f'<br><span class="small">Results: {esc(", ".join(rep[:3]))}</span>' if rep else "")
-        return (f'<tr class="trow xrow" data-epic="{esc(t["epic"] if t else "AAA pipeline")}" data-k="{k}"' + (f' data-task="{t["n"]}"' if t else "") +
+        return (f'<tr class="trow xrow" data-prio="exp" data-epic="{esc(t["epic"] if t else "AAA pipeline")}" data-k="{k}"' + (f' data-task="{t["n"]}"' if t else "") +
                 f' data-detail="{esc(detail)}" aria-expanded="false"><td class="num">{x["e"]}' + (f'<br><span class="small">T{t["n"]}</span>' if t else "") + '</td>'
                 f'<td><button type="button" class="xpand" aria-label="Expand experiment {x["e"]}">&#9656;</button><span title="{esc("Done when: " + x["done"])}">{esc(x["name"])}</span>'
                 f' <span class="xbadge">Experiment</span>{res}</td><td>{chip(k) if t else "<span class=small>no task yet</span>"}</td>'
                 f'<td class="stl">{esc(clip(x["owner"], 60))}</td><td class="stl"><span title="{esc(x["spend"])}">Spend: {esc(clip(x["spend"], 50))}</span></td><td class="acts"></td></tr>')
     x_rows = [x for x in exps if not x["t"] or x["t"]["k"] not in BOARD_K]
-    board_rows = "".join(brow(t) for t in board_tasks) + "".join(xrow(x) for x in x_rows)
+    def prio_head(g, n):
+        return (f'<tr class="pgrp" data-prio="{g}"><td colspan="6"><b>{g.capitalize()}</b> <span class="small">{n} '
+                f'task{"" if n == 1 else "s"}{", parked" if g == "parked" else ""}</span></td></tr>')
+    board_rows, cur = "", None
+    for t in board_tasks:
+        g = "parked" if t["k"] == "parked" else prio_of(t)
+        if g != cur:
+            cur = g
+            board_rows += prio_head(g, sum(1 for x in board_tasks if ("parked" if x["k"] == "parked" else prio_of(x)) == g))
+        board_rows += brow(t)
+    if x_rows:
+        board_rows += (f'<tr class="pgrp" data-prio="exp"><td colspan="6"><b>Experiments</b> <span class="small">'
+                       f'{len(x_rows)} without an open task</span></td></tr>')
+    board_rows += "".join(xrow(x) for x in x_rows)
     first_epic = epic_names[0] if epic_names else ""
     done_tasks = [t for t in tasks if t["k"] == "done"]
     archive = "".join(row(t) for t in done_tasks)
@@ -373,6 +393,7 @@ def main():
     right = (f'<h2 class="wf-rh" id="queued">Queued and running</h2>{locks_html}<div id="kmjobsT"></div>'
              '<div id="kmjobsR"><p class="small">Loading...</p></div>')
     script = """<style>
+#tasks tr.pgrp td{background:#f4f1ec;border-top:2px solid #d9d2c7;padding:6px 8px;text-transform:none}#tasks tr.pgrp[data-prio=now] td{background:#fde8dc}
 #alltasks{padding-top:18px}#tasks tr.trow{cursor:pointer}#tasks tr.trow:hover td{background:#1d6fd608}
 #tasks .xpand{border:0;background:none;cursor:pointer;padding:0 4px 0 0;font-size:12px;color:#666;transition:transform .15s}
 #tasks tr[aria-expanded=true] .xpand{transform:rotate(90deg);color:#1d6fd6}#tasks tr.detrow>td{padding:0;max-width:0;white-space:normal}#alltasks h2{margin:2px 0 8px}#alltasks td.acts{white-space:nowrap}
@@ -401,6 +422,8 @@ var eb=[].slice.call(document.querySelectorAll('#alltasks ul.epics button')),bs=
 function m(r,x){return x==='needyou'?r.classList.contains('needyou'):r.dataset.k===x}
 function draw(){rs=[].slice.call(document.querySelectorAll('#tasks tbody tr.trow'));rs.forEach(function(r){r.hidden=(ep&&r.dataset.epic!==ep)||(k&&!m(r,k));
   var n=r.nextElementSibling; if(n&&n.classList.contains('detrow')) n.hidden=r.hidden;});
+  document.querySelectorAll('#tasks tbody tr.pgrp').forEach(function(g){ var v=rs.filter(function(r){return r.dataset.prio===g.dataset.prio&&!r.hidden}).length;
+    g.hidden=!v; var s=g.querySelector('.small'); if(s) s.textContent=g.dataset.prio==='exp'?v+' without an open task':v+' task'+(v===1?'':'s')+(g.dataset.prio==='parked'?', parked':''); });
   eb.forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.epic||null)===ep))});
   bs.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.k===k));
     var c=rs.filter(function(r){return (!ep||r.dataset.epic===ep)&&m(r,b.dataset.k)}).length;

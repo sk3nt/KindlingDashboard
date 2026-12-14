@@ -91,9 +91,11 @@ def parse_queue(text):
         ow = re.search(r"^- Owner: (.*)$", body, re.M)
         # A task's own "- Estimate:" line, or the latest "  - Estimate (who, date):" line in its notes.
         es = re.findall(r"^\s*- Estimate(?: \([^)]*\))?: (.*)$", body, re.M)
+        # Steven 2026-12-14: "the queued list should be prioritized to now/next/later" (task files' "- Priority:" line)
+        pr = re.search(r"^- Priority: (now|next|later)\b", body, re.M | re.I)
         tasks.append({"n": n, "title": title, "status": status, "epic": epic, "k": classify(status, body),
                       "est": es[-1].strip() if es else "", "proposed": proposed, "owner": ow.group(1).strip() if ow else "",
-                      "sent_back": sent_back(status, body)})
+                      "sent_back": sent_back(status, body), "prio": pr.group(1).lower() if pr else ""})
     dec = re.findall(r"^- (?:\*\*)?(?:2026-\d\d-\d\d|[A-Z][^.]*\(Steven, chat 2026-\d\d-\d\d\)).*$", text, re.M)
     return tasks, dec[-6:]
 
