@@ -650,7 +650,8 @@ def _same_exe(a, b) -> bool:
 def look_for(task: str, exe: str | None = None, ask_items: list | None = None) -> tuple[list[str], str]:
     """What Steven checks when he plays this task's build (2026-12-14, Steven: "I need a checklist to be able to judge
     this playtest"): the open To judge item's list (the one playing this exe first), else the queue ask's, else the
-    build report's "Look for" section. ([], '') when none is written: never a made-up list."""
+    build report's "Look for" section; else the latest item, answered or not, that plays this very exe. ([], '') when
+    none is written: never a made-up list."""
     items = [it for it in to_judge().get("items", []) if str(it.get("task")) == str(task) and it.get("look_for")]
     items.sort(key=lambda it: not _same_exe(it.get("play"), exe))
     if items:
@@ -659,6 +660,13 @@ def look_for(task: str, exe: str | None = None, ask_items: list | None = None) -
         ask_items = next((p["look_for"] for p in playtests() if str(p["task"]) == str(task) and p.get("look_for_from") == "the playtest ask"), [])
     if ask_items:
         return list(ask_items), "the playtest ask"
+    if exe:                                    # the latest To judge item that plays this very build, even if answered
+        from kindling import judgeq
+        past = [it for it in judgeq.items(_read_events([])).values()
+                if str(it.get("task")) == str(task) and it.get("look_for") and _same_exe(it.get("play"), exe)]
+        if past:
+            it = max(past, key=lambda it: it.get("ts") or "")
+            return list(it["look_for"]), f"To judge item {it['id']}"
     for b in dashactions.task_builds(str(task)):
         if exe is None or _same_exe(b["exe"], exe):
             got = report_look_for(root() / "reports" / b["report"])

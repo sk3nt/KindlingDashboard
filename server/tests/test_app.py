@@ -788,6 +788,8 @@ def test_play_paths_look_for_and_closed_tasks(dash):
     info = appmod.task_info("5")
     assert info["look_for"] == ["From the item"] and info["look_for_from"] == "To judge item t5-fwd"
     assert jobs.playtest("5", exe.replace("\\", "/"), True)["result"].startswith("dry run")
+    jobs.judge_answer("t5-fwd", "Needs changes", "again")                       # answered: its list still names the build's checks
+    assert jobs.look_for("5", exe) == (["From the item"], "To judge item t5-fwd")
     q = dash["root"] / "handover/queue/tasks/5.md"
     q.write_text(q.read_text(encoding="utf-8").replace("- Status: ready", "- Status: done, closed: discarded"), encoding="utf-8")
     info = appmod.task_info("5")
