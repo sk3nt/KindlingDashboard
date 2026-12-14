@@ -72,12 +72,18 @@ def task_info(task: str) -> dict:
     if task == "main":                                   # Play main (Steven 2026-12-12): game main's newest playtest build
         return jobs.main_task_info()
     j = dashactions.task_info(task)
+    closed = jobs.task_closed(task)
+    if closed:                                           # 2026-12-14: a closed or discarded task offers no Play
+        j["builds"], j["look_for"], j["look_for_from"], j["main_build"] = [], [], "", None
+        j["play_note"] = f"T{task} is closed ({closed}), so Play offers no build."
+        return j
     b = jobs.play_build(task)
     j["builds"] = ([b] if b else []) + [x for x in jobs.judge_play_builds(task)
                                          if not b or str(x["exe"]).lower() != str(b["exe"]).lower()]
     b = b or (j["builds"][0] if j["builds"] else None)
     j["play_note"] = "" if b else ("This task asks for no playtest now, so no build is offered. "
                                    "Its older builds are not offered as if they were waiting for you.")
+    j["look_for"], j["look_for_from"] = jobs.look_for(task, b["exe"] if b else None) if b else ([], "")
     return j
 
 

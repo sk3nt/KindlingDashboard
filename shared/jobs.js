@@ -244,7 +244,7 @@ var kmJobs = (function(){
       var opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
       return '<div class="jcard jpt"><div><b>T'+p.task+' '+esc(p.title)+'</b>'+(last.length?'<p class="small">'+esc(last.join(' · '))+'</p>':'')+
         '<p class="small jask"><b>Asked:</b> '+esc(p.ask)+'</p>'+
-        (p.look_for.length?'<div class="jlook"><b>Look for</b><ol>'+p.look_for.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ol></div>':
+        (p.look_for.length?'<div class="jlook"><b>Look for</b>'+(p.look_for_from&&p.look_for_from!=='the playtest ask'?' <span class="small">(from '+esc(p.look_for_from)+')</span>':'')+'<ol>'+p.look_for.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ol></div>':
           '<p class="jnolook"><b>'+esc(p.look_for_missing)+'</b>: this ask says nothing about what to check. Use Reply to ask for its Look for list before you play.</p>')+
         '<ul class="jbuilds">'+bld(p.build, p.picked)+'</ul>'+
         (p.older.length?'<details class="jolder"><summary class="small">Older builds ('+p.older.length+'), for reference; Play never launches these</summary><ul class="jbuilds">'+p.older.map(function(b){ return bld(b); }).join('')+'</ul></details>':'')+
@@ -705,6 +705,7 @@ var kmJobs = (function(){
       f.querySelectorAll('input[name=lf]').forEach(function(x,i){ x.value=(d.lf||[])[i]||''; }); });
     markBoard(n);
     if(live){ var asked={}; d.playtests.forEach(function(p){ asked[String(p.task)]=1; });   // a board Playtest only where a task asks
+      ((d.to_judge||{}).items||[]).forEach(function(x){ if(x.play_build&&x.task) asked[String(x.task)]=1; });   // or a To judge card names a build
       document.querySelectorAll('#tasks button[data-act="playtest"]').forEach(function(x){ x.hidden=!asked[x.getAttribute('data-task')]; }); }
     var nj=document.querySelector('.wf-side [data-n="judge"]'); if(nj) nj.textContent=live&&d.unblock&&d.unblock.count?d.unblock.count:'';
     var np=document.querySelector('.wf-side [data-n="play"]'); if(np) np.textContent=live&&d.playtests.length?d.playtests.length:'';

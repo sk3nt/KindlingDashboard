@@ -561,6 +561,8 @@ def playtests(sources: list | None = None) -> list[dict]:
             last.setdefault(str(p.get("task")), {})["played"] = {"ts": e.get("ts"), "exe": p.get("exe")}
     out = []
     for t in tasks:
+        if _closed_kind(t):
+            continue
         ask, look = playtest_ask(t, bodies.get(t["n"], ""))
         if not ask:
             continue
@@ -574,9 +576,12 @@ def playtests(sources: list | None = None) -> list[dict]:
             b["smoke"] = _smoke_line(rep / b["report"], b["exe"]) or "no smoke result found in the report"
             b["built"] = datetime.fromtimestamp(b["mtime"]).isoformat(timespec="minutes")
         cur, picked = _ask_build(ask, builds)
+        look_from = "the playtest ask" if look else ""
+        if not look:
+            look, look_from = look_for(str(t["n"]), cur["exe"], ask_items=[])
         out.append({"task": t["n"], "title": t["title"], "k": t["k"], "ask": _plain(ask)[:400], "build": cur,
                     "picked": picked, "older": [b for b in builds if b is not cur],
-                    "look_for": look[:5], "look_for_missing": "" if look else NO_CHECKLIST,
+                    "look_for": look[:8], "look_for_from": look_from, "look_for_missing": "" if look else NO_CHECKLIST,
                     **last.get(str(t["n"]), {})})
     return out
 
@@ -593,10 +598,81 @@ def play_build(task: str) -> dict | None:
     return next((p["build"] for p in playtests() if str(p["task"]) == str(task)), None)
 
 
+CLOSED_KINDS = ("done", "parked")
+
+
+_CLOSED_STATUS = re.compile(r"^\s*(?:done|closed|discarded)\b[^.;]*\b(?:closed|discarded)\b", re.I)
+
+
+def _closed_kind(t: dict) -> str:
+    """'done'/'parked' for a closed task, or 'closed' for a done one whose status says closed or discarded but has no
+    acceptance line (the queue lists that as awaiting review). '' while open."""
+    if t["k"] in CLOSED_KINDS:
+        return t["k"]
+    return "closed" if _CLOSED_STATUS.match(t.get("status") or "") else ""
+
+
+def task_closed(task: str) -> str:
+    """Why Play offers nothing for a closed task (2026-12-14: T100 was discarded yet offered Play), else ''."""
+    _, tasks, _ = queue([])
+    t = next((t for t in tasks if str(t["n"]) == str(task)), None)
+    return _closed_kind(t) if t else ""
+
+
+_LOOK_HEAD = re.compile(r"^\s*(?:[-*]\s+)?(?:#+\s*)?(?:\*\*)?look[ -]for\b[^\n]*$", re.I)
+_LIST_ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*])\s+(.+)$")
+
+
+def report_look_for(report: Path) -> list[str]:
+    """The items under a report's "Look for" line (a bold bullet or heading followed by a numbered or bulleted list)."""
+    try:
+        lines = report.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    for i, ln in enumerate(lines):
+        if _LOOK_HEAD.match(ln):
+            items = []
+            for nx in lines[i + 1:]:
+                m = _LIST_ITEM.match(nx)
+                if m and (nx[:1].isspace() or re.match(r"\s*\d", nx)):
+                    items.append(_plain(m.group(1)))
+                elif nx.strip() or items:
+                    break
+            if items:
+                return items
+    return []
+
+
+def _same_exe(a, b) -> bool:
+    return bool(a) and bool(b) and str(Path(str(a))).lower() == str(Path(str(b))).lower()
+
+
+def look_for(task: str, exe: str | None = None, ask_items: list | None = None) -> tuple[list[str], str]:
+    """What Steven checks when he plays this task's build (2026-12-14, Steven: "I need a checklist to be able to judge
+    this playtest"): the open To judge item's list (the one playing this exe first), else the queue ask's, else the
+    build report's "Look for" section. ([], '') when none is written: never a made-up list."""
+    items = [it for it in to_judge().get("items", []) if str(it.get("task")) == str(task) and it.get("look_for")]
+    items.sort(key=lambda it: not _same_exe(it.get("play"), exe))
+    if items:
+        return list(items[0]["look_for"]), f"To judge item {items[0]['id']}"
+    if ask_items is None:
+        ask_items = next((p["look_for"] for p in playtests() if str(p["task"]) == str(task) and p.get("look_for_from") == "the playtest ask"), [])
+    if ask_items:
+        return list(ask_items), "the playtest ask"
+    for b in dashactions.task_builds(str(task)):
+        if exe is None or _same_exe(b["exe"], exe):
+            got = report_look_for(root() / "reports" / b["report"])
+            if got:
+                return got, f"reports/{b['report']}"
+    return [], ""
+
+
 def judge_play_builds(task: str) -> list[dict]:
     """Builds an open To judge item asks Steven to play for this task (2026-12-13: the t114 card had a build but its
     task's queue entry had no playtest ask, so Play offered nothing). Only exes the task's own reports name and that
     exist (dashactions.task_builds), with the item's launch flags; never main, never an answered item."""
+    if task_closed(task):
+        return []
     named = {str(Path(b["exe"])).lower(): b for b in dashactions.task_builds(str(task))}
     out = []
     for it in to_judge().get("items", []):
@@ -655,6 +731,9 @@ def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, cli
             raise PermissionError("that is not game main's newest playtest build; Play never launches an older build")
         return dashactions.launch_checked("main", exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
                                           args=_check_args(exe, args))
+    closed = task_closed(task)
+    if closed:
+        raise PermissionError(f"T{task} is closed ({closed}), so Play offers no build")
     b = play_build(task)
     if b is None or Path(exe) != Path(b["exe"]):
         jb = next((x for x in judge_play_builds(task) if Path(x["exe"]) == Path(exe)), None)
@@ -662,6 +741,7 @@ def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, cli
             raise PermissionError(f"T{task} has no current playtest ask, so Play offers no build" if b is None else
                                   "that is not the build this task asks you to test; Play never launches an older build")
         b = jb
+    exe = b["exe"]                                       # the offered build's own path (D:/x and D:\\x are one build)
     return dashactions.playtest(task, exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
                                 args=_check_args(exe, args, b.get("args")))
 
@@ -1880,7 +1960,7 @@ def to_judge(now: datetime | None = None) -> dict:
             x["play_note"] = mp.get("error") or mp.get("missing") or ""
             x["latest"] = mp.get("latest")
         elif it.get("play"):
-            x["play_build"] = {"task": it.get("task"), "exe": it["play"], "folder": Path(it["play"]).parent.name,
+            x["play_build"] = {"task": it.get("task"), "exe": str(Path(it["play"])), "folder": Path(it["play"]).parent.name,
                                "title": it["what"], "args": it.get("play_args") or []}
         x["options"] = list(JUDGE_OPTIONS)
         ready.append(x)

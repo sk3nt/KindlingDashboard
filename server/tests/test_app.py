@@ -766,3 +766,31 @@ def test_a_to_judge_item_offers_its_build_without_a_queue_ask(dash):
         jobs.playtest("5", str(dash["game"] / "Builds/main-abc1234/Main.exe"), True)   # only builds 5's reports name
     jobs.judge_answer("t5-play", "Needs changes", "not now")
     assert appmod.task_info("5")["builds"] == []                                        # answered: no longer offered
+
+
+def test_play_paths_look_for_and_closed_tasks(dash):
+    # 2026-12-14, Steven: t70 "This playtest does not have a build" (its play path used forward slashes); 110 and 100
+    # "I need a checklist/look for list to be able to judge this playtest"; 100 was discarded yet offered Play.
+    from server import app as appmod
+    from kindling import judgeq
+    exe = str((dash["game"] / "Builds/demo-1/Demo.exe").resolve())
+    (dash["root"] / "reports/5-2026-12-11.md").write_text(
+        "Player `Builds\\demo-1\\Demo.exe`, smoke: headless lap passed.\n\n- **Look for:**\n  1. Sand: no stamp.\n  2. Rock: pale.\n\nAfter.\n",
+        encoding="utf-8")
+    assert jobs.report_look_for(dash["root"] / "reports/5-2026-12-11.md") == ["Sand: no stamp.", "Rock: pale."]
+    judgeq.ready("t5-fwd", "Demo", "Astrid", "PASS", task="5", play=exe.replace("\\", "/"), path=dash["events"])
+    item = next(x for x in jobs.to_judge()["items"] if x["id"] == "t5-fwd")
+    assert item["play_build"]["exe"] == exe                                   # the card's exe matches the offered build
+    info = appmod.task_info("5")
+    assert [b["exe"] for b in info["builds"]] == [exe]
+    assert info["look_for"] == ["Sand: no stamp.", "Rock: pale."] and info["look_for_from"] == "reports/5-2026-12-11.md"
+    judgeq.ready("t5-fwd", "Demo", "Astrid", "PASS", task="5", play=exe.replace("\\", "/"), look_for=["From the item"], path=dash["events"])
+    info = appmod.task_info("5")
+    assert info["look_for"] == ["From the item"] and info["look_for_from"] == "To judge item t5-fwd"
+    assert jobs.playtest("5", exe.replace("\\", "/"), True)["result"].startswith("dry run")
+    q = dash["root"] / "handover/queue/tasks/5.md"
+    q.write_text(q.read_text(encoding="utf-8").replace("- Status: ready", "- Status: done, closed: discarded"), encoding="utf-8")
+    info = appmod.task_info("5")
+    assert info["builds"] == [] and info["main_build"] is None and "closed" in info["play_note"]
+    with pytest.raises(PermissionError):
+        jobs.playtest("5", exe, True)

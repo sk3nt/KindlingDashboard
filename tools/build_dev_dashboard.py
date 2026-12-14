@@ -317,8 +317,14 @@ def main():
                 f'<td><button type="button" class="xpand" aria-label="Expand task {t["n"]}">&#9656;</button><span title="{esc(clip(t["status"], 300))}">{esc(t["title"])}</span>{mark}'
                 f'{"<br><span class=prop>epic proposed: " + esc(t["epic"]) + "</span>" if t["proposed"] else ""}</td>'
                 f'<td>{chip(t["k"])}</td><td class="stl">{esc(clip(t["owner"], 60)) or "<span class=small>none named</span>"}</td><td class="stl">{est}</td>'
-                f'<td class="acts"><button type="button" class="kbtn" data-act="playtest" data-task="{t["n"]}" data-title="{esc(t["title"])}">Playtest</button>'
+                f'<td class="acts">{play_btn(t)}'
                 f'<button type="button" class="kbtn" data-act="review" data-task="{t["n"]}" data-title="{esc(t["title"])}">Review</button></td></tr>')
+    def play_btn(t):   # 2026-12-14: a closed or discarded task offers no Play
+        if t["k"] in ("done", "parked") or re.match(r"\s*(?:done|closed|discarded)\b[^.;]*\b(?:closed|discarded)\b", t.get("status") or "", re.I):
+            return ""
+        return (f'<button type="button" class="kbtn" data-act="playtest" data-task="{t["n"]}" '
+                f'data-title="{esc(t["title"])}">Playtest</button>')
+
     def xrow(x):
         t = x["t"]
         k = t["k"] if t else "blocked"
