@@ -584,14 +584,17 @@ var kmJobs = (function(){
   // every branch with work not in game main, latest commit first; merged ones with nothing ahead fold into a count;
   // checkouts outside game main's history listed last. Playtests keeps a short card that links here.
   function brName(r){ return r.branch||('detached at '+r.head); }
-  function brBehind(r){ var c=r.behind>=100?' far':r.behind>=20?' warn':''; return '<span class="bh'+c+'">'+r.behind+' behind</span>'; }
+  // Steven 2026-12-14: "this feels ambiguous": each count says what it counts (was "262 behind · 20 ahead").
+  function cmts(n){ return n+' commit'+(n===1?'':'s'); }
+  function brBehind(r){ var c=r.behind>=100?' far':r.behind>=20?' warn':'';
+    return r.behind?'<span class="bh'+c+'">game main has '+r.behind+' newer commit'+(r.behind===1?'':'s')+'</span>':'<span class="bh">up to date with game main</span>'; }
   function brRow(r){
     var b=r.build, rel;
     if(r.is_main) rel=(r.origin_ahead==null?'<span class="jna">origin/main not found</span>':
       (r.origin_ahead?'<span class="bh warn">'+r.origin_ahead+' commit'+(r.origin_ahead===1?'':'s')+' not on GitHub yet</span>':'<span class="bh">pushed: all on GitHub</span>')+
       (r.origin_behind?' <span class="small">· '+r.origin_behind+' commit'+(r.origin_behind===1?'':'s')+' on GitHub not pulled here yet</span>':''));
     else if(r.ahead==null) rel='<span class="jna">not from game main\'s history</span>';
-    else rel=brBehind(r)+' <span class="small">'+r.ahead+' ahead · '+(r.merged?'merged':'not merged')+'</span>';
+    else rel=(r.merged?'<span class="small">merged into game main</span>':'<span class="small"><b>'+cmts(r.ahead)+' not in game main yet</b></span>')+'<br>'+brBehind(r)+(r.merged?'':' <span class="small">· not merged</span>');
     var h='<tr data-repo="'+esc(r.repo)+(r.is_main?'" class="wf-main"':'"'+(b?'':' class="nob"'))+'><td>'+(r.is_main?'<span class="wf-mainb">main</span> ':'')+'<b class="mono">'+esc(brName(r))+'</b><br><span class="small">'+esc(r.repo)+(r.is_main&&!r.same_as_checkout?' · the checkout is on '+esc(r.checkout_on||'another branch'):'')+'</span>'+
       (r.is_main?'<br><span class="small">game main</span>':r.task?'<br><a href="#T'+esc(r.task)+'" class="small">Task '+esc(r.task)+'</a>':'<br><span class="small jna">task not named in the queue</span>')+'</td>'+
       '<td class="wf-brrel">'+rel+'</td>'+
@@ -627,10 +630,10 @@ var kmJobs = (function(){
     if(!BR) return h+'</h3><p class="small">Reading git and the Builds folders…</p></section>';
     if(BR.error) return h+'</h3><div class="jblocked"><b>Blocked:</b> branches unreadable: '+esc(BR.error)+'</div></section>';
     var S=brSplit();
-    h+=' <span class="cnt">'+S.work.length+' with work</span></h3><p class="small">Every game checkout on this PC: the game itself and each Kindling copy, latest commit first. Behind and ahead are counted against game main '+esc(BR.game_main)+' (amber from 20 behind, red from 100). A build is the newest player in the checkout\'s Builds folder. Latest playtest: the newest Play of a build in that checkout, with its Fun and Look if scored afterwards, from logs/events.jsonl. <b>Ask</b> marks a build a task asks you to play now; Play is only on its ask card on Playtests.</p>';
+    h+=' <span class="cnt">'+S.work.length+' with work</span></h3><p class="small">Every game checkout on this PC: the game itself and each Kindling copy, latest commit first. Commits are counted against game main '+esc(BR.game_main)+': the branch\'s commits not in game main yet, and game main\'s newer commits the branch lacks (amber from 20, red from 100). A build is the newest player in the checkout\'s Builds folder. Latest playtest: the newest Play of a build in that checkout, with its Fun and Look if scored afterwards, from logs/events.jsonl. <b>Ask</b> marks a build a task asks you to play now; Play is only on its ask card on Playtests.</p>';
     var head='<div class="wf-qt-wrap"><table class="wf-qt wf-br"><thead><tr><th>Branch</th><th>Against main</th><th>Head</th><th>Newest build</th><th>Latest playtest</th></tr></thead><tbody>';
     h+=head+(BR.main?brRow(BR.main):'')+S.work.map(brRow).join('')+'</tbody></table></div>';
-    if(S.done.length) h+='<details class="wf-bm"><summary class="small">'+S.done.length+' merged, nothing ahead</summary>'+head+S.done.map(brRow).join('')+'</tbody></table></div></details>';
+    if(S.done.length) h+='<details class="wf-bm"><summary class="small">'+S.done.length+' merged into game main, no commits of their own left</summary>'+head+S.done.map(brRow).join('')+'</tbody></table></div></details>';
     if(S.other.length) h+='<details class="wf-bm"><summary class="small">'+S.other.length+' not from game main\'s history ('+esc(S.other.map(function(r){ return r.repo; }).join(', '))+')</summary>'+head+S.other.map(brRow).join('')+'</tbody></table></div></details>';
     if(BR.not_git&&BR.not_git.length) h+='<p class="small jsrc">Not git checkouts, so not listed: '+esc(BR.not_git.join(', '))+'.</p>';
     return h+'<p class="small jsrc">From git and the Builds folders, read '+esc(hm(BR.at))+' (refreshed every 2 min while this page or Playtests is open). Builds carry no commit stamp: a folder named for a commit (main-d5b4fc1) counts as one; otherwise a build is stale when the branch head was committed after it was built.</p></section>';
