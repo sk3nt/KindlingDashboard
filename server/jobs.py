@@ -946,6 +946,32 @@ def _main_builds(game: Path) -> list:
     return out
 
 
+_MAIN_BUILD_JOB = re.compile(r"\bmain-[0-9a-f]{7,40}(?:-playtest)?\b|\bmain\b[^.;]{0,40}\bbuild\b|\bbuild\b[^.;]{0,40}\b(?:of|from|at) main\b", re.I)
+
+
+def main_build_job() -> str:
+    """A lock holder or waiter whose reason names a main build ('<by>: <why>'), or ''. Steven 2026-12-14 wanted the
+    red box to say what to do: a fresh build already coming, or ask the coordinator. Runner lanes are not read here."""
+    try:
+        rows = locks.status(None)
+    except Exception:  # noqa: BLE001 - unreadable locks: say nothing is coming, the coordinator is asked
+        return ""
+    for r in rows:
+        for j in ([r] if r.get("held") and not r.get("stale") else []) + list(r.get("queue") or []):
+            why = str(j.get("why") or "")
+            if _MAIN_BUILD_JOB.search(why):
+                return f"{j.get('by') or '?'}: {why}"
+    return ""
+
+
+def _older(n: int, what: str, built: str, commit: str) -> str:
+    """'this build is N commits older than <what> (built 12 Dec from 56daf81)' (Steven 2026-12-14: "this feels
+    ambiguous, 2 ahead of origin, or 252 past this build?")."""
+    d = _ts(built) if built else None
+    when = f"built {d.day} {d.strftime('%b')} from {commit}" if d else f"built from {commit}"
+    return f"this build is {n} commit{'s' if n != 1 else ''} older than {what} ({when})"
+
+
 def main_play() -> dict:
     """The Play main card (Steven 2026-12-12: "playtests should have a section to play main, main should always have a
     latest playtest"): main's head, its newest playtest build (current when built from the head), and main's latest
@@ -958,7 +984,7 @@ def main_play() -> dict:
         b["current"] = bool(head) and head.lower().startswith(b["commit"].lower())
         if not b["current"]:
             n = _git(game, "rev-list", "--count", f"{b['commit']}..main")
-            b["why"] = f"main is {n} commit{'s' if n != '1' else ''} past this build" if n else "built from a commit not on main"
+            b["why"] = _older(int(n), "main", b.get("built") or "", b["commit"]) if n else "built from a commit not on main"
         else:
             b["why"] = "built from main's head"
     launches, scores = _playtest_records([])
@@ -980,7 +1006,9 @@ def main_play() -> dict:
     return {"head": head[:9], "head_subject": _git(game, "log", "-1", "--format=%s", "main")[:120] if head else "",
             "build": b, "older": [{"folder_name": x["folder_name"], "built": x["built"]} for x in builds[1:4]],
             "latest": latest, "builds_dir": str(game / "Builds"),
-            "missing": "main build is stale or missing" if not (b and b["current"]) else ""}
+            "building": (job := main_build_job()) if not (b and b["current"]) else "",
+            "missing": ("" if b and b["current"] else
+                        "A fresh main build is being made" if job else "No current main build: ask the coordinator")}
 
 
 def main_task_info() -> dict:
@@ -1478,7 +1506,7 @@ def branches(now: float | None = None, force: bool = False) -> dict:
                 if commit:
                     full = _git(repo, "rev-parse", commit)
                     moved = int(_git(repo, "rev-list", "--count", f"{full}..HEAD") or 0) if full != head else 0
-                    stale, why = moved > 0, (f"the branch head is {moved} commit{'s' if moved != 1 else ''} past this build" if moved else "built from the branch head")
+                    stale, why = moved > 0, (_older(moved, "the branch head", built.isoformat(), commit[:9]) if moved else "built from the branch head")
                 else:
                     stale = bool(ht and ht > built)
                     why = ("the branch head was committed after this build" if stale else
@@ -1892,7 +1920,7 @@ def pending(view: dict | None = None, now: datetime | None = None, needs_cards: 
             b = mp.get("build")
             items.append({"what": f"Build a main playtest build at {mp['head'][:7]} (Builds/main-{mp['head'][:7]}-playtest, borderless full screen)",
                           "task": None, "owner": "coordinator", "state": "ready",
-                          "detail": "main build is stale or missing" + (f": newest is {b['folder_name']}, {b['why']}" if b else ": none in Builds"),
+                          "detail": mp["missing"] + (f": newest is {b['folder_name']}, {b['why']}" if b else ": none in Builds"),
                           "source": "Builds/ (main-<sha>-playtest folders)"})
     except Exception:  # noqa: BLE001 - the Play main card says what is unreadable
         pass

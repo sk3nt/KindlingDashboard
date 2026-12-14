@@ -429,7 +429,7 @@ def test_branches_from_git_and_builds_folders(dash, monkeypatch):
     assert g["is_main"] and g["branch"] == "main" and g["same_as_checkout"] and g["head_subject"] == "two"
     assert g["origin_ahead"] is None                           # no origin in this test repo: said, not guessed
     assert g["build"]["commit"] == first and g["build"]["stale"]
-    assert "1 commit past" in g["build"]["why"]
+    assert "this build is 1 commit older than the branch head (built " in g["build"]["why"]
     r1 = rows["copies/c1"]
     assert r1["branch"] == "x/5-thing" and r1["ahead"] == 2 and r1["behind"] == 0 and not r1["merged"] and r1["task"] == "5"
     assert r1["build"]["commit"] == "" and r1["build"]["stale"] and r1["build"]["where"].replace("\\", "/") == "copies/c1/Builds/try-1"
@@ -613,8 +613,13 @@ def test_play_main_offers_only_mains_newest_playtest_build(dash, monkeypatch):
     monkeypatch.setattr(jobs.dashactions, "GAME_ROOT", game)
     d = game / "Builds" / f"main-{old}-playtest"; d.mkdir(parents=True); (d / "Game.exe").write_bytes(b"MZ")
     m = jobs.main_play()
-    assert m["build"]["commit"] == old and not m["build"]["current"] and "1 commit past" in m["build"]["why"]
-    assert m["missing"] == "main build is stale or missing" and m["latest"] is None
+    assert m["build"]["commit"] == old and not m["build"]["current"]
+    assert m["build"]["why"].startswith(f"this build is 1 commit older than main (built ") and m["build"]["why"].endswith(f"from {old})")
+    assert m["missing"] == "No current main build: ask the coordinator" and m["building"] == "" and m["latest"] is None
+    assert jobs.locks.acquire("unity-work", "coordinator", f"main playtest build main-{head}-playtest", pid=os.getpid())[0]
+    m2 = jobs.main_play()
+    assert m2["missing"] == "A fresh main build is being made" and m2["building"].startswith("coordinator: main playtest build")
+    jobs.locks.release("unity-work", "coordinator")
     ready = [x for x in jobs.pending(view={"resources": [], "lanes": []})["items"] if x["owner"] == "coordinator" and "main playtest build" in x["what"]]
     assert len(ready) == 1 and ready[0]["state"] == "ready"
     import time as _t; _t.sleep(0.05)

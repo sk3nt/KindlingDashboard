@@ -223,7 +223,7 @@ var kmJobs = (function(){
     if(m.error) return h+'<div class="jblocked"><b>Blocked:</b> main\'s builds are unreadable: '+esc(m.error)+'</div></section>';
     var b=m.build, opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
     h+='<p class="small">Game main is always playable here, with no ask needed. Main is at <b class="mono">'+esc(m.head)+'</b> '+esc(clip(m.head_subject||'',110))+'.</p>';
-    if(m.missing) h+='<div class="jblocked"><b>'+esc(m.missing)+'</b>'+(b?': the newest main playtest build is '+esc(b.folder_name)+', '+esc(b.why)+'.':': there is no Builds\\main-&lt;sha&gt;-playtest folder.')+' It is on the queue board as a ready job for the coordinator.</div>';
+    if(m.missing) h+='<div class="jblocked"><b>'+esc(m.missing)+'</b>'+(m.building?' <span class="small">('+esc(m.building)+')</span>':'')+'<br>'+(b?'The newest main playtest build is '+esc(b.folder_name)+': '+esc(b.why)+'.':'There is no Builds\\main-&lt;sha&gt;-playtest folder.')+'</div>';
     if(b) h+='<ul class="jbuilds"><li><b class="mono">'+esc(b.folder_name)+'</b> '+(b.current?'<span class="wf-pill fr">current</span>':'<span class="wf-flag stop">stale</span>')+'<br><span class="small">'+esc(b.exe.split(/[\\/]/).pop())+' · built '+esc(hm(b.built))+' · from '+esc(b.commit)+' · '+esc(b.why)+'</span></li></ul>';
     h+='<p class="small"><b>Latest playtest of main:</b><br>'+mainLatest(m.latest)+'</p>';
     if(live && b){
@@ -588,7 +588,8 @@ var kmJobs = (function(){
   function brRow(r){
     var b=r.build, rel;
     if(r.is_main) rel=(r.origin_ahead==null?'<span class="jna">origin/main not found</span>':
-      '<span class="bh'+(r.origin_ahead?' warn':'')+'">'+r.origin_ahead+' ahead of origin</span> <span class="small">'+(r.origin_ahead?'not pushed':'pushed')+(r.origin_behind?' · '+r.origin_behind+' behind origin':'')+'</span>');
+      (r.origin_ahead?'<span class="bh warn">'+r.origin_ahead+' commit'+(r.origin_ahead===1?'':'s')+' not on GitHub yet</span>':'<span class="bh">pushed: all on GitHub</span>')+
+      (r.origin_behind?' <span class="small">· '+r.origin_behind+' commit'+(r.origin_behind===1?'':'s')+' on GitHub not pulled here yet</span>':''));
     else if(r.ahead==null) rel='<span class="jna">not from game main\'s history</span>';
     else rel=brBehind(r)+' <span class="small">'+r.ahead+' ahead · '+(r.merged?'merged':'not merged')+'</span>';
     var h='<tr data-repo="'+esc(r.repo)+(r.is_main?'" class="wf-main"':'"'+(b?'':' class="nob"'))+'><td>'+(r.is_main?'<span class="wf-mainb">main</span> ':'')+'<b class="mono">'+esc(brName(r))+'</b><br><span class="small">'+esc(r.repo)+(r.is_main&&!r.same_as_checkout?' · the checkout is on '+esc(r.checkout_on||'another branch'):'')+'</span>'+
