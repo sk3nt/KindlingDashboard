@@ -82,7 +82,7 @@ var kmJobs = (function(){
   }
   function decRows(n){
     var rows0=boardRows();
-    var rs=n.cards.map(function(c){
+    var rs=n.cards.filter(function(c){ return c.kind!=='play'; }).map(function(c){
       var b=decActs(c), ontask=onBoard(c, rows0);
       var det=c.action+'\nWhy you: '+c.why+'\nWaiting costs: '+c.cost+'\nSource: '+c.source;
       return '<tr class="trow nrow needyou'+(ontask?' ontask':'')+'" data-epic="Decisions" data-k="steven" data-key="'+esc(c.key)+'" data-detail="'+esc(det)+'" aria-expanded="false"><td class="num">'+esc(KIND[c.kind]||(/^to-do/.test(c.kind)?'To-do':c.kind))+'</td>'+
@@ -387,6 +387,24 @@ var kmJobs = (function(){
     if(idle.length) h+='<details><summary>Sessions idle, no question for you <span class="cnt">'+idle.length+'</span></summary><ul class="nowmini">'+idle.map(function(x){ return '<li><b>'+esc(x.name)+'</b> '+esc(clip(x.needs,80))+'</li>'; }).join('')+'</ul></details>';
     return h+'</section>'+(u.open_tasks?'<p class="small nowfoot" data-pg="dashboard">'+(u.clear||[]).length+' of '+u.open_tasks+' open tasks are not blocked on you: <a href="#/tasks">Open tasks</a>.</p>':'');
   }
+  // History (clean-up 2026-12-15): the one home of his answers and scores, newest first, with who picked each up, the
+  // coordinator's answer and Undo while it is open. A task box filters it. Server: jobs.history.
+  var histTask='';
+  function historyHtml(d){
+    var H=d.history, h='<section class="wf-card jpart" id="jhistory" data-pg="history"><h3>History';
+    if(!live) return h+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
+    if(!H) return h+'</h3><p class="small">Loading…</p></section>';
+    if(H.error) return h+'</h3><div class="jblocked"><b>Blocked:</b> answers unreadable: '+esc(H.error)+'</div></section>';
+    var it=H.items.filter(function(x){ return !histTask||x.task===histTask; });
+    h+=' <span class="cnt">'+it.length+'</span></h3><p class="small">Last '+H.days+' days. <label>Task <input id="jhtask" size="5" value="'+esc(histTask)+'" placeholder="all" aria-label="Filter by task"></label></p>';
+    if(!it.length) return h+'<p class="small">Nothing yet.</p></section>';
+    h+='<div class="wf-qt-wrap"><table class="wf-qt jhist"><tbody>'+it.map(function(x){
+      var pu=x.status==='open'?'<span class="chip wt">waiting for pickup</span>':x.picked_up_by?'<span class="chip ok" title="'+esc(x.picked_up_at)+'">picked up · '+esc(x.picked_up_by)+'</span>':'<span class="chip">'+esc(x.status)+'</span>';
+      return '<tr><td class="small nowrap">'+esc(dayHm(x.ts))+'</td><td>'+(x.task?'<span class="chip">'+(x.task==='main'?'main':'T'+esc(x.task))+'</span>':'')+'</td>'+
+        '<td><b>'+esc(clip(x.what||x.decides||x.kind,80))+'</b>'+(x.text&&x.text!==x.choice?'<div class="small">“'+esc(clip(x.text,110))+'”</div>':'')+(x.answer?'<div class="small jna">'+esc(x.picked_up_by||'coordinator')+': '+esc(clip(x.answer,100))+'</div>':'')+'</td>'+
+        '<td><span class="chip acc">'+esc(clip(x.choice,28))+'</span></td><td>'+pu+(x.undo_left_s>0?' '+btn('Undo ('+Math.ceil(x.undo_left_s/60)+' min left)','undo',A('id',x.id)):'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+    return h+'<p class="small jsrc">From logs/steven-replies.jsonl (every reply with its pickup and the coordinator\'s answer) and score events of game main in logs/events.jsonl. Undo works for 5 min, only before pickup.</p></section>';
+  }
   function playHtml(d){
     var h='<section class="jpart wf-card'+(d.playtests.length?'':' noask')+'" id="jplay" data-pg="dashboard playtests"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
     if(d.playtests.length) h+= d.gpu_busy ? '<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU. In the late-evening lane (17:45 to 22:00) you can choose to queue for it instead.</div>' : '<p class="small ok">GPU free.</p>';
@@ -506,7 +524,7 @@ var kmJobs = (function(){
   function tilesHtml(m, need){
     var t=m.tiles, T=[['waiting','Waiting',t.waiting,'lock waiters and queued runner jobs'],['running','Running',t.running,'locks held and runner jobs running'],
       ['done','Done today',t.done_today,'runner jobs finished ok and tasks accepted today'],['failed','Failed or refused today',t.failed_today,'runner jobs that failed and Play requests refused today'],
-      ['sent','Sent back',t.sent_back,'open tasks Steven sent back'],['need','Needs Steven',need,'the Needs-you list']];
+      ['sent','Sent back',t.sent_back,'open tasks Steven sent back'],['need','Needs you',need,'the list on Now']];
     return '<div class="wf-tiles">'+T.map(function(x){ return '<div class="wf-tile t-'+x[0]+'" title="'+esc(x[3])+'"><span class="l"><i aria-hidden="true"></i>'+x[1]+'</span><b>'+x[2]+'</b></div>'; }).join('')+'</div>';
   }
   // The bench (Steven 2026-12-12: "combine locks and bench into one. Show which bench is locked and why, and for how
@@ -614,7 +632,7 @@ var kmJobs = (function(){
     }).join('')+'</ul>';
     return h+'<p class="small jsrc">From the shared locks (tools/lock.py); estimates are the holder\'s and waiters\' own --est-min.</p></section>';
   }
-  var KN={active:'In progress',steven:'Needs Steven',review:'To accept',ready:'Ready',blocked:'Waiting on work',parked:'Parked',done:'Done'};
+  var KN={active:'In progress',steven:'Waiting on Steven',review:'To accept',ready:'Ready',blocked:'Waiting on work',parked:'Parked',done:'Done'};
   var RANGES=[['24h','24 h',24*3600e3,3600e3],['7d','7 days',7*864e5,864e5],['30d','30 days',30*864e5,864e5],['90d','90 days',90*864e5,7*864e5],['all','All',0,7*864e5]];
   function runsHtml(m){
     var b=m.board||{}, ks=['active','steven','review','ready','blocked','parked','done'], tot=ks.reduce(function(a,k){return a+(b[k]||0)},0)||1;
@@ -864,8 +882,8 @@ var kmJobs = (function(){
     var wt=document.getElementById('wftop'); if(wt) wt.innerHTML=healthHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast; fcData=F;
-    var centre = nowHtml(d) + statsHtml(n, ct, nowCount(d)) + nowFolds(d) + ubHtml(d) + (live ? waitHtml(n.waiting,'decisions') : '') + decidedHtml(n) + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) : '') + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
-    var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
+    var centre = nowHtml(d) + statsHtml(n, ct, nowCount(d)) + nowFolds(d) + ubHtml(d) + (live ? waitHtml(n.waiting,'decisions') : '') + historyHtml(d) + '<section class="wf-card" id="jnodec" data-pg="decisions"><p class="ok">No decisions wait on you. Reviews and playtests are on <a href="#/judge">To judge</a>.</p></section>' + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) : '') + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, nowCount(d)) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
     if(!fd && at){ fd=document.createElement('div'); fd.id='kmfeed'; fd.setAttribute('data-pg','tasks'); at.after(fd); }
@@ -889,8 +907,10 @@ var kmJobs = (function(){
     var nj=document.querySelector('.wf-side [data-n="judge"]'); if(nj) nj.textContent=live&&NC?NC:'';
     var nn=document.querySelector('.wf-side [data-n="dashboard"]'); if(nn) nn.textContent=live&&NC?NC:'';
     var nd=document.querySelector('.wf-side [data-n="decisions"]'); if(nd){ var c=document.querySelectorAll('#tasks tr.nrow').length; nd.textContent=c||''; }
+    var ndec=document.querySelectorAll('#tasks tr.nrow').length; document.body.classList.toggle('nodec', !ndec);
   }
-  function keep(ev){ var jn=ev.target.closest && ev.target.closest('textarea.jnote'); if(jn){ drafts['j:'+jn.getAttribute('data-id')]=jn.value; return; }
+  function keepHist(ev){ if(ev.target&&ev.target.id==='jhtask'){ histTask=ev.target.value.trim().replace(/^T/i,''); var s=document.getElementById('jhistory'); if(s){ s.outerHTML=historyHtml(data); var i=document.getElementById('jhtask'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } } return true; } }
+  function keep(ev){ if(keepHist(ev)) return; var jn=ev.target.closest && ev.target.closest('textarea.jnote'); if(jn){ drafts['j:'+jn.getAttribute('data-id')]=jn.value; return; }
     var f=ev.target.closest && ev.target.closest('form.jscore'); if(!f) return;
     drafts[f.getAttribute('data-task')]={fun:f.fun.value, look:f.look.value, note:f.note.value, elsewhere:f.elsewhere.checked,
       lf:[].map.call(f.querySelectorAll('input[name=lf]'),function(x){ return x.value; })}; }

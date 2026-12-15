@@ -553,3 +553,8 @@ body.wf[data-page=queue] #jruns[data-pg]{display:block}
 #jjfold details{border-top:1px solid var(--wf-line);padding:8px 0}#jjfold details:first-child{border-top:0;padding-top:0}
 #jjfold summary{cursor:pointer;font-weight:600;display:flex;gap:8px;align-items:center}
 body.wf[data-page=judge] p.nowfoot[data-pg~=judge]{display:block;margin:4px 2px 18px}
+/* History */
+table.jhist td{vertical-align:top;padding:7px 6px;border-top:1px solid var(--wf-line)}table.jhist td.nowrap{white-space:nowrap}
+#jhistory input#jhtask{border:1px solid var(--wf-line);border-radius:6px;padding:2px 6px;margin-left:4px}
+body.wf.nodec[data-page=decisions] #alltasks,body.wf[data-page=decisions] .propnote{display:none}
+body.wf:not(.nodec) #jnodec{display:none!important}

@@ -195,7 +195,8 @@ def main():
     except Exception:
         commit = "unknown"
     reports = {p.name for p in (ROOT / "reports").glob("*.md")}
-    chip = lambda k: S.chip(k, "work")
+    # one count (clean-up 2026-12-15): "Needs you" is only the Now list; a task's own state reads "Waiting on Steven"
+    chip = lambda k: S.chip(k, "work", "Waiting on Steven" if k == "steven" else None)
 
     counts = {k: sum(1 for t in tasks if t["k"] == k) for k in ORDER}
     total = len(tasks)
@@ -270,7 +271,7 @@ def main():
         if c.get("task") is not None:
             need_by.setdefault(c["task"], []).append(c)
     n_need = sum(1 for t in tasks if t["k"] in ("active", "steven", "review", "ready", "blocked", "parked") and t["n"] in need_by)
-    filters = f'<button type="button" data-k="needyou" aria-pressed="false"><span class="jneed">Needs you</span> <b>{n_need}</b></button>' + "".join(f'<button type="button" data-k="{k}" aria-pressed="false">{chip(k)} <b>{counts[k]}</b></button>' for k in ("active", "steven", "review", "ready", "blocked", "parked") if counts[k])
+    filters = f'<button type="button" data-k="needyou" aria-pressed="false"><span class="jneed">Has something for you</span> <b>{n_need}</b></button>' + "".join(f'<button type="button" data-k="{k}" aria-pressed="false">{chip(k)} <b>{counts[k]}</b></button>' for k in ("active", "steven", "review", "ready", "blocked", "parked") if counts[k])
     rows = "".join(row(t) for t in open_tasks)
     # Agile board (Steven 2026-12-11): epics on the left, the selected epic's tasks on the right. Every task that is
     # not done, in state order (in progress, needs Steven, to accept, ready, waiting, parked), then priority.

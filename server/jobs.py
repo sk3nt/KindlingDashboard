@@ -2418,6 +2418,44 @@ def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetim
             "sources": sources + list(tj.get("sources") or [])}
 
 
+def history(days: int = 14, now: datetime | None = None) -> dict:
+    """History (clean-up 2026-12-15): the one home of Steven's answers and scores, newest first. Every reply in
+    logs/steven-replies.jsonl (decisions, verdicts, questions, scores, replies) with who picked it up and the
+    coordinator's answer, plus scores of game main, which have no reply. Undo as on the cards: 5 min, before pickup."""
+    now = now or datetime.now(timezone.utc)
+    since = now - timedelta(days=days)
+    out, sources = [], []
+    try:
+        recs = replies.entries()
+        sources.append(_src("Steven's answers", replies.path(), True, ""))
+    except (replies.RepliesError, OSError) as exc:
+        recs = []
+        sources.append(_src("Steven's answers", replies.path(), False, f"unreadable: {exc}"))
+    for r in recs:
+        ts = _ts(r.get("ts"))
+        if not ts or ts < since or r.get("status") == "withdrawn":
+            continue
+        kind = r.get("kind") or ""
+        score = kind == "score"
+        choice = (f"Scored {r.get('fun')} · {r.get('look')}" if score else r.get("choice") or ("Reply" if kind == "reply" else kind.replace("_", " ").capitalize()))
+        task = r.get("task") or (str(r.get("target") or "")[5:] if str(r.get("target") or "").startswith("task:") else "")
+        out.append({"id": r["id"], "ts": r.get("ts"), "kind": kind, "task": str(task or ""), "decides": r.get("decides") or "",
+                    "what": r.get("ask") or r.get("title") or "", "choice": choice, "text": r.get("text") or "",
+                    "status": r.get("status"), "picked_up_by": r.get("answered_by") or r.get("read_by") or "",
+                    "picked_up_at": r.get("answered_at") or r.get("read_at") or "", "answer": r.get("answer") or "",
+                    "undo_left_s": max(0, int(replies.UNDO_S - (now - ts).total_seconds()))
+                    if (r.get("status") == "open" and kind == "decision" and not r.get("mechanical")) else 0})
+    for e in _read_events(sources):
+        p = e.get("payload") or {}
+        ts = _ts(e.get("ts"))
+        if e.get("type") == "score" and str(p.get("task")) == "main" and ts and ts >= since:
+            out.append({"id": "score:" + (e.get("event_id") or ""), "ts": e.get("ts"), "kind": "score", "task": "main", "decides": "",
+                        "what": f"game main {p.get('commit') or ''}".strip(), "choice": f"Scored {p.get('fun')} · {p.get('look')}",
+                        "text": p.get("note") or "", "status": "saved", "picked_up_by": "", "picked_up_at": "", "answer": "", "undo_left_s": 0})
+    out.sort(key=lambda x: _ts(x["ts"]) or since, reverse=True)
+    return {"items": out, "days": days, "sources": sources}
+
+
 def ask_answer(ask_id: str, choice: str, note: str = "") -> dict:
     """Steven's answer to one steven.ask question: a decision reply for the coordinator, logged."""
     a = next((x for x in _open_asks(_read_events([]), datetime.now(timezone.utc)) if x["id"] == ask_id), None)

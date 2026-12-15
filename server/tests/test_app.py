@@ -135,6 +135,7 @@ def test_no_token_file_means_actions_off(dash, srv, monkeypatch):
     assert c == 423 and "off" in json.loads(b)["error"]
     j = json.loads(_req(base, "/api/jobs", origin=GOOD)[2])
     assert j["steven_token"]["on"] is False and "value" not in j["steven_token"] and dash["steven"] not in json.dumps(j)
+    assert isinstance(j["history"]["items"], list) and "not_in_main" in j["main_play"]          # clean-up: History and Now feeds
 
 
 def test_reply_thread_and_session_read(dash, srv):
@@ -1068,3 +1069,22 @@ def test_a_repost_of_an_item_with_its_own_build_does_not_reopen_its_tasks_scored
                  re_ask="round 2", path=dash["events"])
     t5 = next(x for x in jobs.playtests() if str(x["task"]) == "5")             # an item playing the task's build: reopens
     assert t5["re_ask"] == "round 2"
+
+
+def test_history_lists_every_answer_and_score_with_its_pickup_newest_first(dash):
+    # Clean-up 2026-12-15: History is the one home of answers and scores; cards keep only the latest answer.
+    import time as _t
+    rs = replies.add("score", replies.task_target("5"), "felt slow", task="5", title="Demo task", fun=6, look=7)
+    replies.mark(rs["id"], "answered", "coordinator", "relayed to the 5 session")
+    _t.sleep(1.1)
+    events.emit("score", path=dash["events"], game="kindling", project="unspecified", stream="dashboard",
+                payload={"task": "main", "fun": 5, "look": 5, "commit": "abc1234", "note": "", "played": "dashboard"})
+    _t.sleep(1.1)
+    rd = replies.add("decision", "coordinator", "use the r5 build", task="5", title="Which build?")
+    h = jobs.history()
+    ids = [x["id"] for x in h["items"]]
+    assert ids[0] == rd["id"] and ids[-1] == rs["id"] and any(x["task"] == "main" for x in h["items"])   # newest first
+    sc = next(x for x in h["items"] if x["id"] == rs["id"])
+    assert sc["choice"] == "Scored 6 · 7" and sc["text"] == "felt slow"
+    assert sc["picked_up_by"] == "coordinator" and sc["answer"] == "relayed to the 5 session" and sc["undo_left_s"] == 0
+    assert next(x for x in h["items"] if x["id"] == rd["id"])["undo_left_s"] > 0      # a fresh decision: Undo still open
