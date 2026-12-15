@@ -900,3 +900,34 @@ def test_asked_once_answers_close_for_good_questions_wait_and_cards_show_his_las
     assert {w["key"] for w in u["waiting"]} >= {"judge:rv", "ask:q1"} and "judge:rv" not in {i["id"] for g in u["groups"] for i in g["items"]}
     with pytest.raises(ValueError):
         jobs.judge_answer("rv", "Question", "")
+
+
+def test_a_playtest_score_answers_the_play_and_to_judge_cards_as_scored(dash, monkeypatch):
+    # Steven 2026-12-15: "i scored T70 on the playtest dashboard, but the ticket did not remove itself. should it?"
+    import time as _t
+    from kindling import judgeq
+    monkeypatch.setattr(jobs, "_played", lambda task: True)
+    (dash["root"] / "reports/6-2026-12-11.md").write_text("Player `Builds\\demo-1\\Demo.exe`, smoke: headless lap passed.\n", encoding="utf-8")
+    exe = str((dash["game"] / "Builds/demo-1/Demo.exe").resolve())
+    judgeq.ready("t6-build", "Built thing", "Astrid", "PASS", task="6", play=exe, look_for=["sand grain"], path=dash["events"])
+    assert [p["task"] for p in jobs.playtests()] == [6] and [x["id"] for x in jobs.to_judge()["items"]] == ["t6-build"]
+    _t.sleep(1.1)
+    jobs.score("6", 4, 4, "Look for 1 (sand grain): path and beach need higher texel density")
+    assert jobs.playtests() == [] and jobs.to_judge()["items"] == []                       # the ticket removes itself
+    a = jobs.to_judge()["answered"][0]
+    assert a["choice"] == "Scored" and a["item"] == "t6-build" and "texel density" in a["text"]   # "Scored", not a pass
+    assert "play|task:6" not in {c["key"] for c in jobs.needs(view={})["cards"]}
+    _t.sleep(1.1)                                                                          # the owner re-posts a new round
+    judgeq.ready("t6-build", "Round 7: texel density", "Astrid", "PASS", task="6", play=exe, by="theo", path=dash["events"])
+    pt = jobs.playtests()[0]
+    assert pt["last_answer"]["choice"] == "Scored" and "fun 4, look 4" in pt["last_answer"]["text"]
+    assert pt["re_ask"].startswith("new round posted") and "Round 7" in pt["re_ask"]
+    it = jobs.to_judge()["items"][0]
+    assert it["last_answer"]["choice"] == "Scored" and "Round 7" in it["re_ask"]
+    c = next(c for c in jobs.needs(view={})["cards"] if c["key"] == "accept|task:6")      # T6 awaits acceptance: the play rides on it
+    assert c["last_answer"]["choice"] == "Scored"
+
+
+def test_a_missing_optional_decisions_file_is_not_a_decision(dash):
+    n = jobs.needs(view={})
+    assert not [s for s in n["sources"] if not s["ok"]]

@@ -145,7 +145,8 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
     # and the Needs-you count say what to check, not just "please play" (Steven 2026-12-12)
     for pt in playtests([]):          # its sources are the queue and events, already listed above
         acc = next((c for c in cards if c["kind"] == "accept" and str(c["task"]) == str(pt["task"])), None)
-        extra = dict(look_for=pt["look_for"], look_for_missing=pt["look_for_missing"])
+        extra = dict(look_for=pt["look_for"], look_for_missing=pt["look_for_missing"], play_last=pt.get("last_answer"),
+                     re_ask=pt.get("re_ask") or "")
         if acc:
             acc.update(action=acc["action"] + ". Play it first. " + _look_text(pt), **extra)
         else:
@@ -164,8 +165,8 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
         except (OSError, tomllib.TOMLDecodeError) as exc:
             sources.append(_src("open decisions", dp, False, f"unreadable: {exc}"))
     else:
-        sources.append(_src("open decisions", dp, False, "config/decisions-open.toml does not exist yet (the "
-                            "integrator keeps it, per the dashboard v2 spec); open decisions cannot be listed"))
+        # optional: no file means no open decisions, not a blocked source (Steven's badge counted it, 2026-12-15)
+        sources.append(_src("open decisions", dp, True, "config/decisions-open.toml does not exist: none open"))
     ev = _read_events(sources)
     todos, closed, steps = {}, set(), {}
     for e in ev:
@@ -380,7 +381,7 @@ def _drop_decided(cards: list, sources: list, now: datetime | None) -> tuple[lis
             # a send-back stands until the builder writes a later dated Status (queue_state.sent_back), so an Accept
             # card after his send-back means the work was done again: ask, saying so
             s, c["re_ask"] = "open", "you sent it back on " + (r.get("ts") or "")[:10] + "; it is done again"
-        c["last_answer"] = askguard.last_answer(st["last"])
+        c["last_answer"] = askguard.last_answer(st["last"]) or c.get("play_last")
         if s == "waiting":
             waiting.append(_waiting_item(c, r))
         elif s in ("open", "asking"):
@@ -540,6 +541,74 @@ def _look_for(body: str) -> list[str]:
     return runs[-1] if runs else []
 
 
+# Steven 2026-12-15: "i scored T70 on the playtest dashboard, but the ticket did not remove itself. should it?" A saved
+# score answers the task's playtest card and its open To judge card, like a verdict, recorded as "Scored" (not a pass):
+# the owner reads the notes and re-posts if there is more to judge.
+_ASK_WHEN = re.compile(r"(20\d\d-\d\d-\d\d)(?:[ T](\d\d:\d\d))?")
+
+
+def _score_answer(e: dict) -> dict:
+    """A score event as a card's last answer (askguard.last_answer's shape)."""
+    p = e.get("payload") or {}
+    return {"choice": "Scored", "text": f"Scored: fun {p.get('fun')}, look {p.get('look')}" + (f": {p['note']}" if p.get("note") else ""),
+            "at": e.get("ts"), "by": p.get("by") or "steven", "question": False, "coordinator": "", "answered_by": "",
+            "reopen_at": ""}
+
+
+def _task_scores(ev: list) -> dict:
+    out = {}
+    for e in ev:
+        p = e.get("payload") or {}
+        if e.get("type") == "score" and p.get("task") and str(p["task"]) != "main":
+            out[str(p["task"])] = e
+    return out
+
+
+def _ask_posted(ask: str, task: str, ev: list) -> datetime | None:
+    """When the playtest ask was last posted: the latest dated stamp in the ask line (a date alone is that day's start,
+    local) or the task's latest review.ready, whichever is later."""
+    stamps = []
+    for d, hm in _ASK_WHEN.findall(ask or ""):
+        try:
+            stamps.append(datetime.fromisoformat(f"{d}T{hm or '00:00'}").astimezone())
+        except ValueError:
+            pass
+    for e in ev:
+        p = e.get("payload") or {}
+        if e.get("type") == "review.ready" and str(p.get("task") or "") == str(task) and _ts(e.get("ts")):
+            stamps.append(_ts(e.get("ts")))
+    return max(stamps) if stamps else None
+
+
+def _latest_ready(task, ev: list) -> tuple[dict, str | None]:
+    rs = [e for e in ev if e.get("type") == "review.ready" and str((e.get("payload") or {}).get("task") or "") == str(task)]
+    e = max(rs, key=lambda e: e.get("ts") or "") if rs else {}
+    return (e.get("payload") or {}), e.get("ts")
+
+
+def _task_last_answer(task: str, ev: list, recs: list) -> dict | None:
+    """His latest word on a task's playtest: a score, or a verdict on one of its To judge items."""
+    cands = []
+    sc = _task_scores(ev).get(str(task))
+    if sc:
+        cands.append((_ts(sc.get("ts")), _score_answer(sc)))
+    for r in recs:
+        if str(r.get("task") or "") == str(task) and str(r.get("decides") or "").startswith("judge:") and r.get("status") != "withdrawn":
+            cands.append((_ts(r.get("ts")), askguard.last_answer(r)))
+    cands = [c for c in cands if c[0]]
+    return max(cands, key=lambda c: c[0])[1] if cands else None
+
+
+def _new_round(p: dict, ts, last: dict | None) -> str:
+    """Why an item he answered asks again: its re-ask reason, else "new round posted <when> by <who>: <what>"."""
+    if p.get("re_ask"):
+        return p["re_ask"]
+    t, la = _ts(ts), _ts((last or {}).get("at"))
+    if not (t and la and t > la):
+        return ""
+    return f"new round posted {t.astimezone().strftime('%d %b %H:%M')} by {p.get('by') or '?'}: {p.get('what') or ''}".strip(": ")
+
+
 def playtest_ask(t: dict, body: str) -> tuple[str, list[str]]:
     """(the line in the task's queue entry that asks Steven to play its build now, its Look for items), or ('', [])
     when no ask stands (Steven 2026-12-12: "If i'm asked to playtest, I want the version for me to play test, not
@@ -593,12 +662,20 @@ def playtests(sources: list | None = None) -> list[dict]:
         if e.get("type") == "dashboard.action" and p.get("action") == "playtest" and _launched(p.get("result")):
             last.setdefault(str(p.get("task")), {})["played"] = {"ts": e.get("ts"), "exe": p.get("exe")}
     out = []
+    scores = _task_scores(ev)
+    try:
+        recs = replies.entries()
+    except (replies.RepliesError, OSError):
+        recs = []
     for t in tasks:
         if _closed_kind(t):
             continue
         ask, look = playtest_ask(t, bodies.get(t["n"], ""))
         if not ask:
             continue
+        sc, posted = scores.get(str(t["n"])), _ask_posted(ask, t["n"], ev)
+        if sc and _ts(sc.get("ts")) and (posted is None or _ts(sc["ts"]) >= posted):
+            continue                    # scored since the ask was posted: answered until the owner re-posts
         builds = dashactions.task_builds(str(t["n"]))
         if not builds:
             continue
@@ -615,7 +692,8 @@ def playtests(sources: list | None = None) -> list[dict]:
         out.append({"task": t["n"], "title": t["title"], "k": t["k"], "ask": _plain(ask)[:400], "build": cur,
                     "picked": picked, "older": [b for b in builds if b is not cur],
                     "look_for": look[:8], "look_for_from": look_from, "look_for_missing": "" if look else NO_CHECKLIST,
-                    **last.get(str(t["n"]), {})})
+                    "last_answer": (la := _task_last_answer(t["n"], ev, recs)),
+                    "re_ask": _new_round(*_latest_ready(t["n"], ev), la) if la else "", **last.get(str(t["n"]), {})})
     return out
 
 
@@ -1994,7 +2072,9 @@ def to_judge(now: datetime | None = None) -> dict:
     from kindling import judgeq
     now = now or datetime.now(timezone.utc)
     sources: list = []
-    folded = judgeq.items(_read_events(sources))
+    evs = _read_events(sources)
+    folded = judgeq.items(evs)
+    scores = _task_scores(evs)
     try:
         answers = [r for r in replies.entries() if str(r.get("decides") or "").startswith(("judge:", "ask:"))]
     except (replies.RepliesError, OSError) as exc:
@@ -2017,7 +2097,19 @@ def to_judge(now: datetime | None = None) -> dict:
                 waiting.append(_waiting_item({"key": "judge:" + i, "kind": "judge", "label": "Review", "task": it.get("task"),
                                               "question": it.get("what")}, r))
                 continue
-        x = dict(it, task_title=title, last_answer=askguard.last_answer(r))
+        sc = scores.get(str(it.get("task") or ""))
+        sts = _ts(sc.get("ts")) if sc else None
+        if sts and sts >= (its or sts) and not (r and (_ts(r.get("ts")) or sts) > sts):
+            if it["state"] == "ready" and sts.astimezone().date() == now.astimezone().date():
+                a = _score_answer(sc)
+                answered.append({"id": "score:" + (sc.get("event_id") or ""), "item": i, "what": it.get("what") or "",
+                                 "choice": "Scored", "text": a["text"], "ts": sc.get("ts"), "status": "scored",
+                                 "read_by": "", "undo_left_s": 0})
+            continue                              # a playtest score answers it, recorded as "Scored", not a pass
+        la = askguard.last_answer(r)
+        if sc and (not la or (sts and sts > (_ts(la["at"]) or sts))):
+            la = _score_answer(sc)
+        x = dict(it, task_title=title, last_answer=la, re_ask=_new_round(it, it.get("ts"), la) if la else "")
         if it["state"] == "with_judge":
             with_judge.append({k: x.get(k) for k in ("id", "what", "judge", "task", "task_title", "note", "ts")})
             continue

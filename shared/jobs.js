@@ -264,7 +264,7 @@ var kmJobs = (function(){
       var last=[]; if(p.played) last.push('played '+hm(p.played.ts)); if(p.score) last.push('fun '+p.score.fun+', look '+p.score.look+' ('+hm(p.score.ts)+')'); if(p.acceptance) last.push(p.acceptance.verdict.replace('_',' ')+' '+hm(p.acceptance.ts));
       var opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
       return '<div class="jcard jpt"><div><b>T'+p.task+' '+esc(p.title)+'</b>'+(last.length?'<p class="small">'+esc(last.join(' · '))+'</p>':'')+
-        '<p class="small jask"><b>Asked:</b> '+esc(p.ask)+'</p>'+
+        '<p class="small jask"><b>Asked:</b> '+esc(p.ask)+'</p>'+laHtml(p.last_answer,p.re_ask)+
         (p.look_for.length?'<div class="jlook"><b>Look for</b>'+(p.look_for_from&&p.look_for_from!=='the playtest ask'?' <span class="small">(from '+esc(p.look_for_from)+')</span>':'')+'<ol>'+p.look_for.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ol></div>':
           '<p class="jnolook"><b>'+esc(p.look_for_missing)+'</b>: this ask says nothing about what to check. Use Reply to ask for its Look for list before you play.</p>')+
         '<ul class="jbuilds">'+bld(p.build, p.picked)+'</ul>'+
