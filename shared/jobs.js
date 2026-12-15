@@ -133,12 +133,12 @@ var kmJobs = (function(){
     if(!t) return h+'<p class="small">Loading…</p></section>';
     if(t.error) return h+'<div class="jblocked"><b>Blocked:</b> the To judge list is unreadable: '+esc(t.error)+'</div></section>';
     if(!t.items.length) h+='<p class="small">Nothing a judge has passed is waiting for you.</p>';
-    else h+='<ul class="jj-mini">'+t.items.map(function(x){ return '<li><a href="#/judge" data-j="tojudge" data-id="'+esc(x.id)+'"><b>'+esc(x.what)+'</b></a> <span class="small">'+
+    else h+='<ul class="jj-mini">'+t.items.map(function(x){ return '<li><a href="#/judge" data-j="tojudge" data-id="'+esc(x.id)+'"><b>'+esc(x.title||x.what)+'</b></a> <span class="small">'+
       (x.task?'T'+esc(x.task)+' · ':'')+esc(x.judge)+' '+esc(x.verdict)+(x.score?' · '+esc(x.score):'')+'</span>'+(x.steven_said?' <span class="wf-pill wt">your notes owed</span>':'')+'</li>'; }).join('')+'</ul>';
     if(t.with_judge&&t.with_judge.length) h+='<p class="small jna">Still with the judge, not for you yet: '+t.with_judge.map(function(w){ return esc(w.what)+' ('+esc(w.judge)+')'; }).join(', ')+'.</p>';
     return h+'</section>';
   }
-  function judgeItem(x){ return '<article class="jj-item" id="jj-'+esc(x.id)+'"><h4>'+esc(x.what)+'</h4>'+reviewBody(x, true)+'</article>'; }
+  function judgeItem(x){ return '<article class="jj-item" id="jj-'+esc(x.id)+'"><h4>'+esc(x.title||x.what)+'</h4>'+(x.title?'<p class="small">'+md(x.what)+'</p>':'')+reviewBody(x, true)+'</article>'; }
   function reviewBody(x, acts){
     var h='<p class="small">'+(x.task?'<a href="#T'+esc(x.task)+'">T'+esc(x.task)+'</a> '+esc(x.task_title||'')+' · ':'')+
       'Judge <b>'+esc(x.judge)+'</b>: <b>'+esc(x.verdict)+'</b>'+(x.score?' · '+esc(x.score):'')+(x.commit?' · verdict commit <span class="mono">'+esc(x.commit)+'</span>':'')+' · listed '+esc(hm(x.ts))+'</p>';
@@ -174,6 +174,7 @@ var kmJobs = (function(){
     var opts=(it.options||[]).slice().sort(function(a,b){ return (b.rec?1:0)-(a.rec?1:0); }), via=it.answer.via;
     var h='<article class="uq-item" id="uq-'+esc(it.id.replace(/[^\w-]/g,'_'))+'"><div class="uq-q"><span class="uq-k k-'+esc(it.kind.replace(/\W/g,''))+'">'+esc(it.label)+'</span> '+md(it.question)+'</div>';
     h+=laHtml(it.last_answer, it.re_ask);
+    if(it.detail) h+='<p class="small">'+md(it.detail)+'</p>';
     if(it.review) h+=reviewBody(it.review, false);
     if(it.note) h+='<p class="small">'+md(it.note)+'</p>';
     h+=it.context?ctxHtml(it.context):'<p class="small uq-ub">'+(it.unblocks?'<b>Answering unblocks:</b> '+md(it.unblocks):'<span class="jna">What it unblocks is not written in the source.</span>')+'</p>';
@@ -239,17 +240,19 @@ var kmJobs = (function(){
       (sc?'<span class="small">Fun <b>'+esc(sc.fun)+'</b> · Look <b>'+esc(sc.look)+'</b>'+(sc.note?' · “'+esc(clip(sc.note,160))+'”':'')+'</span>':'<span class="small jna">not scored</span>');
   }
   function mainPlayHtml(d){
-    var m=d.main_play, h='<section class="wf-card jpart" id="jplaymain" data-pg="playtests"><h3>Play main</h3>';
+    var m=d.main_play, h='<section class="wf-card jpart" id="jplaymain" data-pg="playtests"><h3>Current game main'+(m&&m.head?' ('+esc(String(m.head).slice(0,7))+')':'')+', what\'s merged today</h3>';
     if(!m) return h+'<p class="small">Loading…</p></section>';
     if(m.error) return h+'<div class="jblocked"><b>Blocked:</b> main\'s builds are unreadable: '+esc(m.error)+'</div></section>';
     var b=m.build, opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
     h+='<p class="small">Game main is always playable here, with no ask needed. Main is at <b class="mono">'+esc(m.head)+'</b> '+esc(clip(m.head_subject||'',110))+'.</p>';
+    var nim=m.not_in_main||[];
+    if(nim.length) h+='<p class="jnim"><b>Not yet in main:</b> '+nim.map(function(x){ return (x.adds&&x.adds.length?esc(x.adds.join(', ')):'')+' (see <a href="#/judge" data-j="tojudge" data-id="'+esc(x.id)+'">'+esc(x.title)+'</a> on To judge)'; }).join('; ').replace(/^ /,'')+'</p>';
     if(m.missing) h+='<div class="jblocked"><b>'+esc(m.missing)+'</b>'+(m.building?' <span class="small">('+esc(m.building)+')</span>':'')+'<br>'+(b?'The newest main playtest build is '+esc(b.folder_name)+': '+esc(b.why)+'.':'There is no Builds\\main-&lt;sha&gt;-playtest folder.')+'</div>';
     if(b) h+='<ul class="jbuilds"><li><b class="mono">'+esc(b.folder_name)+'</b> '+(b.current?'<span class="wf-pill fr">current</span>':'<span class="wf-flag stop">stale</span>')+'<br><span class="small">'+esc(b.exe.split(/[\\/]/).pop())+' · built '+esc(hm(b.built))+' · from '+esc(b.commit)+' · '+esc(b.why)+'</span></li></ul>';
     h+='<p class="small"><b>Latest playtest of main:</b><br>'+mainLatest(m.latest)+'</p>';
     if(live && b){
       h+=(d.gpu_busy?'<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Your Play takes priority: the holder gets 20 s to yield, then its player is stopped and it is told to re-run after you.</div>':'')+
-        '<div class="jbs">'+btn('Play main','play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe),'go')+'</div>'+
+        '<div class="jbs">'+btn('Play game main '+esc(b.commit),'play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe),'go')+'</div>'+
         '<form class="jscore" data-task="main"><label>Fun <select name="fun" aria-label="Fun 1 to 10">'+opts+'</select></label><label>Look <select name="look" aria-label="Look 1 to 10">'+opts+'</select></label>'+
         '<input name="note" placeholder="Note" aria-label="Score note"><label class="small"><input type="checkbox" name="elsewhere"> I played it outside the dashboard</label>'+btn('Save score','score',A('task','main'))+'</form>';
     }

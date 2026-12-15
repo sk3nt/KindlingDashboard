@@ -111,6 +111,8 @@ def jobs_payload() -> dict:
         tj = jobs.to_judge()
     except Exception as exc:  # noqa: BLE001 - the page says the list is unreadable, never an empty "nothing to judge"
         tj = {"error": f"{type(exc).__name__}: {exc}"}
+    if "error" not in pmain and "error" not in tj:
+        pmain["not_in_main"] = jobs.not_in_main(tj)
     try:
         ub = jobs.unblock(nd, tj if "error" not in tj else {})
     except Exception as exc:  # noqa: BLE001 - said on the page, never an empty "nothing blocks"

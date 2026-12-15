@@ -583,11 +583,28 @@ def _task_scores(ev: list) -> dict:
             exe = p.get("exe") or _played_exe(p["task"], ev, e.get("ts"))
             if exe:
                 out["exe:" + _exe_key(exe)] = e
+            else:
+                out["nobuild:" + str(p["task"])] = e     # no build known: it may have been any of the task's builds
     return out
 
 
+def _score_pickup(sc: dict) -> str:
+    """Who picked up a score: the coordinator's mark on the matching score reply in steven-replies.jsonl (same task,
+    saved within 2 minutes of the score event), or "" when nobody has."""
+    p, t = sc.get("payload") or {}, _ts(sc.get("ts"))
+    try:
+        rs = [r for r in replies.entries() if r.get("kind") == "score" and str(r.get("task")) == str(p.get("task"))]
+    except (replies.RepliesError, OSError):
+        return ""
+    for r in rs:
+        rt = _ts(r.get("ts"))
+        if t and rt and abs((rt - t).total_seconds()) <= 120 and r.get("status") in ("read", "answered"):
+            return r.get("read_by") or r.get("answered_by") or "the coordinator"
+    return ""
+
+
 def _score_for(scores: dict, task, exe) -> dict | None:
-    cands = [scores.get(str(task or "")), scores.get("exe:" + _exe_key(exe)) if exe else None]
+    cands = [scores.get(str(task)) if task else None, scores.get("exe:" + _exe_key(exe)) if exe else None]
     cands = [c for c in cands if c]
     return max(cands, key=lambda e: e.get("ts") or "") if cands else None
 
@@ -1141,6 +1158,20 @@ def _older(n: int, what: str, built: str, commit: str) -> str:
     d = _ts(built) if built else None
     when = f"built {d.day} {d.strftime('%b')} from {commit}" if d else f"built from {commit}"
     return f"this build is {n} commit{'s' if n != 1 else ''} older than {what} ({when})"
+
+
+def not_in_main(tj: dict) -> list:
+    """What open To judge builds have that game main does not yet (2026-12-15, Steven played main twice expecting the
+    baseline): each item playing its own build, with its title and its adds (or its title alone when none were
+    written). Shown on the Play main card so the two cannot be confused."""
+    out = []
+    for x in tj.get("items") or []:
+        pb = x.get("play_build") or {}
+        if x.get("play") in ("", "main", None) or not pb or MAIN_PT_RE.match(Path(pb.get("exe") or "").parent.name or ""):
+            continue
+        out.append({"id": x["id"], "task": x.get("task"), "title": x.get("title") or x.get("what") or x["id"],
+                    "adds": list(x.get("adds") or [])})
+    return out
 
 
 def main_play() -> dict:
@@ -2160,14 +2191,19 @@ def to_judge(now: datetime | None = None) -> dict:
                 waiting.append(_waiting_item({"key": "judge:" + i, "kind": "judge", "label": "Review", "task": it.get("task"),
                                               "question": it.get("what")}, r))
                 continue
-        sc = _score_for(scores, it.get("task"), it.get("play") if it.get("play") not in ("", "main") else "")
+        own = it.get("play") if it.get("play") not in ("", "main", None) else ""
+        # an item with its own build closes only on a score of that build; the task-wide rule is for items without one
+        # (2026-12-15: a T110 score of t110-fish-farm-playtest closed the baseline candidate filed under T110)
+        sc = _score_for(scores, None if own else it.get("task"), own)
+        if own and scores.get("nobuild:" + str(it.get("task"))):
+            sc = max([c for c in (sc, scores["nobuild:" + str(it.get("task"))]) if c], key=lambda e: e.get("ts") or "")
         sts = _ts(sc.get("ts")) if sc else None
         if sts and sts >= (its or sts) and not (r and (_ts(r.get("ts")) or sts) > sts):
             if it["state"] == "ready" and sts.astimezone().date() == now.astimezone().date():
                 a = _score_answer(sc)
                 answered.append({"id": "score:" + (sc.get("event_id") or ""), "item": i, "what": it.get("what") or "",
                                  "choice": "Scored", "text": a["text"], "ts": sc.get("ts"), "status": "scored",
-                                 "read_by": "", "undo_left_s": 0})
+                                 "read_by": _score_pickup(sc), "undo_left_s": 0})
             continue                              # a playtest score answers it, recorded as "Scored", not a pass
         la = askguard.last_answer(r)
         if sc and (not la or (sts and sts > (_ts(la["at"]) or sts))):
@@ -2190,7 +2226,7 @@ def to_judge(now: datetime | None = None) -> dict:
             x["latest"] = mp.get("latest")
         elif it.get("play"):
             x["play_build"] = {"task": it.get("task"), "exe": str(Path(it["play"])), "folder": Path(it["play"]).parent.name,
-                               "title": it["what"], "args": it.get("play_args") or []}
+                               "title": it.get("title") or it["what"], "args": it.get("play_args") or []}
         x["options"] = list(JUDGE_OPTIONS)
         ready.append(x)
     today = now.astimezone().date()
@@ -2316,7 +2352,8 @@ def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetim
     for x in tj.get("items") or []:
         put(x.get("task"), {"kind": "review", "label": "Review", "id": "judge:" + x["id"],
                             "last_answer": x.get("last_answer"), "re_ask": x.get("re_ask") or "",
-                            "question": f"{x['what']}: does it pass?",
+                            "question": f"{x.get('title') or x['what']}: does it pass?",
+                            "detail": x["what"] if x.get("title") else "",
                             "options": [{"label": "Pass", "rec": True}, {"label": "Needs changes", "rec": False, "note": True}],
                             "answer": {"via": "judge", "id": x["id"]},
                             "unblocks": x.get("unblocks") or ("your pass lets the work go on to its next step; with notes it goes back to the owner and the judge"),
