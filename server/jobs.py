@@ -609,7 +609,15 @@ def _score_for(scores: dict, task, exe) -> dict | None:
     return max(cands, key=lambda e: e.get("ts") or "") if cands else None
 
 
-def _ask_posted(ask: str, task: str, ev: list) -> datetime | None:
+def _round_of(p: dict, exe) -> bool:
+    """Whether a review.ready counts as a round of its task's playtest card that plays exe: items without a build of
+    their own do, and so do items playing that very build; an item with another build of its own does not (2026-12-15:
+    the baseline candidate re-posted under T110 reopened the T110 card his 12:52 score had closed)."""
+    play = p.get("play") or ""
+    return play in ("", "main") or not exe or _same_exe(play, exe)
+
+
+def _ask_posted(ask: str, task: str, ev: list, exe=None) -> datetime | None:
     """When the playtest ask was last posted: the latest dated stamp in the ask line (a date alone is that day's start,
     local) or the task's latest review.ready, whichever is later."""
     stamps = []
@@ -620,25 +628,28 @@ def _ask_posted(ask: str, task: str, ev: list) -> datetime | None:
             pass
     for e in ev:
         p = e.get("payload") or {}
-        if e.get("type") == "review.ready" and str(p.get("task") or "") == str(task) and _ts(e.get("ts")):
+        if e.get("type") == "review.ready" and str(p.get("task") or "") == str(task) and _ts(e.get("ts")) and _round_of(p, exe):
             stamps.append(_ts(e.get("ts")))
     return max(stamps) if stamps else None
 
 
-def _latest_ready(task, ev: list) -> tuple[dict, str | None]:
-    rs = [e for e in ev if e.get("type") == "review.ready" and str((e.get("payload") or {}).get("task") or "") == str(task)]
+def _latest_ready(task, ev: list, exe=None) -> tuple[dict, str | None]:
+    rs = [e for e in ev if e.get("type") == "review.ready" and str((e.get("payload") or {}).get("task") or "") == str(task)
+          and _round_of(e.get("payload") or {}, exe)]
     e = max(rs, key=lambda e: e.get("ts") or "") if rs else {}
     return (e.get("payload") or {}), e.get("ts")
 
 
-def _task_last_answer(task: str, ev: list, recs: list) -> dict | None:
-    """His latest word on a task's playtest: a score, or a verdict on one of its To judge items."""
+def _task_last_answer(task: str, ev: list, recs: list, skip: set | frozenset = frozenset()) -> dict | None:
+    """His latest word on a task's playtest: a score, or a verdict on one of its To judge items (not those in skip:
+    items playing another build of their own)."""
     cands = []
     sc = _task_scores(ev).get(str(task))
     if sc:
         cands.append((_ts(sc.get("ts")), _score_answer(sc)))
     for r in recs:
-        if str(r.get("task") or "") == str(task) and str(r.get("decides") or "").startswith("judge:") and r.get("status") != "withdrawn":
+        if str(r.get("task") or "") == str(task) and str(r.get("decides") or "").startswith("judge:") and r.get("status") != "withdrawn" \
+                and r["decides"][6:] not in skip:
             cands.append((_ts(r.get("ts")), askguard.last_answer(r)))
     cands = [c for c in cands if c[0]]
     return max(cands, key=lambda c: c[0])[1] if cands else None
@@ -718,9 +729,6 @@ def playtests(sources: list | None = None) -> list[dict]:
         ask, look = playtest_ask(t, bodies.get(t["n"], ""))
         if not ask:
             continue
-        sc, posted = scores.get(str(t["n"])), _ask_posted(ask, t["n"], ev)
-        if sc and _ts(sc.get("ts")) and (posted is None or _ts(sc["ts"]) >= posted):
-            continue                    # scored since the ask was posted: answered until the owner re-posts
         builds = dashactions.task_builds(str(t["n"]))
         if not builds:
             continue
@@ -731,6 +739,9 @@ def playtests(sources: list | None = None) -> list[dict]:
             b["smoke"] = _smoke_line(rep / b["report"], b["exe"]) or "no smoke result found in the report"
             b["built"] = datetime.fromtimestamp(b["mtime"]).isoformat(timespec="minutes")
         cur, picked = _ask_build(ask, builds)
+        sc, posted = scores.get(str(t["n"])), _ask_posted(ask, t["n"], ev, cur["exe"])
+        if sc and _ts(sc.get("ts")) and (posted is None or _ts(sc["ts"]) >= posted):
+            continue                    # scored since the ask was posted: answered until the owner re-posts
         sc = scores.get("exe:" + _exe_key(cur["exe"]))
         if sc and _ts(sc.get("ts")) and (posted is None or _ts(sc["ts"]) >= posted):
             continue                    # this very build was scored (filed under another task): answered too
@@ -740,8 +751,8 @@ def playtests(sources: list | None = None) -> list[dict]:
         out.append({"task": t["n"], "title": t["title"], "k": t["k"], "ask": _plain(ask)[:400], "build": cur,
                     "picked": picked, "older": [b for b in builds if b is not cur],
                     "look_for": look[:8], "look_for_from": look_from, "look_for_missing": "" if look else NO_CHECKLIST,
-                    "last_answer": (la := _task_last_answer(t["n"], ev, recs)),
-                    "re_ask": _new_round(*_latest_ready(t["n"], ev), la) if la else "", **last.get(str(t["n"]), {})})
+                    "last_answer": (la := _task_last_answer(t["n"], ev, recs, _own_build_items(t["n"], ev, cur["exe"]))),
+                    "re_ask": _new_round(*_latest_ready(t["n"], ev, cur["exe"]), la) if la else "", **last.get(str(t["n"]), {})})
     return out
 
 
@@ -802,6 +813,12 @@ def report_look_for(report: Path) -> list[str]:
     return []
 
 
+def _own_build_items(task, ev: list, exe) -> set:
+    """Ids of the task's review items that play another build of their own (not exe)."""
+    return {(e.get("payload") or {}).get("id") for e in ev if e.get("type") == "review.ready"
+            and str((e.get("payload") or {}).get("task") or "") == str(task) and not _round_of(e.get("payload") or {}, exe)}
+
+
 def _same_exe(a, b) -> bool:
     return bool(a) and bool(b) and str(Path(str(a))).lower() == str(Path(str(b))).lower()
 
@@ -811,7 +828,8 @@ def look_for(task: str, exe: str | None = None, ask_items: list | None = None) -
     this playtest"): the open To judge item's list (the one playing this exe first), else the queue ask's, else the
     build report's "Look for" section; else the latest item, answered or not, that plays this very exe. ([], '') when
     none is written: never a made-up list."""
-    items = [it for it in to_judge().get("items", []) if str(it.get("task")) == str(task) and it.get("look_for")]
+    items = [it for it in to_judge().get("items", []) if str(it.get("task")) == str(task) and it.get("look_for")
+             and _round_of(it, exe)]           # never another build's list (2026-12-15: T110 card showed the baseline's)
     items.sort(key=lambda it: not _same_exe(it.get("play"), exe))
     if items:
         return list(items[0]["look_for"]), f"To judge item {items[0]['id']}"

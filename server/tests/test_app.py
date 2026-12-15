@@ -1039,3 +1039,32 @@ def test_an_item_with_its_own_build_closes_only_on_a_score_of_that_build(dash):
     assert [a["read_by"] for a in jobs.to_judge()["answered"] if a["item"] == "t5-slice"] == ["coordinator"]
     scored(own / "Game.exe", "the baseline itself")
     assert "baseline-y" not in [x["id"] for x in jobs.to_judge()["items"]]
+
+
+def test_a_repost_of_an_item_with_its_own_build_does_not_reopen_its_tasks_scored_playtest_card(dash):
+    # 2026-12-15: the baseline candidate, re-posted under T110 at 14:30 with its own build, reopened the T110 card that
+    # Steven's 12:52 score of t110-fish-farm-playtest had closed, and lent it the baseline's look-for list.
+    import time as _t
+    from kindling import judgeq
+    root, game = dash["root"], dash["game"]
+    (root / "handover/queue/tasks/5.md").write_text(
+        "### 5. Demo task\n- Status: ready\n- Claude Code notes:\n"
+        "  - Playtest ask (2026-12-12, Claude Code task 5): `Builds/demo-1/` - jump reworked\n"
+        "    - Look for: the task's own check\n", encoding="utf-8")
+    t5 = next(x for x in jobs.playtests() if str(x["task"]) == "5")
+    demo = t5["build"]["exe"]
+    own = game / "Builds/baseline-2026-12-15-playtest"; own.mkdir(parents=True); (own / "Game.exe").write_bytes(b"MZ")
+    events.emit("score", path=dash["events"], game="kindling", project="unspecified", stream="dashboard",
+                payload={"task": "5", "fun": 6, "look": 6, "note": "the task build", "played": "dashboard", "exe": demo})
+    assert not [x for x in jobs.playtests() if str(x["task"]) == "5"]           # scored: closed
+    _t.sleep(1.1)
+    judgeq.ready("baseline-z", "Baseline playtest", "Design judge", "PASS", task="5", play=str(own / "Game.exe"),
+                 look_for=["the baseline's check"], re_ask="the card had no Play", path=dash["events"])
+    assert not [x for x in jobs.playtests() if str(x["task"]) == "5"]           # another build's item: still closed
+    assert "baseline-z" in [x["id"] for x in jobs.to_judge()["items"]]          # while the item itself is open
+    assert jobs.look_for("5", demo, ask_items=[])[0] != ["the baseline's check"]
+    _t.sleep(1.1)
+    judgeq.ready("t5-round", "T5 round 2", "Design judge", "PASS", task="5", play=demo, look_for=["round 2 check"],
+                 re_ask="round 2", path=dash["events"])
+    t5 = next(x for x in jobs.playtests() if str(x["task"]) == "5")             # an item playing the task's build: reopens
+    assert t5["re_ask"] == "round 2"

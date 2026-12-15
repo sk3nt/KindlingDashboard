@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mock: Dashboard after cleanup</title><link rel="stylesheet" href="mock.css"></head>
+<body>
+<div class="top"><div class="brand"><span class="mark">K</span>Kindling</div>
+  <div class="health">
+    <span class="chip ok">GPU free</span><span class="chip ok">0 of 5 locks</span><span class="chip">runner idle</span>
+    <span class="chip">8 queued</span><span class="chip">$0.00 today</span><span class="chip ok">live 14:35</span>
+    <button class="btn">Set Steven token</button>
+  </div></div>
+<div class="wrap">
+<nav>
+  <a class="on" href="#">Now <span class="n">1</span></a>
+  <a href="judge-after.html">To judge <span class="n">1</span></a>
+  <a href="#">Decisions</a>
+  <a href="#">Builds</a>
+  <h6>Work</h6>
+  <a href="#">Open tasks</a><a href="#">Queued and running</a><a href="#">Branches</a>
+  <h6>Reference</h6>
+  <a href="#">History</a><a href="#">Standards</a><a href="#">Archive</a><a href="#">How this works</a>
+</nav>
+<main>
+  <div class="note">Static mock, 2026-12-15, today's real data. Not wired to anything: the buttons do nothing.</div>
+  <h1>Now</h1>
+  <p class="sub">What needs you. One line each; the details are one click away.</p>
+
+  <section class="card">
+    <h2>Needs you <span class="chip acc">1</span></h2>
+    <ul class="now">
+      <li><span class="kind">Judge</span>
+        <div class="what"><b>Baseline candidate: main + fishing/farming + textures</b>
+          <div class="meta"><span class="chip">T110</span><span class="chip info">own build · god mode (F10)</span><span class="chip ok">judges PASS</span><span class="chip wt">asked again: the card had no Play</span></div></div>
+        <div class="acts"><button class="btn go">Play</button><a class="btn" href="judge-after.html">Open</a></div></li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Always playable</h2>
+    <ul class="now">
+      <li><span class="kind play">Main</span>
+        <div class="what"><b>Current game main 9385e09</b> <span class="small">what's merged today</span>
+          <div class="meta"><span class="chip ok">current build</span><span class="chip">last played 14:27, not scored</span><span class="chip wt">not in main yet: fishing and farming, god mode, new terrain textures</span></div></div>
+        <div class="acts"><button class="btn">Play main</button></div></li>
+    </ul>
+  </section>
+
+  <div class="tiles">
+    <a class="tile" href="#"><div class="v">1</div><div class="l">needs you</div></a>
+    <a class="tile" href="#"><div class="v">0</div><div class="l">in progress</div></a>
+    <a class="tile" href="#"><div class="v">11</div><div class="l">ready</div></a>
+    <a class="tile" href="#"><div class="v">13</div><div class="l">parked</div></a>
+    <a class="tile" href="#"><div class="v">85<span class="small"> / 113</span></div><div class="l">done</div></a>
+  </div>
+  <p></p>
+
+  <section class="card">
+    <details><summary>Answered today <span class="chip">4</span> <span class="small">all picked up by the coordinator</span></summary>
+      <table>
+        <tr><td>10:54</td><td>Terrain round 7</td><td><span class="chip">scored 4 · 4</span></td><td class="small">"needs even more finer grain"</td></tr>
+        <tr><td>12:18</td><td>Baseline candidate</td><td><span class="chip wt">needs changes</span></td><td class="small">"No build available" (the card bug)</td></tr>
+        <tr><td>12:17</td><td>Fishing and farm, round 6</td><td><span class="chip ok">pass</span></td><td></td></tr>
+        <tr><td>08:11</td><td>Fishing and farm, round 5</td><td><span class="chip wt">needs changes</span></td><td class="small">"in god mode I should be able to achieve the tasks…"</td></tr>
+      </table></details>
+    <details><summary>With a judge, not for you yet <span class="chip">2</span></summary>
+      <table><tr><td>Water flicker package</td><td><span class="chip">Tor</span></td><td><span class="chip">T100</span></td></tr>
+      <tr><td>Batch 1c (legs, apex, landing)</td><td><span class="chip">Albin</span></td><td><span class="chip">T112</span></td></tr></table></details>
+    <details><summary>Sessions idle, no question for you <span class="chip">4</span></summary><p class="small">(list as today)</p></details>
+  </section>
+  <p class="small">27 of 28 open tasks are not blocked on you: <a href="#">Open tasks</a>. Bench, runner and spend detail: <a href="#">Queued and running</a>.</p>
+</main></div></body></html>
