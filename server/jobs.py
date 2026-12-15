@@ -1084,6 +1084,23 @@ def _played(task: str) -> bool:
     return any(x.get("played") for x in playtests() if str(x["task"]) == str(task))
 
 
+def _score_check(task: str, fun, look, played_elsewhere: bool) -> None:
+    """The score's own refusals, without saving: used before a To judge verdict that carries a score."""
+    try:
+        fun, look = int(fun), int(look)
+    except (TypeError, ValueError):
+        raise ValueError("Fun and Look are whole numbers from 1 to 10") from None
+    if fun not in FUN_LOOK or look not in FUN_LOOK:
+        raise ValueError("Fun and Look are whole numbers from 1 to 10")
+    if played_elsewhere:
+        return
+    if task == "main":
+        if not ((main_play().get("latest") or {}).get("how") or "").startswith("Play"):
+            raise ValueError("no Play of a main build is logged; play it first (or say you played it elsewhere)")
+    elif not _played(task):
+        raise ValueError("no playthrough of this task's build is logged; play it first (or say you played it elsewhere)")
+
+
 def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False) -> dict:
     """Steven's Fun and Look (1-10) for a task's playtest, as a score event. No playthrough, no score (rule 5).
     Task "main": saved against "main" plus the commit of the build last played (Steven 2026-12-12)."""
@@ -2261,8 +2278,10 @@ def to_judge(now: datetime | None = None) -> dict:
             "waiting": waiting}
 
 
-def judge_answer(item_id: str, choice: str, note: str = "") -> dict:
-    """Steven's Pass / Needs changes on one To judge item: a decision reply for the coordinator, logged."""
+def judge_answer(item_id: str, choice: str, note: str = "", fun=None, look=None, played_elsewhere: bool = False) -> dict:
+    """Steven's Pass / Needs changes on one To judge item: a decision reply for the coordinator, logged.
+    With Fun and Look (clean-up 2026-12-15, the To judge card) the score is checked first, then the verdict is saved,
+    then the score: a score can close an own-build item, so saving it first would refuse the verdict."""
     tj = to_judge()
     it = next((x for x in tj["items"] if x["id"] == item_id), None)
     if it is None:
@@ -2276,13 +2295,24 @@ def judge_answer(item_id: str, choice: str, note: str = "") -> dict:
         raise ValueError("write your question")
     text = note if choice == askguard.QUESTION_CHOICE else choice + (f": {note}" if note else "")
     task = str(it["task"]) if it.get("task") else None
+    scored = fun not in (None, "") or look not in (None, "")
+    score_task = "main" if it.get("play") == "main" else task
+    if scored:
+        if choice == askguard.QUESTION_CHOICE:
+            raise ValueError("a question carries no score: clear Fun and Look, or Pass / Needs changes")
+        if not score_task:
+            raise ValueError("this item names no task or game main to score")
+        _score_check(score_task, fun, look, played_elsewhere)
     ask = f"To judge: {it['what']} ({it['judge']} {it['verdict']}" + (f", {it['score']}" if it.get("score") else "") + \
           (f", verdict {it['commit']}" if it.get("commit") else "") + ")"
     rec = replies.add("decision", "coordinator", text, task=task, title=_title(task),
                       decides="judge:" + item_id, choice=choice, ask=ask[:600], card_kind="judge", options=list(JUDGE_OPTIONS),
                       judge=it["judge"], verdict_commit=it.get("commit") or "")
     dashactions.log("judge", {"reply_id": rec["id"], "item": item_id, "choice": choice, "task": task, "judge": it["judge"]})
-    return {"reply_id": rec["id"], "item": item_id, "choice": choice, "text": text}
+    out = {"reply_id": rec["id"], "item": item_id, "choice": choice, "text": text}
+    if scored:
+        out["score"] = score(score_task, fun, look, note, played_elsewhere)
+    return out
 
 
 def judge_media_file(item_id: str, n: int) -> Path:
@@ -2416,6 +2446,44 @@ def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetim
     count = sum(len(g["items"]) for g in out)
     return {"groups": out, "clear": clear, "count": count, "idle_sessions": n.get("idle_sessions") or [], "waiting": waiting, "open_tasks": sum(1 for t in tasks if t.get("k") != "done"),
             "sources": sources + list(tj.get("sources") or [])}
+
+
+def history(days: int = 14, now: datetime | None = None) -> dict:
+    """History (clean-up 2026-12-15): the one home of Steven's answers and scores, newest first. Every reply in
+    logs/steven-replies.jsonl (decisions, verdicts, questions, scores, replies) with who picked it up and the
+    coordinator's answer, plus scores of game main, which have no reply. Undo as on the cards: 5 min, before pickup."""
+    now = now or datetime.now(timezone.utc)
+    since = now - timedelta(days=days)
+    out, sources = [], []
+    try:
+        recs = replies.entries()
+        sources.append(_src("Steven's answers", replies.path(), True, ""))
+    except (replies.RepliesError, OSError) as exc:
+        recs = []
+        sources.append(_src("Steven's answers", replies.path(), False, f"unreadable: {exc}"))
+    for r in recs:
+        ts = _ts(r.get("ts"))
+        if not ts or ts < since or r.get("status") == "withdrawn":
+            continue
+        kind = r.get("kind") or ""
+        score = kind == "score"
+        choice = (f"Scored {r.get('fun')} · {r.get('look')}" if score else r.get("choice") or ("Reply" if kind == "reply" else kind.replace("_", " ").capitalize()))
+        task = r.get("task") or (str(r.get("target") or "")[5:] if str(r.get("target") or "").startswith("task:") else "")
+        out.append({"id": r["id"], "ts": r.get("ts"), "kind": kind, "task": str(task or ""), "decides": r.get("decides") or "",
+                    "what": r.get("ask") or r.get("title") or "", "choice": choice, "text": r.get("text") or "",
+                    "status": r.get("status"), "picked_up_by": r.get("answered_by") or r.get("read_by") or "",
+                    "picked_up_at": r.get("answered_at") or r.get("read_at") or "", "answer": r.get("answer") or "",
+                    "undo_left_s": max(0, int(replies.UNDO_S - (now - ts).total_seconds()))
+                    if (r.get("status") == "open" and kind == "decision" and not r.get("mechanical")) else 0})
+    for e in _read_events(sources):
+        p = e.get("payload") or {}
+        ts = _ts(e.get("ts"))
+        if e.get("type") == "score" and str(p.get("task")) == "main" and ts and ts >= since:
+            out.append({"id": "score:" + (e.get("event_id") or ""), "ts": e.get("ts"), "kind": "score", "task": "main", "decides": "",
+                        "what": f"game main {p.get('commit') or ''}".strip(), "choice": f"Scored {p.get('fun')} · {p.get('look')}",
+                        "text": p.get("note") or "", "status": "saved", "picked_up_by": "", "picked_up_at": "", "answer": "", "undo_left_s": 0})
+    out.sort(key=lambda x: _ts(x["ts"]) or since, reverse=True)
+    return {"items": out, "days": days, "sources": sources}
 
 
 def ask_answer(ask_id: str, choice: str, note: str = "") -> dict:

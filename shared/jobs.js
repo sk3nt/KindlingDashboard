@@ -82,7 +82,7 @@ var kmJobs = (function(){
   }
   function decRows(n){
     var rows0=boardRows();
-    var rs=n.cards.map(function(c){
+    var rs=n.cards.filter(function(c){ return c.kind!=='play'; }).map(function(c){
       var b=decActs(c), ontask=onBoard(c, rows0);
       var det=c.action+'\nWhy you: '+c.why+'\nWaiting costs: '+c.cost+'\nSource: '+c.source;
       return '<tr class="trow nrow needyou'+(ontask?' ontask':'')+'" data-epic="Decisions" data-k="steven" data-key="'+esc(c.key)+'" data-detail="'+esc(det)+'" aria-expanded="false"><td class="num">'+esc(KIND[c.kind]||(/^to-do/.test(c.kind)?'To-do':c.kind))+'</td>'+
@@ -198,23 +198,94 @@ var kmJobs = (function(){
     h+='<ul class="jj-mini">'+u.groups.slice(0,6).map(function(g){ return '<li><a href="#/judge" data-j="tojudge" data-id="'+esc(g.task==null?'none':g.task)+'"><b>'+(g.task!=null?'T'+esc(g.task)+' ':'')+esc(clip(g.title,70))+'</b></a> <span class="small">'+g.items.length+' waiting on you'+(g.downstream.length?' · '+g.downstream.length+' task'+(g.downstream.length>1?'s':'')+' wait on it':'')+'</span></li>'; }).join('')+'</ul>';
     return h+'<p class="small">'+u.clear.length+' of '+u.open_tasks+' open tasks are not blocked on you. <a href="#/judge">See all</a></p></section>';
   }
+  // To judge (clean-up 2026-12-15): one card per thing to judge or play, scannable: title, chips, one "asked again"
+  // line, Play, the Look-for checklist (its only copy), details folded, then notes, Fun/Look and the verdict buttons
+  // (Steven: Fun/Look on the To judge card). Task playtest asks with no review item are the same card shape. Questions
+  // and decisions keep their option buttons. Answered today, with a judge and idle sessions fold; tasks not blocked on
+  // him are one line. Server: jobs.unblock, jobs.to_judge, jobs.playtests.
+  function judgeChips(x){
+    return String(x.judge||'').split(/;\s*(?![^()]*\))/).filter(Boolean).map(function(c){
+      var nm=(c.match(/^(.+?\))/)||c.match(/^(\S+(?:\s+judge)?)/)||[c,c])[1], v=/\bFAIL/i.test(c)?'FAIL':/\bPASS/i.test(c)?'PASS':'';
+      return '<span class="chip '+(v==='PASS'?'ok':v?'bad':'')+'" title="'+esc(c)+'">'+esc(clip(nm,24))+(v?' '+v:'')+'</span>'; }).join('');
+  }
+  function selOpts(v){ return OPTS10.replace('<option>'+v+'</option>','<option selected>'+v+'</option>'); }
+  var OPTS10=(function(){ var o='<option value="">–</option>'; for(var i=1;i<=10;i++) o+='<option>'+i+'</option>'; return o; })();
+  function laLine(la, re){
+    var h='';
+    if(re) h+='<div class="jc-re"><b>Asked again:</b> '+esc(re)+'</div>';
+    if(la) h+='<div class="jc-la" title="'+esc('You: '+(la.text||la.choice)+(la.coordinator?'\n'+(la.answered_by||'coordinator')+': '+la.coordinator:''))+'">Last answer '+esc(dayHm(la.at))+': <span class="chip">'+esc(clip(la.choice||la.text,40))+'</span>'+(la.coordinator?' <span class="chip ok">picked up · '+esc(la.answered_by||'coordinator')+'</span>':'')+' <a href="#/history">History</a></div>';
+    return h;
+  }
+  // A list written as one "(a) ... (b) ..." line reads as one check per letter.
+  function lookSplit(items){ var out=[]; (items||[]).forEach(function(l){ var p=String(l).split(/\s+(?=\([a-l]\)\s)/); out=out.concat(p.length>1?p.map(function(x){ return x.replace(/^\([a-l]\)\s*/,''); }):[l]); }); return out; }
+  function lookList(items, inputs){
+    items=lookSplit(items);
+    if(!items.length) return '';
+    return '<details class="jc-look" open><summary>Look for <span class="cnt">'+items.length+'</span></summary><ul>'+items.map(function(l,i){
+      return '<li><span>'+md(l)+'</span>'+(inputs?'<input name="lf" data-q="'+esc(l)+'" placeholder="What you saw" aria-label="Answer to look for '+(i+1)+'">':'')+'</li>'; }).join('')+'</ul></details>';
+  }
+  function judgeCard(it, g){
+    var x=it.review, pb=x.play_build, args=(pb&&pb.args)||[];
+    var h='<article class="uq-item jcard2" id="jj-'+esc(x.id)+'"><h3>'+esc(x.title||x.what)+'</h3><div class="nc">'+
+      (x.task?'<a class="chip" href="#T'+esc(x.task)+'">T'+esc(x.task)+'</a>':'')+judgeChips(x)+
+      (args.indexOf('-kindlingGodMode')>=0?'<span class="chip info">god mode (F10)</span>':'')+(x.play==='main'?'<span class="chip info">game main</span>':'')+
+      '<span class="chip">listed '+esc(hm(x.ts))+'</span></div>'+laLine(it.last_answer, it.re_ask);
+    var vids=(x.media||[]).filter(function(m){ return m.kind==='video'; }), imgs=(x.media||[]).filter(function(m){ return m.kind!=='video'; });
+    if(vids.length) h+='<div class="jj-vids">'+vids.map(function(m){ return '<figure>'+(m.ok?'<video controls preload="metadata" playsinline src="'+esc(jUrl(x.id,m.n))+'"></video>':'<div class="jblocked">missing</div>')+'<figcaption class="small mono">'+esc(m.name)+'</figcaption></figure>'; }).join('')+'</div>';
+    if(imgs.length) h+='<div class="jj-imgs">'+imgs.map(function(m){ return '<figure>'+(m.ok?'<a href="'+esc(jUrl(x.id,m.n))+'" target="_blank" rel="noopener"><img loading="lazy" src="'+esc(jUrl(x.id,m.n))+'" alt="'+esc(m.name)+'"></a>':'<div class="jblocked">missing</div>')+'<figcaption class="small mono">'+esc(m.name)+'</figcaption></figure>'; }).join('')+'</div>';
+    if(x.play) h+='<div class="jc-play">'+(pb?btn('Play '+esc(pb.folder),'play',A('task',pb.task)+' '+A('title',pb.title)+' '+A('exe',pb.exe)+' '+A('args',args.join(' ')),'go')+(args.length?' <code class="small">'+args.map(esc).join(' ')+'</code>':''):
+      '<span class="chip bad">no build to play</span> <span class="small">'+esc(x.play_note||'the build is missing')+'</span>')+'</div>';
+    h+=lookList(x.look_for, false);
+    h+='<details class="jc-det"><summary>Details</summary>'+(x.title?'<p>'+md(x.what)+'</p>':'')+'<p class="small">'+esc(x.judge)+': <b>'+esc(x.verdict)+'</b>'+(x.commit?' · verdict commit <span class="mono">'+esc(x.commit)+'</span>':'')+'</p>'+
+      (x.note?'<p class="small">'+md(x.note)+'</p>':'')+(x.play==='main'?'<p class="small"><b>Latest playtest of main:</b> '+mainLatest(x.latest)+'</p>':'')+
+      (g&&g.downstream&&g.downstream.length?'<p class="small">Tasks waiting on it: '+g.downstream.map(function(n){ return 'T'+n; }).join(', ')+'</p>':'')+'</details>';
+    if(x.steven_said) h+='<div class="jc-re">You already said “'+esc(x.steven_said)+'” outside the dashboard: write what needs to change, or Pass.</div>';
+    if(live){
+      var sd=drafts['s:'+it.id]||{};      // Fun / Look / elsewhere survive the 30 s refresh like the note does
+      h+='<p class="jc-ub"><b>Your answer:</b> '+md(it.unblocks)+'</p><textarea class="jnote uq-note" data-id="'+esc(it.id)+'" rows="2" placeholder="Notes (needed for Needs changes and questions)" aria-label="Notes">'+esc(drafts['j:'+it.id]||'')+'</textarea>'+
+        '<div class="jc-acts" data-sc="'+esc(it.id)+'">'+(x.play?'<label class="small">Fun <select name="fun" aria-label="Fun 1 to 10">'+selOpts(sd.fun)+'</select></label><label class="small">Look <select name="look" aria-label="Look 1 to 10">'+selOpts(sd.look)+'</select></label>'+
+          '<label class="small"><input type="checkbox" name="elsewhere"'+(sd.elsewhere?' checked':'')+'> played outside the dashboard</label>':'')+'<span class="sp"></span>'+
+        btn('Pass','ujudge',A('id',it.answer.id)+' '+A('choice','Pass')+' '+A('task',x.play==='main'?'main':(x.task||'')),'go')+
+        btn('Needs changes…','ujudge',A('id',it.answer.id)+' '+A('choice','Needs changes')+' '+A('note',1)+' '+A('task',x.play==='main'?'main':(x.task||'')))+
+        btn('Ask a question…','ujudge',A('id',it.answer.id)+' '+A('choice','Question')+' '+A('note',1))+'</div>';
+    }
+    return h+'</article>';
+  }
+  function playCard(p){
+    var b=p.build, last=[];
+    if(p.played) last.push('<span class="chip">played '+esc(hm(p.played.ts))+'</span>');
+    if(p.score) last.push('<span class="chip">scored '+esc(p.score.fun)+' · '+esc(p.score.look)+'</span>');
+    var h='<article class="jcard2 jpcard" id="jp-'+esc(p.task)+'"><h3>T'+esc(p.task)+' '+esc(p.title)+'</h3><div class="nc"><span class="chip acc">playtest</span><span class="chip info" title="'+esc(b.exe)+'">'+esc(b.exe.split(/[\\/]/).slice(-2)[0])+'</span>'+
+      '<span class="chip '+(/no smoke/.test(b.smoke)?'wt':'ok')+'" title="'+esc(b.smoke)+'">'+(/no smoke/.test(b.smoke)?'no smoke result':'smoke ok')+'</span>'+last.join('')+'</div>'+laLine(p.last_answer, p.re_ask);
+    if(live) h+='<div class="jc-play">'+btn('Play '+esc(b.exe.split(/[\\/]/).slice(-2)[0]),'play',A('task',p.task)+' '+A('title',p.title)+' '+A('exe',b.exe),'go')+'</div>';
+    h+='<form class="jscore" data-task="'+esc(p.task)+'">'+(p.look_for.length?lookList(p.look_for, live):'<p class="jc-re"><b>'+esc(p.look_for_missing)+'</b>: this ask says nothing about what to check. Use Reply to ask for its Look for list.</p>');
+    h+='<details class="jc-det"><summary>Details</summary><p class="small"><b>Asked:</b> '+esc(p.ask)+'</p><ul class="jbuilds">'+bld(b, p.picked)+'</ul>'+
+      (p.older.length?'<p class="small">Older builds, never launched from here: '+esc(p.older.map(function(o){ return o.exe.split(/[\\/]/).slice(-2)[0]; }).join(', '))+'</p>':'')+'</details>';
+    if(live) h+='<input name="note" placeholder="Anything else" aria-label="Score note"><div class="jc-acts"><label class="small">Fun <select name="fun" aria-label="Fun 1 to 10">'+OPTS10.replace('<option value="">–</option>','')+'</select></label><label class="small">Look <select name="look" aria-label="Look 1 to 10">'+OPTS10.replace('<option value="">–</option>','')+'</select></label>'+
+      '<label class="small"><input type="checkbox" name="elsewhere"> played outside the dashboard</label><span class="sp"></span>'+btn('Save score','score',A('task',p.task),'go')+
+      (p.k==='review'?btn('Accept','accept',A('task',p.task))+btn('Send back','sendback',A('task',p.task)):'')+btn('Reply','reply',A('target','task:'+p.task)+' '+A('label','T'+p.task))+'</div>';
+    return h+'</form></article>';
+  }
   function ubHtml(d){
     var u=d.unblock, h='<section class="wf-card jpart" id="jjudge" data-pg="judge">';
     if(!live) return h+'<div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
     if(!u) return h+'<p class="small">Loading…</p></section>';
     if(u.error) return h+'<div class="jblocked"><b>Blocked:</b> the list is unreadable: '+esc(u.error)+'</div></section>';
-    h+='<p class="small"><b>'+u.count+' items</b> wait on you across '+u.groups.length+' groups; '+u.clear.length+' of '+u.open_tasks+' open tasks are not blocked on you (listed at the end). Tasks other tasks wait on come first.</p>';
-    h+=u.groups.map(function(g){
-      return '<div class="uq-g" id="uqg-'+esc(g.task==null?'none':g.task)+'"><h3>'+(g.task!=null?'<a href="#T'+esc(g.task)+'">T'+esc(g.task)+'</a> ':'')+esc(g.title)+' <span class="cnt">'+g.items.length+'</span></h3>'+
-        (g.downstream.length?'<p class="small uq-down">Tasks waiting on it: '+g.downstream.map(function(n){ return '<a href="#T'+n+'">T'+n+'</a>'; }).join(', ')+'</p>':'')+g.items.map(uqItem).join('')+'</div>'; }).join('');
-    h+=idleHtml(u.idle_sessions);
-    if(u.waiting&&u.waiting.length) h+=waitHtml(u.waiting,'judge').replace(/^<section[^>]*>/,'<div class="uq-wait">').replace(/<\/section>$/,'</div>');
-    var t=d.to_judge; if(t&&t.with_judge&&t.with_judge.length) h+='<h3>Still with the judge, not for you yet</h3><ul class="jj-grey">'+t.with_judge.map(function(w){ return '<li><b>'+esc(w.what)+'</b> · with '+esc(w.judge)+(w.task?' · T'+esc(w.task):'')+(w.note?' · '+esc(w.note):'')+'</li>'; }).join('')+'</ul>';
-    if(t&&t.answered&&t.answered.length) h+='<h3>Answered today</h3><ul class="wf-dd">'+t.answered.map(function(a){
-      var st=a.status==='open'?'<span class="wf-pill wt">waiting for pickup</span>':'<span class="wf-pill fr">picked up</span> <span class="small">by '+esc(a.read_by||'?')+'</span>';
-      return '<li><div class="dq">'+esc(clip(a.what,160))+'</div><div><b>'+esc(a.choice)+'</b>'+(a.text&&a.text!==a.choice?' <span class="small">“'+esc(clip(a.text,200))+'”</span>':'')+' <span class="small">at '+esc(hm(a.ts))+'</span></div><div>'+st+' '+(a.undo_left_s>0?btn('Undo ('+Math.ceil(a.undo_left_s/60)+' min left)','undo',A('id',a.id)):'')+'</div></li>'; }).join('')+'</ul>';
-    h+='<h3>Not blocked on you <span class="cnt">'+u.clear.length+'</span></h3><ul class="uq-clear">'+u.clear.map(function(c){ return '<li><a href="#T'+c.task+'">T'+c.task+'</a> '+esc(clip(c.title,90))+' <span class="small">— not blocked on you'+(c.k==='parked'?' (parked)':'')+(c.downstream.length?' · '+c.downstream.length+' wait on it':'')+'</span></li>'; }).join('')+'</ul>';
-    return h+'<p class="small jsrc">From the Decisions cards (answered as on Decisions), judge-passed reviews and questions posted with the engine\'s <code>py -3 tools/judge.py ask --id … --task … --kind decision|delete|merge|push|accept --question … --option "&lt;recommended&gt;" --option … --unblocks …</code> (steven.ask in logs/events.jsonl). Every answer is a decision reply in logs/steven-replies.jsonl for the coordinator. "Tasks waiting on it" reads "waiting on task N" in status lines and Depends on lines.</p></section>';
+    if(d.gpu_busy) h+='<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Your Play takes priority: the holder gets 20 s to yield.</div>';
+    var cards=[];
+    u.groups.forEach(function(g){ g.items.forEach(function(it){ cards.push(it.review?judgeCard(it, g):uqItem(it)); }); });
+    (d.playtests||[]).forEach(function(p){ cards.push(playCard(p)); });
+    h+=cards.length?cards.join(''):'<p class="ok">Nothing waits on you.</p>';
+    h+='</section>';
+    var t=d.to_judge||{}, F='<section class="wf-card jpart" id="jjfold" data-pg="judge">', nf=0;
+    if(t.answered&&t.answered.length){ nf++; F+='<details><summary>Answered today <span class="cnt">'+t.answered.length+'</span></summary><ul class="nowmini">'+t.answered.map(function(a){
+      return '<li>'+esc(clip(a.what,80))+' <span class="chip">'+esc(a.choice)+'</span>'+(a.status==='open'?'<span class="chip wt">waiting for pickup</span>':'<span class="chip ok" title="'+esc(a.read_by||'')+'">picked up</span>')+
+        (a.undo_left_s>0?' '+btn('Undo ('+Math.ceil(a.undo_left_s/60)+' min left)','undo',A('id',a.id)):'')+'</li>'; }).join('')+'</ul><p class="small"><a href="#/history">All in History</a></p></details>'; }
+    if(u.waiting&&u.waiting.length){ nf++; F+='<details><summary>Your questions, waiting on the coordinator <span class="cnt">'+u.waiting.length+'</span></summary><ul class="nowmini">'+u.waiting.map(function(w){ return '<li>'+esc(clip(w.ask,90))+': “'+esc(clip(w.question,120))+'” <span class="chip">'+(w.status==='read'?'read':'not picked up')+'</span></li>'; }).join('')+'</ul></details>'; }
+    if(t.with_judge&&t.with_judge.length){ nf++; F+='<details><summary>With a judge, not for you yet <span class="cnt">'+t.with_judge.length+'</span></summary><ul class="nowmini">'+t.with_judge.map(function(w){ return '<li>'+esc(clip(w.what,80))+' <span class="chip">'+esc(w.judge)+'</span>'+(w.task?'<span class="chip">T'+esc(w.task)+'</span>':'')+(w.note?' <span class="small">'+esc(w.note)+'</span>':'')+'</li>'; }).join('')+'</ul></details>'; }
+    if(u.idle_sessions&&u.idle_sessions.length){ nf++; F+=idleHtml(u.idle_sessions); }
+    F+='<p class="small jsrc">From the Decisions cards, judge-passed reviews (the engine\'s <code>py -3 tools/judge.py ready</code>), questions (<code>tools/judge.py ask</code>) and task playtest asks. Pass, Needs changes and questions are decision replies in logs/steven-replies.jsonl for the coordinator; a Fun and Look chosen on a card is saved as a score first. Undo works for 5 min, only before pickup.</p>';
+    return h+F+'</section><p class="small nowfoot" data-pg="judge">'+u.clear.length+' of '+u.open_tasks+' open tasks are not blocked on you: <a href="#/tasks">Open tasks</a>.</p>';
   }
   function judgeHtml(d){
     var t=d.to_judge, h='<section class="wf-card jpart" id="jjudge" data-pg="judge">';
@@ -244,7 +315,7 @@ var kmJobs = (function(){
     if(!m) return h+'<p class="small">Loading…</p></section>';
     if(m.error) return h+'<div class="jblocked"><b>Blocked:</b> main\'s builds are unreadable: '+esc(m.error)+'</div></section>';
     var b=m.build, opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
-    h+='<p class="small">Game main is always playable here, with no ask needed. Main is at <b class="mono">'+esc(m.head)+'</b> '+esc(clip(m.head_subject||'',110))+'.</p>';
+    h+='<p class="small">Main <b class="mono">'+esc(m.head)+'</b> '+esc(clip(m.head_subject||'',70))+'</p>';
     var nim=m.not_in_main||[];
     if(nim.length) h+='<p class="jnim"><b>Not yet in main:</b> '+nim.map(function(x){ return (x.adds&&x.adds.length?esc(x.adds.join(', ')):'')+' (see <a href="#/judge" data-j="tojudge" data-id="'+esc(x.id)+'">'+esc(x.title)+'</a> on To judge)'; }).join('; ').replace(/^ /,'')+'</p>';
     if(m.missing) h+='<div class="jblocked"><b>'+esc(m.missing)+'</b>'+(m.building?' <span class="small">('+esc(m.building)+')</span>':'')+'<br>'+(b?'The newest main playtest build is '+esc(b.folder_name)+': '+esc(b.why)+'.':'There is no Builds\\main-&lt;sha&gt;-playtest folder.')+'</div>';
@@ -258,6 +329,84 @@ var kmJobs = (function(){
     }
     if(m.older&&m.older.length) h+='<p class="small jsrc">Older main playtest builds, not offered: '+esc(m.older.map(function(o){ return o.folder_name; }).join(', '))+'.</p>';
     return h+'<p class="small jsrc">From '+esc(m.builds_dir)+' (folders main-&lt;sha&gt;-playtest; current when built from main\'s head) and Play launches and scores in logs/events.jsonl. A score here is saved against main and the commit of the build last played.</p></section>';
+  }
+  // Now (clean-up 2026-12-15; Steven: "it should be easier to scan"). What needs him, one line each with chips and its
+  // buttons, at most five (the rest on To judge); game main as one always-playable line; the counts; the rest folded.
+  // One count: every item that waits on him (To judge items, questions, decisions, playtest asks) is one row here,
+  // and the same number is on the sidebar, the tab title and To judge.
+  function nowItems(d){
+    var out=[], u=d.unblock||{}, ids={};
+    (u.groups||[]).forEach(function(g){ g.items.forEach(function(it){
+      var r=it.review, T=g.task!=null?'<span class="chip">T'+esc(g.task)+'</span>':'';
+      if(r){ var pb=r.play_build, own=pb&&r.play!=='main';
+        out.push({kind:'Judge', title:r.title||r.what, id:'judge:'+r.id,
+          chips:T+(own?'<span class="chip info">own build'+((pb.args||[]).indexOf('-kindlingGodMode')>=0?' · god mode':'')+'</span>':(r.play==='main'?'<span class="chip info">game main</span>':''))+
+            '<span class="chip '+(/pass/i.test(r.verdict)?'ok':'wt')+'">judges '+esc(clip(r.verdict,20))+'</span>'+(r.re_ask?'<span class="chip wt" title="'+esc(r.re_ask)+'">asked again</span>':''),
+          acts:(pb&&live?btn('Play','play',A('task',pb.task)+' '+A('title',pb.title)+' '+A('exe',pb.exe)+' '+A('args',(pb.args||[]).join(' ')),'go'):'')+'<a class="jb" href="#/judge" data-j="tojudge" data-id="'+esc(r.id)+'">Open</a>'});
+      } else {
+        var dec=it.answer&&it.answer.via==='decide';
+        out.push({kind:it.label||'Decide', title:it.question, id:it.id,
+          chips:T+(it.re_ask?'<span class="chip wt" title="'+esc(it.re_ask)+'">asked again</span>':'')+(it.cost?'<span class="chip">'+esc(clip(it.cost,30))+'</span>':''),
+          acts:'<a class="jb" href="#/'+(dec?'decisions':'judge')+'">Open</a>'});
+      } }); });
+    (d.playtests||[]).forEach(function(p){
+      out.push({kind:'Play', title:'T'+p.task+' '+p.title, id:'play:'+p.task,
+        chips:'<span class="chip">T'+esc(p.task)+'</span><span class="chip info">'+esc(p.build.exe.split(/[\\/]/).slice(-2)[0])+'</span>'+(p.look_for.length?'<span class="chip">'+p.look_for.length+' to look for</span>':'<span class="chip wt">no look-for list</span>')+(p.re_ask?'<span class="chip wt" title="'+esc(p.re_ask)+'">asked again</span>':''),
+        acts:(live?btn('Play','play',A('task',p.task)+' '+A('title',p.title)+' '+A('exe',p.build.exe),'go'):'')+'<a class="jb" href="#/judge" data-j="toask">Open</a>'});
+    });
+    return out;
+  }
+  function nowCount(d){ return live ? nowItems(d).length : (d.needs||{}).count||0; }
+  function nowRow(x){ return '<li><span class="nk">'+esc(x.kind)+'</span><div class="nw"><b>'+esc(clip(x.title,110))+'</b><div class="nc">'+x.chips+'</div></div><div class="na">'+x.acts+'</div></li>'; }
+  function nowHtml(d){
+    var h='<section class="wf-card jpart" id="jnow" data-pg="dashboard"><h3>Needs you <span class="cnt">'+(live?nowCount(d):'?')+'</span></h3>';
+    if(!live) h+='<div class="jblocked"><b>Live only</b> needs the dashboard server.</div>';
+    else { var it=nowItems(d);
+      h+=it.length?'<ul class="nowl">'+it.slice(0,5).map(nowRow).join('')+'</ul>'+(it.length>5?'<p class="small"><a href="#/judge">and '+(it.length-5)+' more on To judge</a></p>':''):'<p class="small ok">Nothing waits on you.</p>'; }
+    h+='</section>';
+    var m=d.main_play;
+    if(live&&m&&!m.error){ var b=m.build, t=m.latest, nim=m.not_in_main||[];
+      h+='<section class="wf-card jpart" id="jnowmain" data-pg="dashboard"><h3>Always playable</h3><ul class="nowl"><li><span class="nk play">Main</span><div class="nw"><b>Current game main '+esc(String(m.head||'').slice(0,7))+'</b> <span class="small">what\'s merged today</span><div class="nc">'+
+        (b?(b.current?'<span class="chip ok">current build</span>':'<span class="chip wt" title="'+esc(b.why)+'">build is stale</span>'):'<span class="chip bad">no build</span>')+
+        (m.missing?'<span class="chip wt" title="'+esc(m.building||'')+'">'+esc(clip(m.missing,40))+'</span>':'')+
+        (t?'<span class="chip">last played '+esc(hm(t.played))+(t.score?', scored '+t.score.fun+' · '+t.score.look:', not scored')+'</span>':'')+
+        (nim.length?'<span class="chip wt">not in main yet: '+esc(nim.map(function(x){ return x.adds&&x.adds.length?x.adds.join(', '):x.title; }).join('; '))+'</span>':'')+
+        '</div></div><div class="na">'+(b?btn('Play main','play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe)):'')+'<a class="jb" href="#/playtests">Builds</a></div></li></ul></section>';
+    }
+    return h;
+  }
+  function nowFoot(d){ var u=d.unblock||{}; return live&&u.open_tasks?'<p class="small nowfoot" data-pg="dashboard">'+(u.clear||[]).length+' of '+u.open_tasks+' open tasks are not blocked on you: <a href="#/tasks">Open tasks</a>. Your answers: <a href="#/history">History</a>.</p>':''; }
+  function nowFolds(d){
+    if(!live) return '';
+    var t=d.to_judge||{}, n=d.needs||{}, u=d.unblock||{}, seen={}, ans=[];
+    (t.answered||[]).concat(n.decided||[]).forEach(function(a){ var k=String(a.ts||'').slice(0,16)+'|'+a.choice; if(seen[k]) return; seen[k]=1; ans.push(a); });
+    ans.sort(function(a,b){ return (tOf(b.ts)||0)-(tOf(a.ts)||0); });
+    var wj=t.with_judge||[], wait=u.waiting||[], idle=u.idle_sessions||[];
+    var h='<section class="wf-card jpart" id="jnowfold" data-pg="dashboard">';
+    h+='<details><summary>Answered today <span class="cnt">'+ans.length+'</span>'+(ans.length&&ans.every(function(a){ return a.status!=='open'; })?' <span class="chip ok">all picked up</span>':'')+'</summary><ul class="nowmini">'+
+      ans.map(function(a){ return '<li><span class="small">'+(tOf(a.ts)?esc(hmS(tOf(a.ts))):'')+'</span> '+esc(clip(a.what||a.ask||'',70))+' <span class="chip">'+esc(a.choice)+'</span>'+(a.status==='open'?'<span class="chip wt">waiting for pickup</span>':'')+'</li>'; }).join('')+'</ul><p class="small"><a href="#/history">All in History</a></p></details>';
+    if(wait.length) h+='<details><summary>Your questions, waiting on the coordinator <span class="cnt">'+wait.length+'</span></summary><ul class="nowmini">'+wait.map(function(w){ return '<li>'+esc(clip(w.ask,90))+' <span class="chip">'+(w.status==='read'?'read':'not picked up')+'</span></li>'; }).join('')+'</ul></details>';
+    if(wj.length) h+='<details><summary>With a judge, not for you yet <span class="cnt">'+wj.length+'</span></summary><ul class="nowmini">'+wj.map(function(w){ return '<li>'+esc(clip(w.what,80))+' <span class="chip">'+esc(w.judge)+'</span>'+(w.task?'<span class="chip">T'+esc(w.task)+'</span>':'')+'</li>'; }).join('')+'</ul></details>';
+    if(idle.length) h+='<details><summary>Sessions idle, no question for you <span class="cnt">'+idle.length+'</span></summary><ul class="nowmini">'+idle.map(function(x){ return '<li><b>'+esc(x.name)+'</b> '+esc(clip(x.needs,80))+'</li>'; }).join('')+'</ul></details>';
+    return h+'</section>'+(u.open_tasks?'<p class="small nowfoot" data-pg="dashboard">'+(u.clear||[]).length+' of '+u.open_tasks+' open tasks are not blocked on you: <a href="#/tasks">Open tasks</a>.</p>':'');
+  }
+  // History (clean-up 2026-12-15): the one home of his answers and scores, newest first, with who picked each up, the
+  // coordinator's answer and Undo while it is open. A task box filters it. Server: jobs.history.
+  var histTask='';
+  function historyHtml(d){
+    var H=d.history, h='<section class="wf-card jpart" id="jhistory" data-pg="history"><h3>History';
+    if(!live) return h+'</h3><div class="jblocked"><b>Live only</b> needs the dashboard server.</div></section>';
+    if(!H) return h+'</h3><p class="small">Loading…</p></section>';
+    if(H.error) return h+'</h3><div class="jblocked"><b>Blocked:</b> answers unreadable: '+esc(H.error)+'</div></section>';
+    var it=H.items.filter(function(x){ return !histTask||x.task===histTask; });
+    h+=' <span class="cnt">'+it.length+'</span></h3><p class="small">Last '+H.days+' days. <label>Task <input id="jhtask" size="5" value="'+esc(histTask)+'" placeholder="all" aria-label="Filter by task"></label></p>';
+    if(!it.length) return h+'<p class="small">Nothing yet.</p></section>';
+    h+='<div class="wf-qt-wrap"><table class="wf-qt jhist"><tbody>'+it.map(function(x){
+      var pu=x.status==='open'?'<span class="chip wt">waiting for pickup</span>':x.picked_up_by?'<span class="chip ok" title="'+esc(x.picked_up_at)+'">picked up · '+esc(x.picked_up_by)+'</span>':'<span class="chip">'+esc(x.status)+'</span>';
+      return '<tr><td class="small nowrap">'+esc(dayHm(x.ts))+'</td><td>'+(x.task?'<span class="chip">'+(x.task==='main'?'main':'T'+esc(x.task))+'</span>':'')+'</td>'+
+        '<td><b>'+esc(clip(x.what||x.decides||x.kind,80))+'</b>'+(x.text&&x.text!==x.choice?'<div class="small">“'+esc(clip(x.text,110))+'”</div>':'')+(x.answer?'<div class="small jna">'+esc(x.picked_up_by||'coordinator')+': '+esc(clip(x.answer,100))+'</div>':'')+'</td>'+
+        '<td><span class="chip '+(/^(Pass|Accept|Yes)/.test(x.choice)?'ok':/^(Needs changes|Send back|Not yet)/.test(x.choice)?'bad':/^Scored/.test(x.choice)?'acc':'info')+'">'+esc(clip(x.choice,28))+'</span></td><td>'+pu+(x.undo_left_s>0?' '+btn('Undo ('+Math.ceil(x.undo_left_s/60)+' min left)','undo',A('id',x.id)):'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+    return h+'<p class="small jsrc">From logs/steven-replies.jsonl (every reply with its pickup and the coordinator\'s answer) and score events of game main in logs/events.jsonl. Undo works for 5 min, only before pickup.</p></section>';
   }
   function playHtml(d){
     var h='<section class="jpart wf-card'+(d.playtests.length?'':' noask')+'" id="jplay" data-pg="dashboard playtests"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
@@ -331,17 +480,36 @@ var kmJobs = (function(){
   // real counts (Needs you by group, a share of all tasks), not a trend: there is no history series to draw one from.
   function bar(parts){ var t=parts.reduce(function(a,p){return a+p[1]},0)||1;
     return '<span class="sb">'+parts.filter(function(p){return p[1]>0}).map(function(p){ return '<i class="'+p[0]+'" style="width:'+(100*p[1]/t)+'%" title="'+esc(p[2]||'')+'"></i>'; }).join('')+'</span>'; }
-  function statsHtml(n, ct){
+  function statsHtml(n, ct, NC){
     var g=n.groups||{}, T=n.group_titles||{}, gs=['blocking','spend','accept','decide'];
-    var h='<div class="wf-stats" data-pg="dashboard">'+
-      '<a class="wf-stat need" href="#/tasks" data-j="needs"><span class="l">Needs you</span><span class="v">'+n.count+'</span>'+
-      bar(gs.map(function(k){return ['g-'+k, g[k]||0, (g[k]||0)+' '+(T[k]||k)]}))+
-      '<span class="c">'+(gs.filter(function(k){return g[k]}).map(function(k){return g[k]+' '+String(T[k]||k).toLowerCase()}).join(', ')||'nothing waiting on you')+'</span></a>';
+    var h='<div class="wf-stats" data-pg="dashboard">';
     if(ct){ var open=ct.total-ct.done;
       h+='<a class="wf-stat" href="#/tasks" data-j="f-active"><span class="l">In progress</span><span class="v">'+ct.active+'</span>'+bar([['k-active',ct.active,'in progress'],['k-rest',open-ct.active,'other open tasks']])+'<span class="c">of '+open+' open tasks</span></a>'+
          '<a class="wf-stat" href="#/tasks" data-j="f-ready"><span class="l">Ready</span><span class="v">'+ct.ready+'</span>'+bar([['k-ready',ct.ready,'ready'],['k-rest',open-ct.ready,'other open tasks']])+'<span class="c">ready to start, of '+open+' open</span></a>'+
          '<div class="wf-stat"><span class="l">Done</span><span class="v">'+ct.done+'<small>of '+ct.total+'</small></span>'+bar([['k-done',ct.done,'done or to accept'],['k-rest',open,'open']])+'<span class="c">'+Math.round(100*ct.done/Math.max(1,ct.total))+'% of all tasks, done or to accept</span></div>'; }
     return h+'</div>';
+  }
+  // Clean-up 2026-12-15: the bench in five chips in the top bar, on every page; the detail is Queued and running.
+  function healthHtml(d){
+    if(!live) return '<span class="chip wt">not live</span>';
+    var R=d.resources||[], nh=R.filter(function(r){ return r.held; }).length, nl=(d.lanes||[]).reduce(function(a,l){ return a+(l.active||[]).length; },0);
+    var P=d.pending, nq=P&&!P.error?P.items.filter(function(x){ return x.state!=='parked'; }).length:null;
+    var G=((d.cost||{}).games||[]), sp=G.reduce(function(a,g){ return a+(+g.spent_today_usd||0); },0);
+    function c(cls, t, tip){ return '<a href="#/queue" class="chip '+cls+'" title="'+esc(tip||'')+'">'+t+'</a>'; }
+    return '<div class="wf-health">'+(d.gpu_busy?c('bad','GPU busy',d.gpu_busy):c('ok','GPU free'))+c(nh?'wt':'ok',nh+' of '+R.length+' locks','locks held now')+
+      c(nl?'info':'',nl?'runner: '+nl+' job'+(nl>1?'s':''):'runner idle')+(nq!=null?c('',nq+' queued','open queue items'):'')+
+      c(G.some(function(g){ return g.ceiling_usd&&g.spent_today_usd>=(g.warn_usd||g.ceiling_usd); })?'wt':'','$'+sp.toFixed(2)+' today','spend today, all games')+'</div>';
+  }
+  // Clean-up 2026-12-15: every page's footnotes (.jsrc: where it comes from, how it works) are hidden where they sat
+  // and collected here, on How this works, under their card's heading. One home for explanation.
+  function howtoLive(){
+    var box=document.getElementById('howtolive'); if(!box) return;
+    var seen={}, h='<h3>Each card</h3>';
+    document.querySelectorAll('main section>.jsrc').forEach(function(x){
+      var sec=x.closest('section,article'), hd=sec&&sec.querySelector('h2,h3'), t=hd?hd.childNodes[0].textContent.trim():'';
+      var k=t+'|'+x.textContent; if(seen[k]||!x.textContent.trim()) return; seen[k]=1;
+      h+='<div class="hw"><b>'+esc(t||'Card')+'</b>'+x.innerHTML+'</div>'; });
+    box.innerHTML=h;
   }
   function statusHtml(d){
     var tok=d.steven_token||{};
@@ -357,7 +525,7 @@ var kmJobs = (function(){
   function tilesHtml(m, need){
     var t=m.tiles, T=[['waiting','Waiting',t.waiting,'lock waiters and queued runner jobs'],['running','Running',t.running,'locks held and runner jobs running'],
       ['done','Done today',t.done_today,'runner jobs finished ok and tasks accepted today'],['failed','Failed or refused today',t.failed_today,'runner jobs that failed and Play requests refused today'],
-      ['sent','Sent back',t.sent_back,'open tasks Steven sent back'],['need','Needs Steven',need,'the Needs-you list']];
+      ['sent','Sent back',t.sent_back,'open tasks Steven sent back'],['need','Needs you',need,'the list on Now']];
     return '<div class="wf-tiles">'+T.map(function(x){ return '<div class="wf-tile t-'+x[0]+'" title="'+esc(x[3])+'"><span class="l"><i aria-hidden="true"></i>'+x[1]+'</span><b>'+x[2]+'</b></div>'; }).join('')+'</div>';
   }
   // The bench (Steven 2026-12-12: "combine locks and bench into one. Show which bench is locked and why, and for how
@@ -465,11 +633,11 @@ var kmJobs = (function(){
     }).join('')+'</ul>';
     return h+'<p class="small jsrc">From the shared locks (tools/lock.py); estimates are the holder\'s and waiters\' own --est-min.</p></section>';
   }
-  var KN={active:'In progress',steven:'Needs Steven',review:'To accept',ready:'Ready',blocked:'Waiting on work',parked:'Parked',done:'Done'};
+  var KN={active:'In progress',steven:'Waiting on Steven',review:'To accept',ready:'Ready',blocked:'Waiting on work',parked:'Parked',done:'Done'};
   var RANGES=[['24h','24 h',24*3600e3,3600e3],['7d','7 days',7*864e5,864e5],['30d','30 days',30*864e5,864e5],['90d','90 days',90*864e5,7*864e5],['all','All',0,7*864e5]];
   function runsHtml(m){
     var b=m.board||{}, ks=['active','steven','review','ready','blocked','parked','done'], tot=ks.reduce(function(a,k){return a+(b[k]||0)},0)||1;
-    var h='<section class="wf-card" id="jruns" data-pg="dashboard queue"><h3>Tasks and runs</h3><div class="wf-runs">';
+    var h='<section class="wf-card" id="jruns" data-pg="queue"><h3>Tasks and runs</h3><div class="wf-runs">';
     h+='<div class="wf-sbar"><p class="wf-mh">Tasks by state <span class="small">'+tot+' in the queue</span></p><div class="seg">'+ks.filter(function(k){return b[k]}).map(function(k){
       return '<i class="k-'+k+'" style="flex:'+b[k]+'" title="'+esc(KN[k]+': '+b[k])+'"></i>'; }).join('')+'</div><p class="wf-lgd">'+
       ks.filter(function(k){return b[k]}).map(function(k){ return '<span><i class="k-'+k+'"></i>'+KN[k]+' <b>'+b[k]+'</b></span>'; }).join('')+'</p></div>';
@@ -670,7 +838,7 @@ var kmJobs = (function(){
     if(!BR||BR.error) return h+'<p class="small">'+(BR?'Blocked: '+esc(BR.error):'Reading git…')+' <a href="#/branches">Branches</a></p></section>';
     var S=brSplit(), asked=brAll().filter(function(r){ return r.ask_task; }), stale=S.work.filter(function(r){ return r.build&&r.build.stale; }).length;
     var played=brAll().filter(function(r){ return r.playtest; }).sort(function(a,b){ return (tOf(b.playtest.played)||0)-(tOf(a.playtest.played)||0); });
-    h+='<p class="small">'+S.work.length+' branches with work not in main; '+stale+' of them have a stale newest build. '+played.length+' of '+brAll().length+' checkouts have a recorded playtest; the rest were never playtested. <a href="#/branches"><b>All branches and their builds</b></a></p>';
+    h+='<p class="small"><span class="chip">'+S.work.length+' branches not in main</span> <span class="chip'+(stale?' wt':'')+'">'+stale+' stale builds</span> <span class="chip">'+played.length+' of '+brAll().length+' playtested</span> <a href="#/branches"><b>All branches and their builds</b></a></p>';
     if(played.length) h+='<p class="small">Latest playtests:</p><ul class="wf-bl">'+played.slice(0,3).map(function(r){ var t=r.playtest;
       return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span>'+(r.ask_task?'<span class="wf-ask">Ask</span>':'<span></span>')+'<span class="small">'+esc(r.repo)+' · '+esc(hm(t.played))+(t.task?' · task '+esc(t.task):'')+' · '+(t.score?'Fun '+esc(t.score.fun)+', Look '+esc(t.score.look):'not scored')+'</span></a></li>'; }).join('')+'</ul>';
     if(asked.length) h+='<p class="small">Asked now:</p><ul class="wf-bl">'+asked.map(function(r){ return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span><span class="wf-ask">Ask · task '+esc(r.ask_task)+'</span><span class="small">'+esc(r.repo)+(r.build?' · build '+(r.build.stale?'stale':'current'):' · no build')+' · '+(r.playtest?'last played '+esc(hm(r.playtest.played)):'never playtested')+'</span></a></li>'; }).join('')+'</ul>';
@@ -709,13 +877,14 @@ var kmJobs = (function(){
   function render(){
     var d=data, n=d.needs;
     window.kmTitleOwner = true;
-    document.title = (n.count ? '\u{1F7E0}'+n.count+' ' : '') + title0;
+    var NC=nowCount(d); document.title = (NC ? '\u{1F7E0}'+NC+' ' : '') + title0;
     var ct=(snap&&snap.counts)||(d.counts)||null;
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
+    var wt=document.getElementById('wftop'); if(wt) wt.innerHTML=healthHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast; fcData=F;
-    var centre = (live ? ubTop(d) : '') + ubHtml(d) + statsHtml(n, ct) + slimHtml(n) + (live ? waitHtml(n.waiting,'decisions') : '') + decidedHtml(n) + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
-    var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
+    var centre = nowHtml(d) + statsHtml(n, ct, nowCount(d)) + nowFoot(d) + ubHtml(d) + (live ? waitHtml(n.waiting,'decisions') : '') + historyHtml(d) + '<section class="wf-card" id="jnodec" data-pg="decisions"><p class="ok">No decisions wait on you. Reviews and playtests are on <a href="#/judge">To judge</a>.</p></section>' + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) : '') + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, nowCount(d)) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
     if(!fd && at){ fd=document.createElement('div'); fd.id='kmfeed'; fd.setAttribute('data-pg','tasks'); at.after(fd); }
@@ -732,14 +901,19 @@ var kmJobs = (function(){
       f.fun.value=d.fun; f.look.value=d.look; f.note.value=d.note; f.elsewhere.checked=d.elsewhere;
       f.querySelectorAll('input[name=lf]').forEach(function(x,i){ x.value=(d.lf||[])[i]||''; }); });
     markBoard(n);
+    howtoLive();
     if(live){ var asked={}; d.playtests.forEach(function(p){ asked[String(p.task)]=1; });   // a board Playtest only where a task asks
       ((d.to_judge||{}).items||[]).forEach(function(x){ if(x.play_build&&x.task) asked[String(x.task)]=1; });   // or a To judge card names a build
       document.querySelectorAll('#tasks button[data-act="playtest"]').forEach(function(x){ x.hidden=!asked[x.getAttribute('data-task')]; }); }
-    var nj=document.querySelector('.wf-side [data-n="judge"]'); if(nj) nj.textContent=live&&d.unblock&&d.unblock.count?d.unblock.count:'';
-    var np=document.querySelector('.wf-side [data-n="play"]'); if(np) np.textContent=live&&d.playtests.length?d.playtests.length:'';
+    var nj=document.querySelector('.wf-side [data-n="judge"]'); if(nj) nj.textContent=live&&NC?NC:'';
+    var nn=document.querySelector('.wf-side [data-n="dashboard"]'); if(nn) nn.textContent=live&&NC?NC:'';
     var nd=document.querySelector('.wf-side [data-n="decisions"]'); if(nd){ var c=document.querySelectorAll('#tasks tr.nrow').length; nd.textContent=c||''; }
+    var ndec=document.querySelectorAll('#tasks tr.nrow').length; document.body.classList.toggle('nodec', !ndec);
   }
-  function keep(ev){ var jn=ev.target.closest && ev.target.closest('textarea.jnote'); if(jn){ drafts['j:'+jn.getAttribute('data-id')]=jn.value; return; }
+  function keepHist(ev){ if(ev.target&&ev.target.id==='jhtask'){ histTask=ev.target.value.trim().replace(/^T/i,''); var s=document.getElementById('jhistory'); if(s){ s.outerHTML=historyHtml(data); var i=document.getElementById('jhtask'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } } return true; } }
+  function keep(ev){ if(keepHist(ev)) return;
+    var sc=ev.target.closest && ev.target.closest('.jc-acts[data-sc]'); if(sc && ev.target.name){ drafts['s:'+sc.getAttribute('data-sc')]={fun:sc.querySelector('[name=fun]').value, look:sc.querySelector('[name=look]').value, elsewhere:sc.querySelector('[name=elsewhere]').checked}; return; }
+    var jn=ev.target.closest && ev.target.closest('textarea.jnote'); if(jn){ drafts['j:'+jn.getAttribute('data-id')]=jn.value; return; }
     var f=ev.target.closest && ev.target.closest('form.jscore'); if(!f) return;
     drafts[f.getAttribute('data-task')]={fun:f.fun.value, look:f.look.value, note:f.note.value, elsewhere:f.elsewhere.checked,
       lf:[].map.call(f.querySelectorAll('input[name=lf]'),function(x){ return x.value; })}; }
@@ -789,8 +963,14 @@ var kmJobs = (function(){
     if(j==='uask' || j==='ujudge'){
       var qid=b.getAttribute('data-id'), ch2=b.getAttribute('data-choice'), it2=b.closest('.uq-item'), ta2=it2&&it2.querySelector('textarea.uq-note'), nt2=ta2?ta2.value.trim():'';
       if((ch2==='Other'||ch2==='Question'||b.getAttribute('data-note'))&&!nt2){ if(ta2) ta2.focus(); window.alert('Write it in the notes box first.'); return; }
+      var sf=it2&&it2.querySelector('select[name=fun]'), sl=it2&&it2.querySelector('select[name=look]'), se=it2&&it2.querySelector('input[name=elsewhere]');
+      var body={id:qid, choice:ch2, note:nt2};
+      if(j==='ujudge'&&ch2!=='Question'&&sf&&(sf.value||sl.value)){   // one action: the server checks the score, saves the verdict, then the score
+        if(!(sf.value&&sl.value)){ window.alert('Choose both Fun and Look, or neither.'); return; }
+        body.fun=+sf.value; body.look=+sl.value; body.played_elsewhere=!!(se&&se.checked);
+      }
       b.disabled=true; if(it2) it2.classList.add('deciding');
-      return K.post(j==='uask'?'/api/action/ask':'/api/action/judge',{id:qid, choice:ch2, note:nt2}).then(function(){ if(ta2) delete drafts['j:'+ta2.getAttribute('data-id')]; refresh(); })
+      return K.post(j==='uask'?'/api/action/ask':'/api/action/judge', body).then(function(){ if(ta2) delete drafts['j:'+ta2.getAttribute('data-id')]; delete drafts['s:'+qid]; refresh(); })
         .catch(function(e){ b.disabled=false; if(it2) it2.classList.remove('deciding'); window.alert('Not recorded: '+e.message); });
     }
     if(j==='jpass' || j==='jneedch'){
@@ -833,7 +1013,7 @@ var kmJobs = (function(){
     var tb=document.getElementById('tasks'); if(tb) tb.addEventListener('click', onClick, true); el.addEventListener('change', keep);
     refresh(); timer=setInterval(refresh, 15000);
     addEventListener('hashchange', function(){ setTimeout(brWatch, 0); }); setInterval(brWatch, 15000); setTimeout(brWatch, 1500);
-    el.addEventListener('click', function(ev){ var a=ev.target.closest&&ev.target.closest('[data-j=toask]'); if(!a) return; ev.preventDefault(); if(document.body.dataset.page!=='playtests'){ if(window.kmGo) window.kmGo('playtests'); else location.hash='#/playtests'; } setTimeout(function(){ var c=document.getElementById('jplay'); if(c) c.scrollIntoView({block:'start', behavior:'instant'}); }, 350); });
+    el.addEventListener('click', function(ev){ var a=ev.target.closest&&ev.target.closest('[data-j=toask]'); if(!a) return; ev.preventDefault(); if(document.body.dataset.page!=='judge'){ if(window.kmGo) window.kmGo('judge'); else location.hash='#/judge'; } setTimeout(function(){ var c=document.querySelector('.jpcard'); if(c) c.scrollIntoView({block:'start', behavior:'instant'}); }, 350); });
   }
   return {init:init, refresh:refresh};
 })();

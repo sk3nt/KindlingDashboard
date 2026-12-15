@@ -63,7 +63,8 @@ ACTIONS = {
                                                 until=str(b.get("until") or "")),
     "/api/action/undo": lambda b: jobs.undo(str(b.get("reply_id") or "")),
     "/api/action/ask": lambda b: jobs.ask_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
-    "/api/action/judge": lambda b: jobs.judge_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
+    "/api/action/judge": lambda b: jobs.judge_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or ""),
+                                                     b.get("fun"), b.get("look"), b.get("played_elsewhere") is True),
 }
 
 
@@ -111,13 +112,17 @@ def jobs_payload() -> dict:
         tj = jobs.to_judge()
     except Exception as exc:  # noqa: BLE001 - the page says the list is unreadable, never an empty "nothing to judge"
         tj = {"error": f"{type(exc).__name__}: {exc}"}
+    try:
+        hist = jobs.history()
+    except Exception as exc:  # noqa: BLE001 - the History page says why it is empty, never "no answers"
+        hist = {"error": f"{type(exc).__name__}: {exc}"}
     if "error" not in pmain and "error" not in tj:
         pmain["not_in_main"] = jobs.not_in_main(tj)
     try:
         ub = jobs.unblock(nd, tj if "error" not in tj else {})
     except Exception as exc:  # noqa: BLE001 - said on the page, never an empty "nothing blocks"
         ub = {"error": f"{type(exc).__name__}: {exc}"}
-    return {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "playtests": jobs.playtests(srcs),
+    return {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "history": hist, "playtests": jobs.playtests(srcs),
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
             "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view), "forecast": jobs.forecast(view), "completed": jobs.completed(),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},
@@ -201,6 +206,21 @@ class Handler(BaseHTTPRequestHandler):
     def _refuse(self, code: int, reason: str, path: str) -> None:
         dashactions.log("refused", {"path": path, "reason": reason, "origin": self.headers.get("Origin") or ""})
         self._json(code, {"error": reason})
+
+    def _not_implemented(self):
+        """PUT, DELETE, PATCH: 501, after reading the body. The base class answers without reading it, and on Windows
+        closing a socket with unread data resets the connection: the client saw ConnectionAbortedError about every
+        other run (test_view_stream_and_locks_read_only)."""
+        try:
+            n = max(0, min(int(self.headers.get("Content-Length") or 0), 65536))
+        except ValueError:
+            n = 0
+        if n:
+            self.rfile.read(n)
+        self.close_connection = True
+        self._json(501, {"error": f"{self.command} is not supported"})
+
+    do_PUT = do_DELETE = do_PATCH = _not_implemented
 
     def do_POST(self):   # noqa: N802
         path = self.path.split("?", 1)[0]
