@@ -240,7 +240,7 @@ var kmJobs = (function(){
       (sc?'<span class="small">Fun <b>'+esc(sc.fun)+'</b> · Look <b>'+esc(sc.look)+'</b>'+(sc.note?' · “'+esc(clip(sc.note,160))+'”':'')+'</span>':'<span class="small jna">not scored</span>');
   }
   function mainPlayHtml(d){
-    var m=d.main_play, h='<section class="wf-card jpart" id="jplaymain" data-pg="playtests"><h3>Current game main'+(m&&m.head?' (<span class="mono">'+esc(String(m.head).slice(0,7))+'</span>)':'')+', what\'s merged today</h3>';
+    var m=d.main_play, h='<section class="wf-card jpart" id="jplaymain" data-pg="playtests"><h3>Current game main'+(m&&m.head?' ('+esc(String(m.head).slice(0,7))+')':'')+', what\'s merged today</h3>';
     if(!m) return h+'<p class="small">Loading…</p></section>';
     if(m.error) return h+'<div class="jblocked"><b>Blocked:</b> main\'s builds are unreadable: '+esc(m.error)+'</div></section>';
     var b=m.build, opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
