@@ -1108,3 +1108,27 @@ def test_pass_with_fun_and_look_saves_the_verdict_then_the_score(dash):
     kinds = [(e["kind"], e.get("choice"), e.get("fun")) for e in replies.entries()[n0:]]
     assert kinds == [("decision", "Pass", None), ("score", None, 7)] and r["score"]["fun"] == 7
     assert not any(x["id"] == "cand" for x in jobs.to_judge()["items"])
+
+
+def test_undo_of_a_scored_verdict_withdraws_its_score_and_the_item_returns(dash):
+    # Coordinator 2026-12-15: Undo of a Pass / Needs changes that carried Fun/Look also withdraws that score, so the
+    # item returns to To judge exactly as before. An undo event, not a delete; a score saved on its own stays.
+    from kindling import judgeq
+    judgeq.ready("cand2", "Candidate: main + T5", "Ingrid", "PASS", task="5",
+                 play=str(dash["game"] / "Builds/cand-playtest/Game.exe").replace("\\", "/"), path=dash["events"])
+    lines0 = dash["events"].read_text(encoding="utf-8").count("\n")
+    before = next(x for x in jobs.to_judge()["items"] if x["id"] == "cand2")
+    r = jobs.judge_answer("cand2", "Pass", "good", fun=7, look=6, played_elsewhere=True)
+    assert not any(x["id"] == "cand2" for x in jobs.to_judge()["items"])
+    u = jobs.undo(r["reply_id"])
+    assert u["scores_withdrawn"] == [r["score"]["event_id"]]
+    after = next(x for x in jobs.to_judge()["items"] if x["id"] == "cand2")          # back, as before
+    assert {k: after.get(k) for k in ("what", "play", "look_for", "score")} == {k: before.get(k) for k in ("what", "play", "look_for", "score")}
+    evs = _events(dash["events"])
+    assert len(evs) >= lines0 and any(e["event_id"] == r["score"]["event_id"] for e in evs)    # kept, not deleted
+    assert any(e["type"] == "score.withdrawn" and e["payload"]["event_id"] == r["score"]["event_id"] for e in evs)
+    st = {x["id"]: x["status"] for x in replies.entries()}
+    assert st[r["reply_id"]] == "withdrawn" and st[r["score"]["reply_id"]] == "withdrawn"
+    assert not any(x["id"] in (r["reply_id"], r["score"]["reply_id"]) for x in jobs.history()["items"])
+    s2 = jobs.score("5", 5, 5, "own score", True)                                    # a plain score is untouched by undo
+    assert any(e.get("event_id") == s2["event_id"] for e in jobs._read_events([]))
