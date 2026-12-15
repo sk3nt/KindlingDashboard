@@ -994,3 +994,19 @@ def test_play_main_never_offers_the_main_build_still_being_written(dash, monkeyp
     jobs.locks.release("unity-work", "bengt-99")
     m = jobs.main_play()
     assert m["build"]["folder_name"] == f"main-{head}-playtest" and m["build"]["current"] and m["missing"] == ""
+
+
+def test_main_card_says_what_an_open_candidate_build_has_that_main_does_not(dash):
+    # 2026-12-15: Steven played main twice expecting the baseline candidate.
+    from kindling import judgeq
+    game = dash["game"]
+    own = game / "Builds/baseline-2026-12-15-playtest"; own.mkdir(parents=True); (own / "Game.exe").write_bytes(b"MZ")
+    judgeq.ready("baseline-x", "Baseline playtest: main + slice", "Design judge", "PASS", task="5", play=str(own / "Game.exe"),
+                 title="Baseline candidate: main + fishing/farming", adds=["fishing and farming", "god mode"], path=dash["events"])
+    tj = jobs.to_judge()
+    x = [i for i in tj["items"] if i["id"] == "baseline-x"][0]
+    assert x["play_build"]["title"] == "Baseline candidate: main + fishing/farming"
+    assert jobs.not_in_main(tj) == [{"id": "baseline-x", "task": "5", "title": "Baseline candidate: main + fishing/farming",
+                                     "adds": ["fishing and farming", "god mode"]}]
+    q = [i for g in jobs.unblock({}, tj)["groups"] for i in g["items"] if i["id"] == "judge:baseline-x"][0]
+    assert q["question"].startswith("Baseline candidate") and q["detail"] == "Baseline playtest: main + slice"

@@ -1143,6 +1143,20 @@ def _older(n: int, what: str, built: str, commit: str) -> str:
     return f"this build is {n} commit{'s' if n != 1 else ''} older than {what} ({when})"
 
 
+def not_in_main(tj: dict) -> list:
+    """What open To judge builds have that game main does not yet (2026-12-15, Steven played main twice expecting the
+    baseline): each item playing its own build, with its title and its adds (or its title alone when none were
+    written). Shown on the Play main card so the two cannot be confused."""
+    out = []
+    for x in tj.get("items") or []:
+        pb = x.get("play_build") or {}
+        if x.get("play") in ("", "main", None) or not pb or MAIN_PT_RE.match(Path(pb.get("exe") or "").parent.name or ""):
+            continue
+        out.append({"id": x["id"], "task": x.get("task"), "title": x.get("title") or x.get("what") or x["id"],
+                    "adds": list(x.get("adds") or [])})
+    return out
+
+
 def main_play() -> dict:
     """The Play main card (Steven 2026-12-12: "playtests should have a section to play main, main should always have a
     latest playtest"): main's head, its newest playtest build (current when built from the head), and main's latest
@@ -2190,7 +2204,7 @@ def to_judge(now: datetime | None = None) -> dict:
             x["latest"] = mp.get("latest")
         elif it.get("play"):
             x["play_build"] = {"task": it.get("task"), "exe": str(Path(it["play"])), "folder": Path(it["play"]).parent.name,
-                               "title": it["what"], "args": it.get("play_args") or []}
+                               "title": it.get("title") or it["what"], "args": it.get("play_args") or []}
         x["options"] = list(JUDGE_OPTIONS)
         ready.append(x)
     today = now.astimezone().date()
@@ -2316,7 +2330,8 @@ def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetim
     for x in tj.get("items") or []:
         put(x.get("task"), {"kind": "review", "label": "Review", "id": "judge:" + x["id"],
                             "last_answer": x.get("last_answer"), "re_ask": x.get("re_ask") or "",
-                            "question": f"{x['what']}: does it pass?",
+                            "question": f"{x.get('title') or x['what']}: does it pass?",
+                            "detail": x["what"] if x.get("title") else "",
                             "options": [{"label": "Pass", "rec": True}, {"label": "Needs changes", "rec": False, "note": True}],
                             "answer": {"via": "judge", "id": x["id"]},
                             "unblocks": x.get("unblocks") or ("your pass lets the work go on to its next step; with notes it goes back to the owner and the judge"),

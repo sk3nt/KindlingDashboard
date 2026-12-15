@@ -1,15 +1,37 @@
 {
- "commit": "b3ab266 2026-12-10 11:19",
+ "commit": "c8ac99f6 2026-12-15 13:12",
+ "needs_you": 0,
  "todo": [],
- "needs": [],
+ "needs": [
+  {
+   "n": 77,
+   "title": "Git LFS for every binary in the game repo, going forward (no history rewrite)",
+   "k": "steven"
+  },
+  {
+   "n": 93,
+   "title": "Branch hygiene tool, merge-train helper and repo backups (from the branching review)",
+   "k": "steven"
+  },
+  {
+   "n": 110,
+   "title": "Next fishing, gathering and trade slice",
+   "k": "steven"
+  },
+  {
+   "n": 120,
+   "title": "Folder layout: engine, game, dashboard, data",
+   "k": "steven"
+  }
+ ],
  "counts": {
   "active": 0,
-  "ready": 0,
+  "ready": 11,
   "blocked": 0,
-  "steven": 0,
+  "steven": 4,
   "review": 0,
-  "done": 0,
-  "parked": 0
+  "done": 85,
+  "parked": 13
  },
- "total": 0
+ "total": 113
 }
