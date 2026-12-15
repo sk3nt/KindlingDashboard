@@ -46,12 +46,19 @@ def _src(name: str, path, ok: bool = True, reason: str = "") -> dict:
     return {"name": name, "path": str(path), "ok": ok, "reason": reason}
 
 
+def _without_withdrawn_scores(evs: list[dict]) -> list[dict]:
+    """Undo of a Pass / Needs changes that carried Fun and Look also withdraws that score (coordinator 2026-12-15):
+    a score.withdrawn event names it, and every reader here then acts as if it was never saved. Nothing is deleted."""
+    gone = {(e.get("payload") or {}).get("event_id") for e in evs if e.get("type") == "score.withdrawn"}
+    return [e for e in evs if not (e.get("type") == "score" and e.get("event_id") in gone)] if gone else evs
+
+
 def _read_events(sources: list) -> list[dict]:
     p = _events_path()
     try:
         out = [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
         sources.append(_src("events", p))
-        return out
+        return _without_withdrawn_scores(out)
     except FileNotFoundError:
         sources.append(_src("events", p))
         return []
@@ -471,8 +478,26 @@ def undo(reply_id: str) -> dict:
         replies.withdraw(reply_id)
     except replies.RepliesError as exc:
         raise ValueError(str(exc)) from exc
-    dashactions.log("undo", {"reply_id": reply_id, "decides": r.get("decides")})
-    return {"reply_id": reply_id, "withdrawn": True, "key": r.get("decides")}
+    gone = _withdraw_scores_of(reply_id)
+    dashactions.log("undo", {"reply_id": reply_id, "decides": r.get("decides"), "scores_withdrawn": gone})
+    return {"reply_id": reply_id, "withdrawn": True, "key": r.get("decides"), "scores_withdrawn": gone}
+
+
+def _withdraw_scores_of(verdict_id: str) -> list[str]:
+    """The score saved with this verdict (same click): a score.withdrawn event naming it, and its score reply marked
+    withdrawn, so the item returns to To judge exactly as before. Append-only: nothing is deleted."""
+    gone = []
+    for e in _read_events([]):
+        p = e.get("payload") or {}
+        if e.get("type") == "score" and p.get("with_verdict") == verdict_id:
+            events.emit("score.withdrawn", path=_events_path(), game="kindling", project="unspecified", stream="dashboard",
+                        payload={"event_id": e["event_id"], "task": str(p.get("task") or ""), "with_verdict": verdict_id,
+                                 "by": "steven (dashboard)"})
+            gone.append(e["event_id"])
+    for r in replies.entries():
+        if r.get("kind") == "score" and r.get("with_verdict") == verdict_id and r.get("status") == "open":
+            replies._append({"update": r["id"], "ts": replies._now(), "status": "withdrawn", "by": "steven (dashboard)"})
+    return gone
 
 
 # --- Playtests ---------------------------------------------------------------------------------------------------
@@ -1101,11 +1126,11 @@ def _score_check(task: str, fun, look, played_elsewhere: bool) -> None:
         raise ValueError("no playthrough of this task's build is logged; play it first (or say you played it elsewhere)")
 
 
-def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False) -> dict:
+def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False, with_verdict: str = "") -> dict:
     """Steven's Fun and Look (1-10) for a task's playtest, as a score event. No playthrough, no score (rule 5).
     Task "main": saved against "main" plus the commit of the build last played (Steven 2026-12-12)."""
     if task == "main":
-        return _score_main(fun, look, note, played_elsewhere)
+        return _score_main(fun, look, note, played_elsewhere, with_verdict)
     tf = dashactions._task_file(task)
     try:
         fun, look = int(fun), int(look)
@@ -1121,13 +1146,15 @@ def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False) 
     exe = "" if played_elsewhere else _played_exe(task, _read_events([]))
     if exe:
         payload["exe"] = exe                 # the build scored: it answers every request that plays this build
-    events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
+    if with_verdict:
+        payload["with_verdict"] = with_verdict   # Undo of that verdict withdraws this score too
+    ev = events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
     rec = replies.add("score", replies.task_target(task), note, task=str(task), title=dashactions.task_title(task),
-                      fun=fun, look=look)
-    return {**payload, "reply_id": rec["id"], "file": str(tf)}
+                      fun=fun, look=look, with_verdict=with_verdict or None)
+    return {**payload, "reply_id": rec["id"], "event_id": ev["event_id"], "file": str(tf)}
 
 
-def _score_main(fun, look, note: str, played_elsewhere: bool) -> dict:
+def _score_main(fun, look, note: str, played_elsewhere: bool, with_verdict: str = "") -> dict:
     try:
         fun, look = int(fun), int(look)
     except (TypeError, ValueError):
@@ -1142,8 +1169,10 @@ def _score_main(fun, look, note: str, played_elsewhere: bool) -> dict:
     payload = {"task": "main", "commit": commit, "build": last.get("build") or (m.get("build") or {}).get("folder_name") or "",
                "fun": fun, "look": look, "note": dashactions._one_line(note),
                "played": "elsewhere" if played_elsewhere else "dashboard", "by": "steven (dashboard)"}
-    events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
-    return payload
+    if with_verdict:
+        payload["with_verdict"] = with_verdict
+    ev = events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
+    return {**payload, "event_id": ev["event_id"]}
 
 
 POINT_ACTIONS = ("decide", "accept", "approve", "sendback", "playtest")
@@ -2311,7 +2340,7 @@ def judge_answer(item_id: str, choice: str, note: str = "", fun=None, look=None,
     dashactions.log("judge", {"reply_id": rec["id"], "item": item_id, "choice": choice, "task": task, "judge": it["judge"]})
     out = {"reply_id": rec["id"], "item": item_id, "choice": choice, "text": text}
     if scored:
-        out["score"] = score(score_task, fun, look, note, played_elsewhere)
+        out["score"] = score(score_task, fun, look, note, played_elsewhere, with_verdict=rec["id"])
     return out
 
 
