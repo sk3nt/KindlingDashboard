@@ -1,15 +1,86 @@
 {
- "commit": "b3ab266 2026-12-10 11:19",
+ "commit": "4f4bf9df 2026-12-11 14:10",
  "todo": [],
- "needs": [],
+ "needs": [
+  {
+   "n": 49,
+   "title": "Rename \"Stevo\" to \"Steven\" in the rest of Kindling",
+   "k": "review"
+  },
+  {
+   "n": 58,
+   "title": "Repoint the gate's queue path off Google Drive",
+   "k": "review"
+  },
+  {
+   "n": 59,
+   "title": "Fresh dashboard (v2): track development, morning review, track and run the engine",
+   "k": "review"
+  },
+  {
+   "n": 80,
+   "title": "Ledge hang and pull-up (parkour)",
+   "k": "review"
+  },
+  {
+   "n": 82,
+   "title": "Roster: Viktor, Tilda and Theo join (CLAUDE.md)",
+   "k": "review"
+  },
+  {
+   "n": 83,
+   "title": "Remove the retired craft names and the retired working title from the rest of Kindling",
+   "k": "review"
+  },
+  {
+   "n": 89,
+   "title": "Survival, engagement and navigation systems in Episode 01 (build, next)",
+   "k": "review"
+  },
+  {
+   "n": 92,
+   "title": "Ora green changed to #78A363: gate, palette check, config, fx-01 task",
+   "k": "review"
+  },
+  {
+   "n": 94,
+   "title": "Split the queue into one file per task (Steven: ok, 2026-12-01)",
+   "k": "review"
+  },
+  {
+   "n": 95,
+   "title": "Move the job scheduler into the engine: `kindling/runner` (Steven: ok, 2026-12-02)",
+   "k": "review"
+  },
+  {
+   "n": 97,
+   "title": "Greybox vegetation library and woodland scatter round the Episode 01 playable areas (replaces task 73)",
+   "k": "review"
+  },
+  {
+   "n": 98,
+   "title": "Dashboard v2: Branches and merges view (branching, who works where, trains, merge queue)",
+   "k": "review"
+  },
+  {
+   "n": 102,
+   "title": "Fishing at the pier, and harvesting raw ingredients to trade with villagers (design first)",
+   "k": "steven"
+  },
+  {
+   "n": 107,
+   "title": "Live lock queue view on the dashboard",
+   "k": "steven"
+  }
+ ],
  "counts": {
-  "active": 0,
-  "ready": 0,
-  "blocked": 0,
-  "steven": 0,
-  "review": 0,
-  "done": 0,
-  "parked": 0
+  "active": 1,
+  "ready": 22,
+  "blocked": 4,
+  "steven": 2,
+  "review": 12,
+  "done": 56,
+  "parked": 3
  },
- "total": 0
+ "total": 100
 }
