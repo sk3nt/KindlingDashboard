@@ -1,0 +1,110 @@
+{
+  "title": "The nightly backup: what it copies, and what git does not hold",
+  "date": "2026-12-15",
+  "seq": 1,
+  "date_source": "The task 93 report of 14 December 2026 and the off-site push plan of 15 December, both in the engine repo. The branch counts and commit counts are from that plan, written on the morning of 15 December. Whether the schedule has been registered on Steven's PC is not in the pushed repos.",
+  "kind": "story",
+  "stage": "tooling",
+  "areas": [
+    "engine"
+  ],
+  "author": "Ingrid",
+  "asked": "Steven asked for a post on how the scheduled task works and what is kept in git and what is not.",
+  "objective": "Say plainly what the nightly job copies, where the copies sit, and which work exists nowhere but one drive.",
+  "card": "img/blog/backup-card.webp",
+  "cover": "img/blog/backup-coverage.webp",
+  "cover_alt": "A table with eight rows of what is kept, and two columns, one for GitHub and one for the nightly bundle. Game main is covered by both. Game images are on GitHub only. The work repo's main branches are in the bundle only. Fifteen work-repo task branches, and logs, captures, builds and models, are in neither.",
+  "cover_caption": "<b>Two safety nets with different holes.</b> GitHub covers most of the game and the dashboard. The nightly bundle covers the work repo. Fifteen task branches and everything git-ignored are in neither.",
+  "lede": "One small scheduled job copies the repos into bundle files every evening. It is a safety net with holes, and the holes are the useful part. The bundles sit on the same drive as the repos, GitHub is behind by hundreds of commits, and the work repo's task branches are in neither place.",
+  "body": [
+    {
+      "h": "The job",
+      "id": "job"
+    },
+    "The job is a Windows scheduled task, not part of Kindling's own job runner. The runner is a queue with lanes and has no clock, and nothing in the repo used a scheduler before this. The task is called <code>Kindling\\NightlyBackup</code>. It starts every day at 21:30 and runs <code>tools/backup_work.py --scheduled</code>.",
+    "The <code>--scheduled</code> flag keeps it inside a late-evening lane of 18:00 to 22:00. Outside the lane it refuses to start, and at 22:00 it stops, so it never runs overnight. A manual run on 14 December made three verified bundles, 5.09 GB in all, in 157 seconds.",
+    {
+      "h": "What it does",
+      "id": "does"
+    },
+    {
+      "flow": {
+        "label": "One run",
+        "steps": [
+          [
+            "Check",
+            "It refuses to start outside the lane, while Steven is playing, or while the Unity lock is held (the work repo is on the list). It also refuses if the backup disk has less than 50 GB free."
+          ],
+          [
+            "Bundle",
+            "For each repo on the list, git writes one bundle file: the work repo's two main branches, every engine branch, and every branch of the game clone."
+          ],
+          [
+            "Verify",
+            "Each bundle is checked with git's own verify, so a broken file is never counted as a backup."
+          ],
+          [
+            "Prune",
+            "The newest 7 bundles of each repo stay. The copy of the event log is kept for 30 days."
+          ]
+        ],
+        "caption": "<b>It asks for nothing and gets out of the way.</b> It takes no lock, runs at low priority, and stops a running bundle if Steven starts a playtest."
+      }
+    },
+    "A bundle holds git objects and nothing else: branches, commits and history, restorable with an ordinary <code>git clone</code>. Files in the game's Git LFS storage, which is where the images live, are not in it. The game's clone is read only to the job, and the job never touches Steven's uncommitted work.",
+    {
+      "h": "What git holds, and what it does not",
+      "id": "coverage"
+    },
+    {
+      "fig": [
+        "img/blog/backup-coverage.webp",
+        "A table of eight things kept and where each is kept. Game main: on GitHub with 2 commits waiting, and in the bundle. Game images: on GitHub in LFS at 2.4 of 10 GiB, and not in a bundle. Engine main: partly on GitHub, 360 commits since 11 December, and in the bundle. Engine branches: partly on GitHub, most never pushed, and in the bundle. The work repo's main branches: no remote, and the bundle is the only copy. The work repo's 15 task branches: in neither. Dashboard branches: main is on GitHub and the branches are not, and they are not in the bundle. Logs, captures, builds and models: git-ignored, with only a copy of the event log.",
+        "<b>Where each thing lives.</b> From the off-site plan and the task 93 report, as on 15 December."
+      ]
+    },
+    "<b>On GitHub.</b> The game repo and the dashboard are private repos on GitHub. The game's images are in LFS, 2.4 of 10 GiB used. The engine repo was last pushed on 11 December, 360 commits ago, about 87 MB of new content with no file over 50 MB. Most of its 28 local branches were never pushed.",
+    "<b>Only in a bundle.</b> The work repo, where the game's task work happens, has no remote at all. The bundle of its two main branches is its only copy. Its 15 task branches are not even in the bundle, because the job only names the two main branches.",
+    "<b>In neither.</b> The rest is git-ignored on purpose: logs and judge evidence, captures, the builds, the motion library, the data folder, and the image tool with its models. Most can be rebuilt. Only a copy of the event log is kept, for 30 days.",
+    {
+      "h": "The weak point: the same drive",
+      "id": "drive"
+    },
+    "The bundles are written to a folder on the same D: drive as the repos. A failed drive would take the repos and the backups together. The plan notes this plainly: the engine since 11 December, the dashboard's work and every unlanded game branch would be gone.",
+    {
+      "callout": {
+        "id": "binaries",
+        "title": "The trap in pushing everything",
+        "body": [
+          "The fix is to push the repos to GitHub, all private. One trap: two kept game branches carry about 230 MB of images committed before the LFS rules. Pushed as they are, those images would stay in GitHub's history for good.",
+          "So integration branches are squash-merged, so that main gets one commit of LFS pointers. A branch with raw images is converted first, or not pushed. A pre-push check refuses any branch that adds a binary outside LFS."
+        ]
+      }
+    },
+    "Nothing has been pushed yet. By standing rule every push waits for Steven's word. The plan then adds the pushes to the same 21:30 job, with no force-push of main and a lease on task branches.",
+    {
+      "h": "What is not settled",
+      "id": "open"
+    },
+    "Whether the schedule has been registered is not in the pushed repos. The 14 December report left that as a single command for Steven to run after the merge. Run the check command in the task report to see the state.",
+    "The other open item is a nightly off-drive copy of the git-ignored material. The plan names rustic as the option, and it is a separate download decision."
+  ],
+  "learnings": [
+    "A backup on the same drive as the original protects against mistakes, not against the drive.",
+    "List what is outside the backup as carefully as what is inside it. The work repo's task branches were missed until the list was read branch by branch.",
+    "Keep large images out of git history from the start. Once pushed, they cannot be removed without rewriting history."
+  ],
+  "licences": [],
+  "sources": [
+    "engine: tools/backup_work.py",
+    "engine: config/branch_check.toml",
+    "engine: reports/93-2026-12-14.md",
+    "engine: reports/offsite-push-plan-2026-12-15.md"
+  ],
+  "see": [
+    [
+      "One GPU, one lock, and why the build gate wants a second machine",
+      "blog/gpu-lock-and-second-machine.html"
+    ]
+  ]
+}

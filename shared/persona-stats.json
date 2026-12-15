@@ -1,10 +1,10 @@
 {
  "ingrid": {
-  "lines": 27864,
-  "added": 29875,
-  "commits": 62,
+  "lines": 29859,
+  "added": 33026,
+  "commits": 92,
   "plans": 27,
-  "files": 180
+  "files": 190
  },
  "wilma": {
   "lines": 67,
@@ -21,11 +21,11 @@
   "files": 67
  },
  "leo": {
-  "lines": 7712,
+  "lines": 7201,
   "added": 7796,
   "commits": 13,
   "plans": 0,
-  "files": 28
+  "files": 25
  },
  "sven": {
   "lines": 8377,
@@ -49,11 +49,11 @@
   "files": 7
  },
  "alva": {
-  "lines": 13496,
-  "added": 14043,
-  "commits": 21,
+  "lines": 13672,
+  "added": 14249,
+  "commits": 30,
   "plans": 5,
-  "files": 56
+  "files": 57
  },
  "per": {
   "lines": 480,
@@ -110,7 +110,7 @@
   "commits": 2,
   "plans": 1,
   "files": 0,
-  "verdicts": 23
+  "verdicts": 0
  },
  "astrid": {
   "lines": 0,
@@ -118,7 +118,7 @@
   "commits": 0,
   "plans": 0,
   "files": 0,
-  "verdicts": 23
+  "verdicts": 0
  },
  "tor": {
   "lines": 0,
@@ -137,9 +137,9 @@
   "verdicts": 0
  },
  "bengt": {
-  "lines": 197,
-  "added": 199,
-  "commits": 5,
+  "lines": 585,
+  "added": 666,
+  "commits": 13,
   "plans": 3,
   "files": 2
  }
