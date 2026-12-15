@@ -11,7 +11,7 @@ import sys
 import threading
 import urllib.error
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -833,3 +833,70 @@ def test_open_tasks_board_groups_now_next_later_in_queue_order(tmp_path):
            _re.finditer(r'<tr class="pgrp" data-prio="([a-z]+)">|<tr class="trow[^"]*" id="T(\d+)"', tb)]
     seq = seq[:seq.index("exp")] if "exp" in seq else seq                        # the plan doc's experiments follow
     assert seq == ["now", "T7", "T5", "next", "T3", "later", "T9", "T4", "parked", "T6"]   # queue order kept; T8 closed
+
+
+def test_asked_once_answers_close_for_good_questions_wait_and_cards_show_his_last_answer(dash):
+    # Steven 2026-12-14, 20:18 on os-protection: "I've already answered this, make sure we don't duplicate on questions
+    # like these"; 20:22 on an Accept card for T86, closed on 13 Dec: "What am I accepting?" (plan:
+    # reports/108-ask-dedupe-plan-2026-12-14.md in the engine).
+    from datetime import timedelta
+    from kindling import judgeq
+    cfg = dash["root"] / "config/stevo-only.toml"
+    cfg.parent.mkdir(exist_ok=True)
+    cfg.write_text('[[item]]\nid = "osp"\naction = "Choose OS-level protection"\n\n'
+                   '[[item]]\nid = "sky"\naction = "Sign off the sky"\n\n'
+                   '[[item]]\nid = "canary"\naction = "Approve the live canary"\n', encoding="utf-8")
+    keys = lambda n: {c["key"] for c in n["cards"]}
+    jobs.decide("stevo-only|osp", "Other", "I won't make a separate account for agents", view={})
+    later = datetime.now(timezone.utc) + timedelta(days=3)
+    assert "stevo-only|osp" not in keys(jobs.needs(view={}, now=later))             # no 24 h window any more
+    cfg.write_text(cfg.read_text(encoding="utf-8").replace('action = "Choose OS-level protection"',
+                                                           'action = "Choose OS-level protection"\nre_ask = "signed approvals are ready"'),
+                   encoding="utf-8")
+    c = next(c for c in jobs.needs(view={})["cards"] if c["key"] == "stevo-only|osp")   # re-asked: back, saying why and what he said
+    assert c["re_ask"] == "signed approvals are ready" and c["last_answer"]["text"] == "I won't make a separate account for agents"
+    jobs.decide("stevo-only|osp", "Other", "signed approvals, then", view={})
+    assert "stevo-only|osp" not in keys(jobs.needs(view={}))
+    # Not yet: back on its date, with his earlier answer
+    with pytest.raises(ValueError):
+        jobs.decide("stevo-only|sky", "Not yet", view={}, until="2020-01-01")
+    jobs.decide("stevo-only|sky", "Not yet", view={}, until=(date.today() + timedelta(days=2)).isoformat())
+    assert "stevo-only|sky" not in keys(jobs.needs(view={}))
+    c = next(c for c in jobs.needs(view={}, now=later)["cards"] if c["key"] == "stevo-only|sky")
+    assert c["last_answer"]["choice"] == "Not yet"
+    # a question waits on the coordinator, not on him; the coordinator's answer brings the card back with it
+    q = jobs.decide("stevo-only|canary", "Question", "Expand on what this means.", view={})
+    n = jobs.needs(view={})
+    assert "stevo-only|canary" not in keys(n) and [w["key"] for w in n["waiting"]] == ["stevo-only|canary"]
+    assert n["waiting"][0]["question"] == "Expand on what this means." and n["count"] == len(n["cards"])
+    replies.mark(q["reply_id"], "answered", "coordinator", answer="one paid call end to end, under $0.05")
+    c = next(c for c in jobs.needs(view={})["cards"] if c["key"] == "stevo-only|canary")
+    assert c["last_answer"]["question"] and c["last_answer"]["coordinator"] == "one paid call end to end, under $0.05"
+    assert jobs.unblock()["groups"][0]["items"][0]["last_answer"]["coordinator"].startswith("one paid call")
+    # Accept: a closed task never asks; an answer closes; a send-back reopens once the task is done again
+    t6 = dash["root"] / "handover/queue/tasks/6.md"
+    q6 = jobs.decide("accept|task:6", "Question", "What am I accepting?", view={})
+    assert "accept|task:6" not in keys(jobs.needs(view={})) and jobs.needs(view={})["waiting"][-1]["key"] == "accept|task:6"
+    t6.write_text(t6.read_text(encoding="utf-8").replace("- Status: done, awaiting Steven's acceptance",
+                                                         "- Status: done, closed (Steven 2026-12-13: use Kimodo)"), encoding="utf-8")
+    assert not [c for c in jobs.needs(view={})["cards"] if str(c.get("task")) == "6"]
+    assert not [w for w in jobs.needs(view={})["waiting"] if w["key"] == "accept|task:6"]          # closed: nothing at all
+    t6.write_text(t6.read_text(encoding="utf-8").replace("- Status: done, closed (Steven 2026-12-13: use Kimodo)",
+                                                         "- Status: done, awaiting Steven's acceptance"), encoding="utf-8")
+    replies.mark(q6["reply_id"], "answered", "coordinator", answer="the walk and run clips")
+    jobs.decide("accept|task:6", "Send back", "the reel is too short", view={})
+    assert "accept|task:6" not in keys(jobs.needs(view={}))
+    t6.write_text(t6.read_text(encoding="utf-8").replace("- Status: done, awaiting Steven's acceptance",
+                                                         "- Status: done (2099-01-01, round 2: longer reel)"), encoding="utf-8")
+    c = next(c for c in jobs.needs(view={})["cards"] if c["key"] == "accept|task:6")
+    assert "sent it back" in c["re_ask"] and c["last_answer"]["text"] == "the reel is too short"
+    # To judge and asks: a question waits; Pass closes as before
+    clip = dash["root"] / "reports/5-2026-12-11/sub/a.png"
+    judgeq.ready("rv", "Reel", "Albin", "PASS", task="5", media=[str(clip)], path=dash["events"])
+    judgeq.ask("q1", "Merge it?", ["Yes", "No"], "merge", task="5", path=dash["events"])
+    jobs.judge_answer("rv", "Question", "which take is new?")
+    jobs.ask_answer("q1", "Question", "what does merging change?")
+    u = jobs.unblock()
+    assert {w["key"] for w in u["waiting"]} >= {"judge:rv", "ask:q1"} and "judge:rv" not in {i["id"] for g in u["groups"] for i in g["items"]}
+    with pytest.raises(ValueError):
+        jobs.judge_answer("rv", "Question", "")

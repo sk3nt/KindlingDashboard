@@ -496,3 +496,8 @@ a.wf-ask:hover{background:#fbd9c6}
 .uq-ctx b{color:#2b313b}
 td .uq-ctx{margin-top:4px}
 .uq-idle{margin:10px 0}.uq-idle summary{cursor:pointer;color:#666}.uq-idle ul{margin:4px 0;padding-left:18px;color:#777}
+/* Steven's last answer under each ask, and why an ask came back (Steven 2026-12-14: no asking twice) */
+.la{font-size:12.5px;line-height:1.45;color:#2b313b;background:#fff8e8;border-left:3px solid #e0a43a;border-radius:4px;padding:5px 8px;margin:6px 0}
+.la-co{margin-top:3px;color:#4a5260}
+.la-re{font-size:12.5px;color:#7a4b00;margin:6px 0 0}
+.uq-wait{margin:14px 0}

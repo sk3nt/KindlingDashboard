@@ -42,11 +42,28 @@ var kmJobs = (function(){
   // queue". Each row offers the options its source offers (server: jobs._options), recommended first, then Other;
   // rows whose source offers none say so and keep Reply. Task rows also sit on the board, so outside the Decisions
   // page they stay hidden here.
+  // Steven 2026-12-14: "I've already answered this, make sure we don't duplicate on questions like these". Every card
+  // shows his last answer verbatim (and the coordinator's answer to a question he asked), so nothing is asked blind;
+  // a card asked again says why. Server: kindling/askguard.py via jobs._drop_decided.
+  function dayHm(iso){ var t=tOf(iso); if(!t) return ''; var d=new Date(t); return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+hmS(t); }
+  function laHtml(la, re){
+    var h='';
+    if(re) h+='<div class="la-re"><b>Asked again because:</b> '+esc(re)+'</div>';
+    if(la) h+='<div class="la"><b>You said on '+esc(dayHm(la.at))+':</b> “'+esc(la.text||la.choice)+'”'+(la.question?' <span class="small">(your question)</span>':'')+
+      (la.reopen_at?' <span class="small">· back on '+esc(String(la.reopen_at).slice(0,10))+'</span>':'')+
+      (la.coordinator?'<div class="la-co"><b>'+esc(la.answered_by||'Coordinator')+' answered:</b> '+esc(la.coordinator)+'</div>':'')+'</div>';
+    return h;
+  }
+  function waitHtml(list, pg){ if(!list||!list.length) return '';
+    return '<section class="wf-card" id="jwaiting'+(pg==='judge'?'j':'')+'" data-pg="'+pg+'"><h3>Waiting on coordinator <span class="cnt">'+list.length+'</span></h3><p class="small">You asked a question instead of answering. Each comes back to you with the coordinator\'s answer; none counts as waiting on you.</p><ul class="wf-dd">'+
+      list.map(function(w){ return '<li><div class="dq">'+(w.task!=null?'T'+esc(w.task)+' · ':'')+esc(clip(w.ask,160))+'</div><div>You asked on '+esc(dayHm(w.at))+': “'+esc(clip(w.question,240))+'”</div><div>'+
+        (w.status==='read'?'<span class="wf-pill wt">read by '+esc(w.read_by||'the coordinator')+', answer pending</span>':'<span class="wf-pill wt">not picked up yet</span>')+'</div></li>'; }).join('')+'</ul></section>'; }
   function decActs(c){
     if(!live) return '';
     var h=(c.options||[]).map(function(o){ return btn((o.rec?'<span class="rec">Recommended</span> ':'')+esc(o.label)+(o.note?'…':''),'dec',A('key',c.key)+' '+A('choice',o.label)+' '+A('mech',o.mech||'')+' '+A('note',o.note?1:'')+' '+A('ask',c.action),o.rec?'go':''); }).join('');
     if(c.kind==='play') h+='<a class="jb" href="#/playtests">Score it on Playtests</a>';
     h+=btn('Other…','dec-other',A('key',c.key)+' '+A('ask',c.action));
+    h+=btn('Ask a question…','dec',A('key',c.key)+' '+A('choice','Question')+' '+A('note',1)+' '+A('ask',c.action));
     if(c.target && c.target!=='coordinator') h+=btn('Reply','reply',A('target',c.target)+' '+A('label',c.session||('T'+c.task))+' '+A('ask',c.action));
     return '<div class="jdec">'+h+'</div>'+(!(c.options||[]).length&&c.kind!=='play'?'<span class="wf-flag noopt" title="The ask names no options. The fix is upstream, in how the ask is written; nothing is guessed here.">no options written</span>':
       (c.kind==='play'?'':'<span class="small optsrc">Options from '+esc(c.options_from||'')+'</span>'));
@@ -69,7 +86,7 @@ var kmJobs = (function(){
       var b=decActs(c), ontask=onBoard(c, rows0);
       var det=c.action+'\nWhy you: '+c.why+'\nWaiting costs: '+c.cost+'\nSource: '+c.source;
       return '<tr class="trow nrow needyou'+(ontask?' ontask':'')+'" data-epic="Decisions" data-k="steven" data-key="'+esc(c.key)+'" data-detail="'+esc(det)+'" aria-expanded="false"><td class="num">'+esc(KIND[c.kind]||(/^to-do/.test(c.kind)?'To-do':c.kind))+'</td>'+
-        '<td><button type="button" class="xpand" aria-label="Expand">&#9656;</button><span title="'+esc(det)+'">'+md(c.action)+'</span> <span class="jneed">Needs you</span>'+ctxHtml(c.context)+'</td>'+
+        '<td><button type="button" class="xpand" aria-label="Expand">&#9656;</button><span title="'+esc(det)+'">'+md(c.action)+'</span> <span class="jneed">Needs you</span>'+laHtml(c.last_answer,c.re_ask)+ctxHtml(c.context)+'</td>'+
         '<td><span class="small">'+esc(n.group_titles[c.group])+'</span></td><td class="stl">Steven</td><td class="stl"><span title="'+esc(c.cost)+'">Waiting costs: '+esc(clip(c.cost,60))+'</span></td><td class="acts">'+b+'</td></tr>';
     });
     (n.sources||[]).filter(function(s){return !s.ok}).forEach(function(s){
@@ -156,6 +173,7 @@ var kmJobs = (function(){
   function uqItem(it){
     var opts=(it.options||[]).slice().sort(function(a,b){ return (b.rec?1:0)-(a.rec?1:0); }), via=it.answer.via;
     var h='<article class="uq-item" id="uq-'+esc(it.id.replace(/[^\w-]/g,'_'))+'"><div class="uq-q"><span class="uq-k k-'+esc(it.kind.replace(/\W/g,''))+'">'+esc(it.label)+'</span> '+md(it.question)+'</div>';
+    h+=laHtml(it.last_answer, it.re_ask);
     if(it.review) h+=reviewBody(it.review, false);
     if(it.note) h+='<p class="small">'+md(it.note)+'</p>';
     h+=it.context?ctxHtml(it.context):'<p class="small uq-ub">'+(it.unblocks?'<b>Answering unblocks:</b> '+md(it.unblocks):'<span class="jna">What it unblocks is not written in the source.</span>')+'</p>';
@@ -164,6 +182,8 @@ var kmJobs = (function(){
         if(via==='decide') return btn((o.rec?'<span class="rec">Recommended</span> ':'')+lab,'dec',A('key',it.answer.key)+' '+A('choice',o.label)+' '+A('mech',o.mech||'')+' '+A('note',o.note?1:'')+' '+A('ask',it.question),o.rec?'go':'');
         return btn((o.rec?'<span class="rec">Recommended</span> ':'')+lab,via==='ask'?'uask':'ujudge',A('id',it.answer.id)+' '+A('choice',o.label)+' '+A('note',o.note?1:''),o.rec?'go':''); }).join('');
       if(via!=='judge') bs+=btn('Other (use the notes)…',via==='ask'?'uask':'dec-other',(via==='ask'?A('id',it.answer.id)+' '+A('choice','Other'):A('key',it.answer.key)+' '+A('ask',it.question)));
+      bs+=via==='decide'?btn('Ask a question (use the notes)…','dec',A('key',it.answer.key)+' '+A('choice','Question')+' '+A('note',1)+' '+A('ask',it.question)):
+        btn('Ask a question (use the notes)…',via==='ask'?'uask':'ujudge',A('id',it.answer.id)+' '+A('choice','Question')+' '+A('note',1));
       if(it.target&&it.target!=='coordinator'&&via==='decide') bs+=btn('Reply','reply',A('target',it.target)+' '+A('label',it.session||it.target)+' '+A('ask',it.question));
       h+='<textarea class="jnote uq-note" data-id="'+esc(it.id)+'" rows="2" placeholder="Notes (sent with the button you press; needed for Other and Needs changes)" aria-label="Notes">'+esc(drafts['j:'+it.id]||'')+'</textarea><div class="jdec">'+bs+'</div>';
       if(!opts.length) h+='<span class="wf-flag noopt" title="The ask names no options; the fix is upstream, in how the ask is written.">no options written</span>';
@@ -187,6 +207,7 @@ var kmJobs = (function(){
       return '<div class="uq-g" id="uqg-'+esc(g.task==null?'none':g.task)+'"><h3>'+(g.task!=null?'<a href="#T'+esc(g.task)+'">T'+esc(g.task)+'</a> ':'')+esc(g.title)+' <span class="cnt">'+g.items.length+'</span></h3>'+
         (g.downstream.length?'<p class="small uq-down">Tasks waiting on it: '+g.downstream.map(function(n){ return '<a href="#T'+n+'">T'+n+'</a>'; }).join(', ')+'</p>':'')+g.items.map(uqItem).join('')+'</div>'; }).join('');
     h+=idleHtml(u.idle_sessions);
+    if(u.waiting&&u.waiting.length) h+=waitHtml(u.waiting,'judge').replace(/^<section[^>]*>/,'<div class="uq-wait">').replace(/<\/section>$/,'</div>');
     var t=d.to_judge; if(t&&t.with_judge&&t.with_judge.length) h+='<h3>Still with the judge, not for you yet</h3><ul class="jj-grey">'+t.with_judge.map(function(w){ return '<li><b>'+esc(w.what)+'</b> · with '+esc(w.judge)+(w.task?' · T'+esc(w.task):'')+(w.note?' · '+esc(w.note):'')+'</li>'; }).join('')+'</ul>';
     if(t&&t.answered&&t.answered.length) h+='<h3>Answered today</h3><ul class="wf-dd">'+t.answered.map(function(a){
       var st=a.status==='open'?'<span class="wf-pill wt">waiting for pickup</span>':'<span class="wf-pill fr">picked up</span> <span class="small">by '+esc(a.read_by||'?')+'</span>';
@@ -690,7 +711,7 @@ var kmJobs = (function(){
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast; fcData=F;
-    var centre = (live ? ubTop(d) : '') + ubHtml(d) + statsHtml(n, ct) + slimHtml(n) + decidedHtml(n) + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = (live ? ubTop(d) : '') + ubHtml(d) + statsHtml(n, ct) + slimHtml(n) + (live ? waitHtml(n.waiting,'decisions') : '') + decidedHtml(n) + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
@@ -753,6 +774,7 @@ var kmJobs = (function(){
       var uta=b.closest('.uq-item'); uta=uta&&uta.querySelector('textarea.uq-note');
       if(uta){ note=uta.value.trim(); if((j==='dec-other'||b.getAttribute('data-note'))&&!note){ uta.focus(); window.alert('Write it in the notes box first.'); return; } }
       else if(j==='dec-other'){ note=window.prompt('Your decision on:\n'+ask+'\n\nIt goes to the owner verbatim.'); if(!note||!note.trim()) return; }
+      else if(!uta&&ch==='Question'){ note=window.prompt('Your question on:\n'+ask+'\n\nIt goes to the coordinator; the card waits under "Waiting on coordinator" until they answer.'); if(!note||!note.trim()) return; }
       else if(!uta&&b.getAttribute('data-note')){ note=window.prompt(ch+': what should change? (goes to the session)\n'+ask); if(!note||!note.trim()) return; }
       var go=function(){ return K.post('/api/action/decide',{key:key, choice:ch, note:note}); };
       if(mech==='accept') return confirmAct('Accept', esc(ask)+'<br>Writes <code>Accepted: Steven</code> to the task file and logs it, then records your decision. The page cannot undo this.', go);
@@ -763,7 +785,7 @@ var kmJobs = (function(){
     }
     if(j==='uask' || j==='ujudge'){
       var qid=b.getAttribute('data-id'), ch2=b.getAttribute('data-choice'), it2=b.closest('.uq-item'), ta2=it2&&it2.querySelector('textarea.uq-note'), nt2=ta2?ta2.value.trim():'';
-      if((ch2==='Other'||b.getAttribute('data-note'))&&!nt2){ if(ta2) ta2.focus(); window.alert('Write it in the notes box first.'); return; }
+      if((ch2==='Other'||ch2==='Question'||b.getAttribute('data-note'))&&!nt2){ if(ta2) ta2.focus(); window.alert('Write it in the notes box first.'); return; }
       b.disabled=true; if(it2) it2.classList.add('deciding');
       return K.post(j==='uask'?'/api/action/ask':'/api/action/judge',{id:qid, choice:ch2, note:nt2}).then(function(){ if(ta2) delete drafts['j:'+ta2.getAttribute('data-id')]; refresh(); })
         .catch(function(e){ b.disabled=false; if(it2) it2.classList.remove('deciding'); window.alert('Not recorded: '+e.message); });

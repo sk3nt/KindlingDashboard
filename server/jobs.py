@@ -25,7 +25,7 @@ from pathlib import Path
 from server import engine  # noqa: F401  (engine on sys.path)
 from server import queue_state as QS
 
-from kindling import dashactions, events, jobview, locks, replies  # noqa: E402
+from kindling import askguard, dashactions, events, jobview, locks, replies  # noqa: E402
 
 RANK = {"blocking": 1, "spend": 2, "accept": 3, "decide": 4}
 GROUP_TITLE = {"blocking": "Blocking work", "spend": "Spend approvals", "accept": "Accept and score",
@@ -105,7 +105,8 @@ def _stevo_only(r: Path, sources: list) -> list[dict]:
         if "file_exists" in dw and (r / dw["file_exists"]).exists():
             continue
         out.append(_card("blocking" if it.get("critical_path") else "decide", "stevo-only", it.get("action", ""),
-                         it.get("why", ""), it.get("cost", ""), "config/stevo-only.toml", id=it.get("id")))
+                         it.get("why", ""), it.get("cost", ""), "config/stevo-only.toml", id=it.get("id"),
+                         version=(it.get("re_ask") or "").strip(), re_ask=(it.get("re_ask") or "").strip()))
     return out
 
 
@@ -126,6 +127,8 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
     # Queue tasks waiting on Steven, and finished work awaiting his acceptance
     for t in tasks:
         n = t["n"]
+        if _closed_kind(t):
+            continue                    # Steven 2026-12-14 on T86 (closed 13 Dec): "What am I accepting?"
         if t["k"] == "steven":
             w = _waiters(n, tasks, bodies)
             cards.append(_card("blocking" if w else "decide", "task", f"Decide on T{n}: {t['title']}",
@@ -231,7 +234,7 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
     for c in cards:
         c["key"] = _key(c)
         c["options"], c["options_from"] = _options(c, bodies)
-    cards, decided = _drop_decided(cards, sources, now)
+    cards, decided, waiting = _drop_decided(cards, sources, now)
     cards.sort(key=lambda c: c["rank"])
     for i, c in enumerate(cards, 1):
         c["no"] = i
@@ -243,7 +246,7 @@ def needs(static: bool = False, view: dict | None = None, now: datetime | None =
                         "done": c.get("done") or _plain((t or {}).get("status") or "")[:220],
                         "unblocks": c.get("cost") or ""}
     return {"cards": cards, "groups": groups, "group_titles": GROUP_TITLE, "sources": sources, "count": len(cards),
-            "decided": decided, "undo_s": replies.UNDO_S, "idle_sessions": idle}
+            "decided": decided, "undo_s": replies.UNDO_S, "idle_sessions": idle, "waiting": waiting}
 
 
 _BARE = re.compile(r"^(?:ready for (?:your )?review|waiting(?: for you| on you| for input| for your (?:input|answer|review))?|"
@@ -276,9 +279,15 @@ def _coordinator_ids() -> set:
 # guessed: a decision with none shows Reply only and says "no options written". One click records Steven's word in
 # logs/steven-replies.jsonl (kind decision, his choice verbatim, "decides" = the decision's key); accept, send back
 # and approve spend also do what those buttons always did. Merges, deletes and pushes are only recorded: the
-# coordinator carries them out. A decided item leaves the queue for DECIDED_HIDE (a session's question comes back if
-# the session asks again later), and today's decisions are listed with their pickup state.
-DECIDED_HIDE = timedelta(hours=24)
+# coordinator carries them out. A decided item leaves the queue for good (kindling/askguard.py, Steven 2026-12-14: "I've
+# already answered this, make sure we don't duplicate on questions like these"): it comes back only when the ask is
+# posted again with a re-ask reason, a session asks again later, a sent-back task is done again, or a "Not yet" reaches
+# its date. A question he asks instead of answering waits on the coordinator. Today's decisions are listed with their
+# pickup state.
+def _waiting_item(c: dict, r: dict) -> dict:
+    return {"key": c.get("key") or "", "kind": c.get("kind") or "", "label": c.get("label") or "", "task": c.get("task"),
+            "ask": c.get("action") or c.get("question") or "", "question": r.get("text") or "", "at": r.get("ts"),
+            "status": r.get("status"), "read_by": r.get("read_by") or ""}
 
 
 def _key(c: dict) -> str:
@@ -351,27 +360,30 @@ def _options(c: dict, bodies: dict) -> tuple[list[dict], str | None]:
     return [], None
 
 
-def _drop_decided(cards: list, sources: list, now: datetime | None) -> tuple[list, list]:
+def _drop_decided(cards: list, sources: list, now: datetime | None) -> tuple[list, list, list]:
     now = now or datetime.now(timezone.utc)
     try:
-        recs = [r for r in replies.entries() if r.get("decides")]
+        all_recs = replies.entries()
+        recs = [r for r in all_recs if r.get("decides")]
     except (replies.RepliesError, OSError) as exc:
         sources.append(_src("decisions made", replies.path(), False, f"unreadable: {exc}"))
-        return cards, []
-    live = {}
-    for r in recs:
-        ts = _ts(r.get("ts"))
-        if r["status"] == "withdrawn" or not ts or now - ts > DECIDED_HIDE:
-            continue
-        live[r["decides"]] = r
-    keep = []
+        return cards, [], []
+    keep, waiting = [], []
     for c in cards:
-        r = live.get(c["key"])
-        if r and c["kind"] == "session":
+        st = askguard.state(c["key"], c.get("version") or "", recs, now, any_version=c["kind"] in ("session", "accept"))
+        r, s = st["reply"], st["state"]
+        if r and c["kind"] == "session" and s == "closed":
             since = _ts(c.get("since"))
-            if since and since > _ts(r["ts"]):
-                r = None                       # the session asked again after his answer
-        if not r:
+            if since and since > (_ts(r.get("ts")) or now):
+                s = "open"                     # the session asked again after his answer
+        if r and c["kind"] == "accept" and s == "closed" and r.get("choice") == "Send back":
+            # a send-back stands until the builder writes a later dated Status (queue_state.sent_back), so an Accept
+            # card after his send-back means the work was done again: ask, saying so
+            s, c["re_ask"] = "open", "you sent it back on " + (r.get("ts") or "")[:10] + "; it is done again"
+        c["last_answer"] = askguard.last_answer(st["last"])
+        if s == "waiting":
+            waiting.append(_waiting_item(c, r))
+        elif s in ("open", "asking"):
             keep.append(c)
     today = now.astimezone().date()
     decided = []
@@ -385,17 +397,35 @@ def _drop_decided(cards: list, sources: list, now: datetime | None) -> tuple[lis
                         "read_by": r.get("read_by") or r.get("answered_by"), "read_at": r.get("read_at") or r.get("answered_at"),
                         "mechanical": r.get("mechanical") or ("sent back: notes line and reply" if r.get("kind") == "sent_back" else None),
                         "undo_left_s": max(0, int(replies.UNDO_S - age)) if (r["status"] == "open" and r.get("kind") == "decision" and not r.get("mechanical")) else 0})
-    return keep, decided
+    return keep, decided, waiting
 
 
-def decide(key: str, choice: str, note: str = "", view: dict | None = None) -> dict:
+def _reopen(until: str, now: datetime | None = None) -> str:
+    """A "Not yet" date: YYYY-MM-DD from the page, else askguard's default (7 days)."""
+    now = now or datetime.now(timezone.utc)
+    if until:
+        try:
+            d = date.fromisoformat(until[:10])
+        except ValueError as exc:
+            raise ValueError("the reopen date must be YYYY-MM-DD") from exc
+        if d <= now.astimezone().date():
+            raise ValueError("the reopen date must be after today")
+        return datetime(d.year, d.month, d.day, 8, tzinfo=now.astimezone().tzinfo).isoformat()
+    return (now + askguard.SNOOZE_DEFAULT).astimezone().isoformat(timespec="seconds")
+
+
+def decide(key: str, choice: str, note: str = "", view: dict | None = None, until: str = "") -> dict:
     """Record Steven's choice on one open decision; for accept, send back and approve spend, also do the action."""
     n = needs(view=view if view is not None else jobview.payload())
     c = next((x for x in n["cards"] if x["key"] == key), None)
     if c is None:
         raise ValueError("this decision is no longer open (decided already, or its source changed): reload the page")
     note = dashactions._one_line(note or "", 2000)
-    if choice == "Other":
+    if choice == askguard.QUESTION_CHOICE:
+        if not note:
+            raise ValueError("write your question")
+        opt = _opt(askguard.QUESTION_CHOICE)
+    elif choice == "Other":
         if not note:
             raise ValueError("write what you decide")
         opt = _opt("Other")
@@ -405,11 +435,14 @@ def decide(key: str, choice: str, note: str = "", view: dict | None = None) -> d
             raise ValueError(f"{choice!r} is not one of this decision's options")
         if opt["note"] and not note:
             raise ValueError("say what to change (it goes to the session)")
-    text = note if choice == "Other" else choice + (f": {note}" if note else "")
+    text = note if choice in ("Other", askguard.QUESTION_CHOICE) else choice + (f": {note}" if note else "")
     task = str(c["task"]) if c.get("task") is not None else None
-    target = c.get("target") or "coordinator"
+    target = "coordinator" if choice == askguard.QUESTION_CHOICE else (c.get("target") or "coordinator")
     extra = {"decides": key, "choice": choice, "ask": (c.get("action") or "")[:600], "card_kind": c["kind"],
-             "options": [o["label"] for o in c["options"]]}
+             "options": [o["label"] for o in c["options"]],
+             "ask_version": c.get("version") or None}
+    if choice in askguard.SNOOZE_CHOICES:
+        extra["reopen_at"] = _reopen(until)
     mech = None
     if opt["mech"] == "sendback":
         out = send_back(task, note, **extra)
@@ -1968,18 +2001,23 @@ def to_judge(now: datetime | None = None) -> dict:
         sources.append(_src("Steven's answers", replies.path(), False, f"unreadable: {exc}"))
         answers = []
     last = {}
-    for r in answers:
+    for r in sorted(answers, key=lambda r: r.get("ts") or ""):
         if r["status"] != "withdrawn" and r["decides"].startswith("judge:"):
             last[r["decides"][6:]] = r
-    ready, with_judge, answered = [], [], []
+    ready, with_judge, answered, waiting = [], [], [], []
     mp = None
     for i, it in sorted(folded.items(), key=lambda kv: kv[1].get("ts") or ""):
         r = last.get(i)
         its = _ts(it.get("ts"))
-        if r and (_ts(r.get("ts")) or now) >= (its.replace(microsecond=0) if its else now):   # replies are stamped to the second
-            continue                              # answered after the judge last passed it: off the list
         title = _title(it.get("task"))
-        x = dict(it, task_title=title)
+        if r and (_ts(r.get("ts")) or now) >= (its.replace(microsecond=0) if its else now):   # replies are stamped to the second
+            if not askguard.is_question(r):
+                continue                          # answered after the judge last passed it: off the list
+            if r.get("status") != "answered":     # he asked: the coordinator answers first
+                waiting.append(_waiting_item({"key": "judge:" + i, "kind": "judge", "label": "Review", "task": it.get("task"),
+                                              "question": it.get("what")}, r))
+                continue
+        x = dict(it, task_title=title, last_answer=askguard.last_answer(r))
         if it["state"] == "with_judge":
             with_judge.append({k: x.get(k) for k in ("id", "what", "judge", "task", "task_title", "note", "ts")})
             continue
@@ -2010,7 +2048,8 @@ def to_judge(now: datetime | None = None) -> dict:
                          "read_by": r.get("read_by") or r.get("answered_by"),
                          "undo_left_s": max(0, int(replies.UNDO_S - (now - ts).total_seconds())) if r["status"] == "open" else 0})
     sources.append(_src("Steven's answers", replies.path()))
-    return {"items": ready, "with_judge": with_judge, "answered": answered, "count": len(ready), "sources": sources}
+    return {"items": ready, "with_judge": with_judge, "answered": answered, "count": len(ready), "sources": sources,
+            "waiting": waiting}
 
 
 def judge_answer(item_id: str, choice: str, note: str = "") -> dict:
@@ -2019,12 +2058,14 @@ def judge_answer(item_id: str, choice: str, note: str = "") -> dict:
     it = next((x for x in tj["items"] if x["id"] == item_id), None)
     if it is None:
         raise ValueError("this item is no longer waiting for you (answered already, withdrawn, or still with its judge): reload the page")
-    if choice not in JUDGE_OPTIONS:
+    if choice not in JUDGE_OPTIONS + (askguard.QUESTION_CHOICE,):
         raise ValueError(f"{choice!r} is not one of {list(JUDGE_OPTIONS)}")
     note = dashactions._one_line(note or "", 2000)
     if choice == "Needs changes" and not note:
         raise ValueError("say what needs to change (it goes to the coordinator for the judge and the owner)")
-    text = choice + (f": {note}" if note else "")
+    if choice == askguard.QUESTION_CHOICE and not note:
+        raise ValueError("write your question")
+    text = note if choice == askguard.QUESTION_CHOICE else choice + (f": {note}" if note else "")
     task = str(it["task"]) if it.get("task") else None
     ask = f"To judge: {it['what']} ({it['judge']} {it['verdict']}" + (f", {it['score']}" if it.get("score") else "") + \
           (f", verdict {it['commit']}" if it.get("commit") else "") + ")"
@@ -2084,15 +2125,21 @@ def _answered_ids(prefix: str) -> dict:
     return out
 
 
-def _open_asks(evs: list, now: datetime) -> list:
+def _open_asks(evs: list, now: datetime, waiting: list | None = None) -> list:
     from kindling import judgeq
     done = _answered_ids("ask:")
     out = []
     for i, a in judgeq.asks(evs).items():
         r, ats = done.get(i), _ts(a.get("ts"))
         if r and (_ts(r.get("ts")) or now) >= (ats.replace(microsecond=0) if ats else now):
-            continue
-        out.append(a)
+            if not askguard.is_question(r):
+                continue
+            if r.get("status") != "answered":
+                if waiting is not None:
+                    waiting.append(_waiting_item({"key": "ask:" + i, "kind": a.get("kind"), "label": "Question",
+                                                  "task": a.get("task"), "question": a.get("question")}, r))
+                continue
+        out.append(dict(a, last_answer=askguard.last_answer(r)))
     return out
 
 
@@ -2110,16 +2157,19 @@ def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetim
         key = int(task) if str(task or "").isdigit() else None
         groups.setdefault(key, []).append(item)
 
+    waiting = list(n.get("waiting") or []) + list(tj.get("waiting") or [])
     for x in tj.get("items") or []:
         put(x.get("task"), {"kind": "review", "label": "Review", "id": "judge:" + x["id"],
+                            "last_answer": x.get("last_answer"), "re_ask": x.get("re_ask") or "",
                             "question": f"{x['what']}: does it pass?",
                             "options": [{"label": "Pass", "rec": True}, {"label": "Needs changes", "rec": False, "note": True}],
                             "answer": {"via": "judge", "id": x["id"]},
                             "unblocks": x.get("unblocks") or ("your pass lets the work go on to its next step; with notes it goes back to the owner and the judge"),
                             "source": f"{x['judge']} {x['verdict']}" + (f", verdict {x['commit']}" if x.get("commit") else ""),
                             "review": x})
-    for a in _open_asks(evs, now):
+    for a in _open_asks(evs, now, waiting):
         put(a.get("task"), {"kind": a["kind"], "label": ASK_KIND_LABEL.get(a["kind"], "Question"), "id": "ask:" + a["id"],
+                            "last_answer": a.get("last_answer"), "re_ask": a.get("re_ask") or "",
                             "question": a["question"], "options": [{"label": o, "rec": i == 0} for i, o in enumerate(a["options"])],
                             "answer": {"via": "ask", "id": a["id"]}, "unblocks": a.get("unblocks") or "",
                             "source": a.get("source") or ("asked by " + str(a.get("by") or "the coordinator")),
@@ -2139,7 +2189,7 @@ def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetim
                    "answer": {"via": "decide", "key": c["key"]}, "unblocks": "", "cost": c.get("cost") or "",
                    "options_from": c.get("options_from"), "source": c.get("source") or "",
                    "target": c.get("target"), "session": c.get("session"), "why": c.get("why"),
-                   "context": c.get("context")})
+                   "context": c.get("context"), "last_answer": c.get("last_answer"), "re_ask": c.get("re_ask") or ""})
     titles = {t["n"]: t for t in tasks}
     out, clear = [], []
     for key, items in groups.items():
@@ -2154,7 +2204,7 @@ def unblock(needs_view: dict | None = None, tj: dict | None = None, now: datetim
                       "status": _plain(t.get("status") or "")[:160], "downstream": down.get(t["n"], [])})
     clear.sort(key=lambda c: (c["k"] == "parked", -len(c["downstream"]), c["task"]))
     count = sum(len(g["items"]) for g in out)
-    return {"groups": out, "clear": clear, "count": count, "idle_sessions": n.get("idle_sessions") or [], "open_tasks": sum(1 for t in tasks if t.get("k") != "done"),
+    return {"groups": out, "clear": clear, "count": count, "idle_sessions": n.get("idle_sessions") or [], "waiting": waiting, "open_tasks": sum(1 for t in tasks if t.get("k") != "done"),
             "sources": sources + list(tj.get("sources") or [])}
 
 
@@ -2167,9 +2217,12 @@ def ask_answer(ask_id: str, choice: str, note: str = "") -> dict:
     if choice == "Other":
         if not note:
             raise ValueError("write your answer in the notes box")
+    elif choice == askguard.QUESTION_CHOICE:
+        if not note:
+            raise ValueError("write your question")
     elif choice not in a["options"]:
         raise ValueError(f"{choice!r} is not one of this question's options")
-    text = note if choice == "Other" else choice + (f": {note}" if note else "")
+    text = note if choice in ("Other", askguard.QUESTION_CHOICE) else choice + (f": {note}" if note else "")
     task = a.get("task")
     rec = replies.add("decision", "coordinator", text, task=task, title=_title(task), decides="ask:" + ask_id,
                       choice=choice, ask=a["question"][:600], card_kind="ask:" + a["kind"], options=a["options"])
