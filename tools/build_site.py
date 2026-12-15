@@ -53,10 +53,10 @@ def today():
     A = json.loads((ROOT / "shared" / "areas.json").read_text(encoding="utf-8"))
     # Steven's ranked to-do from the queue first (2026-11-29), shortened to its first sentence.
     td = d.get("todo", [])
-    needs = "".join(f'<li><a href="dev-dashboard.html#needs"><span class="n">{i}</span>'
+    needs = "".join(f'<li><a href="dev-dashboard.html#alltasks"><span class="n">{i}</span>'
                     f'{E(re.sub(r"`([^`]*)`", lambda m: re.split(r"[\\\\/]", m.group(1))[-1], t["what"]).split(". ")[0].replace("  ", " ").strip().rstrip(".").replace(" ,", ","))}</a></li>'
                     for i, t in enumerate(td[:6], 1))
-    more = f'<li><a href="dev-dashboard.html#needs">All {len(td)} on Development</a></li>' if len(td) > 6 else ""
+    more = f'<li><a href="dev-dashboard.html#alltasks">All {len(td)} on Development</a></li>' if len(td) > 6 else ""
     judge = "".join(f'<li><a href="{s["href"]}">{E(s["name"])}</a></li>' for s in A.get("studies", []))
     news = "".join(f'<li><a href="{a["path"]}">{E(a["date"])}: {E(a["title"])}</a></li>' for a in S.articles()[:4])
     news += '<li><a href="blog/index.html">All posts on the Kindling Blog</a></li>'
