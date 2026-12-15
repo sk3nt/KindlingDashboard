@@ -207,6 +207,21 @@ class Handler(BaseHTTPRequestHandler):
         dashactions.log("refused", {"path": path, "reason": reason, "origin": self.headers.get("Origin") or ""})
         self._json(code, {"error": reason})
 
+    def _not_implemented(self):
+        """PUT, DELETE, PATCH: 501, after reading the body. The base class answers without reading it, and on Windows
+        closing a socket with unread data resets the connection: the client saw ConnectionAbortedError about every
+        other run (test_view_stream_and_locks_read_only)."""
+        try:
+            n = max(0, min(int(self.headers.get("Content-Length") or 0), 65536))
+        except ValueError:
+            n = 0
+        if n:
+            self.rfile.read(n)
+        self.close_connection = True
+        self._json(501, {"error": f"{self.command} is not supported"})
+
+    do_PUT = do_DELETE = do_PATCH = _not_implemented
+
     def do_POST(self):   # noqa: N802
         path = self.path.split("?", 1)[0]
         try:   # read the body first even when refusing: closing on an unread body aborts the client's connection
