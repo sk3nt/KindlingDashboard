@@ -208,6 +208,7 @@ var kmJobs = (function(){
       var nm=(c.match(/^(.+?\))/)||c.match(/^(\S+(?:\s+judge)?)/)||[c,c])[1], v=/\bFAIL/i.test(c)?'FAIL':/\bPASS/i.test(c)?'PASS':'';
       return '<span class="chip '+(v==='PASS'?'ok':v?'bad':'')+'" title="'+esc(c)+'">'+esc(clip(nm,24))+(v?' '+v:'')+'</span>'; }).join('');
   }
+  function selOpts(v){ return OPTS10.replace('<option>'+v+'</option>','<option selected>'+v+'</option>'); }
   var OPTS10=(function(){ var o='<option value="">–</option>'; for(var i=1;i<=10;i++) o+='<option>'+i+'</option>'; return o; })();
   function laLine(la, re){
     var h='';
@@ -240,9 +241,10 @@ var kmJobs = (function(){
       (g&&g.downstream&&g.downstream.length?'<p class="small">Tasks waiting on it: '+g.downstream.map(function(n){ return 'T'+n; }).join(', ')+'</p>':'')+'</details>';
     if(x.steven_said) h+='<div class="jc-re">You already said “'+esc(x.steven_said)+'” outside the dashboard: write what needs to change, or Pass.</div>';
     if(live){
+      var sd=drafts['s:'+it.id]||{};      // Fun / Look / elsewhere survive the 30 s refresh like the note does
       h+='<p class="jc-ub"><b>Your answer:</b> '+md(it.unblocks)+'</p><textarea class="jnote uq-note" data-id="'+esc(it.id)+'" rows="2" placeholder="Notes (needed for Needs changes and questions)" aria-label="Notes">'+esc(drafts['j:'+it.id]||'')+'</textarea>'+
-        '<div class="jc-acts">'+(x.play?'<label class="small">Fun <select name="fun" aria-label="Fun 1 to 10">'+OPTS10+'</select></label><label class="small">Look <select name="look" aria-label="Look 1 to 10">'+OPTS10+'</select></label>'+
-          '<label class="small"><input type="checkbox" name="elsewhere"> played outside the dashboard</label>':'')+'<span class="sp"></span>'+
+        '<div class="jc-acts" data-sc="'+esc(it.id)+'">'+(x.play?'<label class="small">Fun <select name="fun" aria-label="Fun 1 to 10">'+selOpts(sd.fun)+'</select></label><label class="small">Look <select name="look" aria-label="Look 1 to 10">'+selOpts(sd.look)+'</select></label>'+
+          '<label class="small"><input type="checkbox" name="elsewhere"'+(sd.elsewhere?' checked':'')+'> played outside the dashboard</label>':'')+'<span class="sp"></span>'+
         btn('Pass','ujudge',A('id',it.answer.id)+' '+A('choice','Pass')+' '+A('task',x.play==='main'?'main':(x.task||'')),'go')+
         btn('Needs changes…','ujudge',A('id',it.answer.id)+' '+A('choice','Needs changes')+' '+A('note',1)+' '+A('task',x.play==='main'?'main':(x.task||'')))+
         btn('Ask a question…','ujudge',A('id',it.answer.id)+' '+A('choice','Question')+' '+A('note',1))+'</div>';
@@ -910,7 +912,9 @@ var kmJobs = (function(){
     var ndec=document.querySelectorAll('#tasks tr.nrow').length; document.body.classList.toggle('nodec', !ndec);
   }
   function keepHist(ev){ if(ev.target&&ev.target.id==='jhtask'){ histTask=ev.target.value.trim().replace(/^T/i,''); var s=document.getElementById('jhistory'); if(s){ s.outerHTML=historyHtml(data); var i=document.getElementById('jhtask'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } } return true; } }
-  function keep(ev){ if(keepHist(ev)) return; var jn=ev.target.closest && ev.target.closest('textarea.jnote'); if(jn){ drafts['j:'+jn.getAttribute('data-id')]=jn.value; return; }
+  function keep(ev){ if(keepHist(ev)) return;
+    var sc=ev.target.closest && ev.target.closest('.jc-acts[data-sc]'); if(sc && ev.target.name){ drafts['s:'+sc.getAttribute('data-sc')]={fun:sc.querySelector('[name=fun]').value, look:sc.querySelector('[name=look]').value, elsewhere:sc.querySelector('[name=elsewhere]').checked}; return; }
+    var jn=ev.target.closest && ev.target.closest('textarea.jnote'); if(jn){ drafts['j:'+jn.getAttribute('data-id')]=jn.value; return; }
     var f=ev.target.closest && ev.target.closest('form.jscore'); if(!f) return;
     drafts[f.getAttribute('data-task')]={fun:f.fun.value, look:f.look.value, note:f.note.value, elsewhere:f.elsewhere.checked,
       lf:[].map.call(f.querySelectorAll('input[name=lf]'),function(x){ return x.value; })}; }
@@ -961,13 +965,13 @@ var kmJobs = (function(){
       var qid=b.getAttribute('data-id'), ch2=b.getAttribute('data-choice'), it2=b.closest('.uq-item'), ta2=it2&&it2.querySelector('textarea.uq-note'), nt2=ta2?ta2.value.trim():'';
       if((ch2==='Other'||ch2==='Question'||b.getAttribute('data-note'))&&!nt2){ if(ta2) ta2.focus(); window.alert('Write it in the notes box first.'); return; }
       var sf=it2&&it2.querySelector('select[name=fun]'), sl=it2&&it2.querySelector('select[name=look]'), se=it2&&it2.querySelector('input[name=elsewhere]');
-      var scored=Promise.resolve();
-      if(j==='ujudge'&&ch2!=='Question'&&sf&&(sf.value||sl.value)){
+      var body={id:qid, choice:ch2, note:nt2};
+      if(j==='ujudge'&&ch2!=='Question'&&sf&&(sf.value||sl.value)){   // one action: the server checks the score, saves the verdict, then the score
         if(!(sf.value&&sl.value)){ window.alert('Choose both Fun and Look, or neither.'); return; }
-        scored=K.post('/api/action/score',{task:b.getAttribute('data-task'), fun:+sf.value, look:+sl.value, note:nt2, played_elsewhere:!!(se&&se.checked)});
+        body.fun=+sf.value; body.look=+sl.value; body.played_elsewhere=!!(se&&se.checked);
       }
       b.disabled=true; if(it2) it2.classList.add('deciding');
-      return scored.then(function(){ return K.post(j==='uask'?'/api/action/ask':'/api/action/judge',{id:qid, choice:ch2, note:nt2}); }).then(function(){ if(ta2) delete drafts['j:'+ta2.getAttribute('data-id')]; refresh(); })
+      return K.post(j==='uask'?'/api/action/ask':'/api/action/judge', body).then(function(){ if(ta2) delete drafts['j:'+ta2.getAttribute('data-id')]; delete drafts['s:'+qid]; refresh(); })
         .catch(function(e){ b.disabled=false; if(it2) it2.classList.remove('deciding'); window.alert('Not recorded: '+e.message); });
     }
     if(j==='jpass' || j==='jneedch'){

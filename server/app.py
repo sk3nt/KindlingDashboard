@@ -63,7 +63,8 @@ ACTIONS = {
                                                 until=str(b.get("until") or "")),
     "/api/action/undo": lambda b: jobs.undo(str(b.get("reply_id") or "")),
     "/api/action/ask": lambda b: jobs.ask_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
-    "/api/action/judge": lambda b: jobs.judge_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
+    "/api/action/judge": lambda b: jobs.judge_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or ""),
+                                                     b.get("fun"), b.get("look"), b.get("played_elsewhere") is True),
 }
 
 

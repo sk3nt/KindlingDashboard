@@ -1088,3 +1088,23 @@ def test_history_lists_every_answer_and_score_with_its_pickup_newest_first(dash)
     assert sc["choice"] == "Scored 6 · 7" and sc["text"] == "felt slow"
     assert sc["picked_up_by"] == "coordinator" and sc["answer"] == "relayed to the 5 session" and sc["undo_left_s"] == 0
     assert next(x for x in h["items"] if x["id"] == rd["id"])["undo_left_s"] > 0      # a fresh decision: Undo still open
+
+
+def test_pass_with_fun_and_look_saves_the_verdict_then_the_score(dash):
+    # Clean-up 2026-12-15: Fun/Look sit on the To judge card. A score alone can close an own-build item, so the
+    # verdict goes first (one action); a refused score saves nothing; a question carries no score.
+    from kindling import judgeq
+    judgeq.ready("cand", "Candidate: main + T5", "Ingrid", "PASS", task="5",
+                 play=str(dash["game"] / "Builds/cand-playtest/Game.exe").replace("\\", "/"), path=dash["events"])
+    n0 = len(replies.entries())
+    with pytest.raises(ValueError, match="no playthrough"):
+        jobs.judge_answer("cand", "Pass", "", fun=7, look=6)                  # not played: nothing saved
+    with pytest.raises(ValueError, match="1 to 10"):
+        jobs.judge_answer("cand", "Pass", "", fun=11, look=6, played_elsewhere=True)
+    with pytest.raises(ValueError, match="no score"):
+        jobs.judge_answer("cand", jobs.askguard.QUESTION_CHOICE, "why?", fun=7, look=6, played_elsewhere=True)
+    assert len(replies.entries()) == n0 and any(x["id"] == "cand" for x in jobs.to_judge()["items"])
+    r = jobs.judge_answer("cand", "Pass", "felt good", fun=7, look=6, played_elsewhere=True)
+    kinds = [(e["kind"], e.get("choice"), e.get("fun")) for e in replies.entries()[n0:]]
+    assert kinds == [("decision", "Pass", None), ("score", None, 7)] and r["score"]["fun"] == 7
+    assert not any(x["id"] == "cand" for x in jobs.to_judge()["items"])
