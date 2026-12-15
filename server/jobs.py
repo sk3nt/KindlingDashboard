@@ -555,13 +555,41 @@ def _score_answer(e: dict) -> dict:
             "reopen_at": ""}
 
 
+def _exe_key(exe) -> str:
+    return str(exe or "").replace("/", "\\").lower()
+
+
+def _played_exe(task, ev: list, before=None) -> str:
+    """The build he last launched for a task (dashboard Play), before a time if given; '' if none."""
+    b, exe = _ts(before) if before else None, ""
+    for e in ev:
+        p = e.get("payload") or {}
+        if e.get("type") == "playtest.launched" and str(p.get("task") or "") == str(task) and p.get("exe"):
+            t = _ts(e.get("ts"))
+            if b is None or (t and t <= b):
+                exe = p["exe"]
+    return exe
+
+
 def _task_scores(ev: list) -> dict:
+    """Latest score per task, and per build played for it ("exe:<path>"): a score answers every request for that
+    task and every request that plays that very build, whatever task it is filed under (Steven 2026-12-15:
+    "saving score on playtest should remove the playtest request")."""
     out = {}
     for e in ev:
         p = e.get("payload") or {}
         if e.get("type") == "score" and p.get("task") and str(p["task"]) != "main":
             out[str(p["task"])] = e
+            exe = p.get("exe") or _played_exe(p["task"], ev, e.get("ts"))
+            if exe:
+                out["exe:" + _exe_key(exe)] = e
     return out
+
+
+def _score_for(scores: dict, task, exe) -> dict | None:
+    cands = [scores.get(str(task or "")), scores.get("exe:" + _exe_key(exe)) if exe else None]
+    cands = [c for c in cands if c]
+    return max(cands, key=lambda e: e.get("ts") or "") if cands else None
 
 
 def _ask_posted(ask: str, task: str, ev: list) -> datetime | None:
@@ -686,6 +714,9 @@ def playtests(sources: list | None = None) -> list[dict]:
             b["smoke"] = _smoke_line(rep / b["report"], b["exe"]) or "no smoke result found in the report"
             b["built"] = datetime.fromtimestamp(b["mtime"]).isoformat(timespec="minutes")
         cur, picked = _ask_build(ask, builds)
+        sc = scores.get("exe:" + _exe_key(cur["exe"]))
+        if sc and _ts(sc.get("ts")) and (posted is None or _ts(sc["ts"]) >= posted):
+            continue                    # this very build was scored (filed under another task): answered too
         look_from = "the playtest ask" if look else ""
         if not look:
             look, look_from = look_for(str(t["n"]), cur["exe"], ask_items=[])
@@ -1009,6 +1040,9 @@ def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False) 
     note = dashactions._one_line(note)
     payload = {"task": str(task), "fun": fun, "look": look, "note": note,
                "played": "elsewhere" if played_elsewhere else "dashboard", "by": "steven (dashboard)"}
+    exe = "" if played_elsewhere else _played_exe(task, _read_events([]))
+    if exe:
+        payload["exe"] = exe                 # the build scored: it answers every request that plays this build
     events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
     rec = replies.add("score", replies.task_target(task), note, task=str(task), title=dashactions.task_title(task),
                       fun=fun, look=look)
@@ -2097,7 +2131,7 @@ def to_judge(now: datetime | None = None) -> dict:
                 waiting.append(_waiting_item({"key": "judge:" + i, "kind": "judge", "label": "Review", "task": it.get("task"),
                                               "question": it.get("what")}, r))
                 continue
-        sc = scores.get(str(it.get("task") or ""))
+        sc = _score_for(scores, it.get("task"), it.get("play") if it.get("play") not in ("", "main") else "")
         sts = _ts(sc.get("ts")) if sc else None
         if sts and sts >= (its or sts) and not (r and (_ts(r.get("ts")) or sts) > sts):
             if it["state"] == "ready" and sts.astimezone().date() == now.astimezone().date():

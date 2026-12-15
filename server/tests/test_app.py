@@ -21,7 +21,7 @@ sys.path.insert(0, str(SITE))
 
 from server import app, jobs, steven_token  # noqa: E402
 from server.engine import ENGINE  # noqa: E402
-from kindling import dashactions, jobview, replies  # noqa: E402
+from kindling import dashactions, events, jobview, replies  # noqa: E402
 
 GOOD = "http://127.0.0.1:8772"
 EVIL = "https://evil.example"
@@ -931,3 +931,25 @@ def test_a_playtest_score_answers_the_play_and_to_judge_cards_as_scored(dash, mo
 def test_a_missing_optional_decisions_file_is_not_a_decision(dash):
     n = jobs.needs(view={})
     assert not [s for s in n["sources"] if not s["ok"]]
+
+
+def test_a_score_closes_every_request_for_its_task_and_for_the_build_it_played(dash, monkeypatch):
+    # Steven 2026-12-15: "saving score on playtest should remove the playtest request". A combined build filed under
+    # another task (ingrid's baseline under T110 carried T70's round) closes when that very build is scored.
+    import time as _t
+    from kindling import judgeq
+    monkeypatch.setattr(jobs, "_played", lambda task: True)
+    (dash["root"] / "reports/6-2026-12-11.md").write_text("Player `Builds\\demo-1\\Demo.exe`, smoke: headless lap passed.\n", encoding="utf-8")
+    exe = str((dash["game"] / "Builds/demo-1/Demo.exe").resolve())
+    judgeq.ready("t6-own", "Own round", "Astrid", "PASS", task="6", play=exe, path=dash["events"])
+    judgeq.ready("baseline", "Baseline with T6 inside", "Ingrid", "PASS", task="5", play=exe.replace("\\", "/"), path=dash["events"])
+    assert {x["id"] for x in jobs.to_judge()["items"]} == {"t6-own", "baseline"}
+    _t.sleep(1.1)
+    events.emit("playtest.launched", path=dash["events"], game="kindling", project="unspecified", stream="dashboard",
+                payload={"task": "6", "exe": exe})
+    out = jobs.score("6", 4, 4, "needs even finer grain")
+    assert out["exe"] == exe                                                      # the score names the build played
+    assert jobs.to_judge()["items"] == [] and jobs.playtests() == []              # To judge and Playtests at once
+    n = jobs.needs(view={})
+    assert not [c for c in n["cards"] if c["kind"] == "play"]                      # and Decisions
+    assert not [i for g in jobs.unblock(needs_view=n)["groups"] for i in g["items"] if i["kind"] == "review"]
