@@ -131,16 +131,18 @@ def _ic(d):
     return f'<svg class="wf-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>'
 
 
-SIDE = [("General", [("Dashboard", "#/", _ic('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>'), "dashboard"),
-                     ("Open tasks", "#/tasks", _ic('<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.5" cy="5" r=".8"/><circle cx="3.5" cy="10" r=".8"/><circle cx="3.5" cy="15" r=".8"/>'), "tasks"),
+SIDE = [("General", [("Now", "#/", _ic('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>'), "dashboard"),
                      ("To judge", "#/judge", _ic('<path d="M10 3v14M5 17h10M4 7h12M4 7l-2 5a2.2 2.2 0 0 0 4 0zM16 7l-2 5a2.2 2.2 0 0 0 4 0z"/>'), "judge"),
-                     ("Playtests", "#/playtests", _ic('<path d="M6 4.5v11l9-5.5z"/>'), "play"),
-                     ("Branches", "#/branches", _ic('<circle cx="6" cy="4.5" r="1.8"/><circle cx="6" cy="15.5" r="1.8"/><circle cx="14" cy="7" r="1.8"/><path d="M6 6.3v7.4M14 8.8c0 3-8 2.5-8 4.9"/>'), ""),
-                     ("Decisions", "#/decisions", _ic('<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>'), "decisions")]),
-        ("Bench", [("Queued and running", "#/queue", _ic('<path d="M3 6h14M3 10h9M3 14h5"/><circle cx="15" cy="14" r="2.5"/>'), "queue")]),
-        ("Reference", [("Standards", "#/standards", _ic('<path d="M4 16V4h12v12z"/><path d="M7 8h6M7 12h4"/>'), "standards"),
+                     ("Decisions", "#/decisions", _ic('<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>'), "decisions"),
+                     ("Builds to play", "#/playtests", _ic('<path d="M6 4.5v11l9-5.5z"/>'), "play")]),
+        ("Work", [("Open tasks", "#/tasks", _ic('<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.5" cy="5" r=".8"/><circle cx="3.5" cy="10" r=".8"/><circle cx="3.5" cy="15" r=".8"/>'), "tasks"),
+                  ("Queued and running", "#/queue", _ic('<path d="M3 6h14M3 10h9M3 14h5"/><circle cx="15" cy="14" r="2.5"/>'), "queue"),
+                  ("Branches", "#/branches", _ic('<circle cx="6" cy="4.5" r="1.8"/><circle cx="6" cy="15.5" r="1.8"/><circle cx="14" cy="7" r="1.8"/><path d="M6 6.3v7.4M14 8.8c0 3-8 2.5-8 4.9"/>'), "")]),
+        ("Reference", [("History", "#/history", _ic('<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>'), "history"),
+                       ("Standards", "#/standards", _ic('<path d="M4 16V4h12v12z"/><path d="M7 8h6M7 12h4"/>'), "standards"),
                        ("Archive", "#/archive", _ic('<rect x="3" y="4" width="14" height="4" rx="1"/><path d="M4.5 8v8h11V8M8 11h4"/>'), "archive"),
-                       ("Builds and merges", "dev-builds.html", _ic('<path d="M10 3l7 4-7 4-7-4z"/><path d="M3 11l7 4 7-4"/>'), "")])]
+                       ("Builds and merges", "dev-builds.html", _ic('<path d="M10 3l7 4-7 4-7-4z"/><path d="M3 11l7 4 7-4"/>'), ""),
+                       ("How this works", "#/howto", _ic('<circle cx="10" cy="10" r="7"/><path d="M8 8a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1v.6M10 14h.01"/>'), "howto")])]
 
 
 def wf_page(centre, right, scripts, n_need):
@@ -150,9 +152,9 @@ def wf_page(centre, right, scripts, n_need):
     for grp, items in SIDE:
         side += f'<p class="wf-grp">{esc(grp)}</p>'
         for name, href, ic, key in items:
-            cur = ' aria-current="page"' if name == "Dashboard" else ""
+            cur = ' aria-current="page"' if name == "Now" else ""
             extra = f' data-side="{key}"' if key else ""
-            n = f'<span class="wf-n" data-n="{key}"></span>' if key in ("play", "decisions", "judge") else ""
+            n = f'<span class="wf-n" data-n="{key}"></span>' if key in ("dashboard", "decisions", "judge") else ""
             side += f'<a href="{href}"{cur}{extra}{' data-page="' + key + '"' if href.startswith("#/") else ""}>{ic}<span>{esc(name)}</span>{n}</a>'
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -374,14 +376,12 @@ def main():
     jobs_html = '<div id="kmjobs"><p class="jsnap">Loading Jobs...</p></div>'
     jobs_js = (f'<script src="shared/jobs.js"></script><script>window.kmTitleOwner=true;'
                f'kmJobs.init(document.getElementById("kmjobs"), kmBase, {json.dumps(jobs_snap)}, document.getElementById("kmjobsR"), document.getElementById("kmjobsT"));</script>')
-    centre = f"""<div class="wf-head" id="top"><div><h1>Dashboard</h1><p class="wf-sub">Kindling engine work: what needs you, the open tasks, and what holds the bench.</p></div><div class="wf-status" id="wfstatus"></div></div>
+    centre = f"""<div class="wf-head" id="top"><div><h1>Now</h1><p class="wf-sub">What needs you, one line each.</p></div><div class="wf-status" id="wfstatus"></div></div>
 {jobs_html}
-<section id="alltasks" class="wf-card" data-pg="dashboard tasks decisions"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
+<section id="alltasks" class="wf-card" data-pg="tasks decisions"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
 <div class="board"><ul class="epics" role="group" aria-label="Epics">{epic_list}</ul>
 <div class="bright"><div class="filters" role="group" aria-label="Filter by state">{filters}</div>
 <div class="tablewrap"><table class="t" id="tasks"><thead><tr><th>ID</th><th>Task</th><th>State</th><th>Owner</th><th>Estimate (time, cost)</th><th>Actions</th></tr></thead><tbody>{board_rows}</tbody></table></div></div></div>
-<details class="howto"><summary>How this board works</summary>
-<p class="small"><span class="jneed">Needs you</span> marks every item with something for you (hover it for what and why); items that are not tasks (Steven-only items, decisions, spend, held runs, blocked sources) are under <b>Decisions</b>. <span class="qpos">#3</span> is a task's position in the queue's priority order. Experiments from the workflow plan are cards under their epic. Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic (on the left, or in the row above the table when the page is narrower); its tasks are listed in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest shows only on a task that is asking you to play it now, and launches only the build that ask names (else the task's newest), when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p></details>
 {f'<p class="small propnote"><b>{n_prop} tasks had no epic.</b> Their epic here is the coordinator\'s proposal (marked "epic proposed"), not a decision: confirm or move them, and the queue gets an <code>Epic:</code> line.</p>' if n_prop else ''}</section>
 <section id="standards" class="wf-card" data-pg="standards"><h2>Standards <span class="cnt">{n_std}</span></h2>{std_line}
 <details class="stdfold"{'' if std_line else ' open'}><summary>{'The standards table' if std_line else 'Hide the standards table'}</summary>
@@ -389,7 +389,8 @@ def main():
 <div class="tablewrap"><table class="t std"><thead><tr>{std_head}</tr></thead><tbody>{std_rows}</tbody></table></div></details></section>
 <section id="archive" class="wf-card" data-pg="archive"><details><summary><h2>Archive <span class="cnt">{len(done_tasks)} done</span></h2></summary>
 <div class="tablewrap"><table class="t">{thead}<tbody>{archive}</tbody></table></div></details></section>
-<p class="wf-foot">Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p>"""
+<section id="howto" class="wf-card" data-pg="howto"><h3>Open tasks</h3>
+<p><span class="jneed">Needs you</span> marks every item with something for you (hover it for what and why); items that are not tasks (Steven-only items, decisions, spend, held runs, blocked sources) are under <b>Decisions</b>. <span class="qpos">#3</span> is a task's position in the queue's priority order. Experiments from the workflow plan are cards under their epic. Click a task to expand it (its whole file, session, reports and your guidance); click again to fold. Pick an epic (on the left, or in the row above the table when the page is narrower); its tasks are listed in progress first, then waiting on you, to accept, ready, waiting on other work and parked. Hover a title for its status line, an estimate for its basis ({sum(1 for t in board_tasks if t["est"])} of {len(board_tasks)} estimated). Playtest shows only on a task that is asking you to play it now, and launches only the build that ask names (else the task's newest), when the bench is free; Review opens the task's images and videos for a pass, keep or redo note. Both need the view server on the bench PC and ask before acting. Queue commit {esc(commit)}; Claude Code's own status edits stay uncommitted, so rows it is working on can lag. Builds and merges: <a href="dev-builds.html">Builds</a>.</p><h3>Where this page comes from</h3><p >Built by <code>tools/build_dev_dashboard.py</code> from KindlingEngine <code>handover/queue/</code> (header and <code>tasks/</code>), <code>docs/aaa-workflow-plan.md</code> and <code>reports/</code>.</p><div id="howtolive"></div></section>"""
     right = (f'<h2 class="wf-rh" id="queued">Queued and running</h2>{locks_html}<div id="kmjobsT"></div>'
              '<div id="kmjobsR"><p class="small">Loading...</p></div>')
     script = """<style>
@@ -448,11 +449,10 @@ var saved=null;try{saved=localStorage.kmEpic}catch(e){}
 ep=(saved&&saved!=='Decisions'&&eb.some(function(b){return b.dataset.epic===saved}))?saved:null;draw();
 // Steven 2026-12-12: "sidebar selection has own main page, not a section of the main page." Each sidebar item is a
 // page of its own at #/<page> (linkable, back button works); the top bar and sidebar stay. Dashboard is the overview.
-var PAGES={dashboard:'Dashboard',tasks:'Open tasks',judge:'To judge',playtests:'Playtests',branches:'Branches',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive'},
-    SUB={dashboard:'Kindling engine work: what needs you, the open tasks, and what holds the bench.',tasks:'Every task that is not done, by epic, with what needs you marked.',
-      judge:'Everything waiting on you across the open tasks, one question each, tasks others wait on first: reviews a judge passed, decisions, deletes, merges and pushes. Tasks not blocked on you are listed at the end.',
-      playtests:'Builds a task is asking you to play now, with what to look for.',branches:'Every branch with work not in game main, across the game and the Kindling copies: how far behind, its task, its newest build and any playtest ask.',decisions:'Items for you that are not tasks: Steven-only items, decisions, spend, held runs, sessions waiting on you.',
-      queue:'The bench: what holds each lock and why, who waits, the job runner, spend and recent activity.',standards:'Standards from the workflow plan, and what they gate.',archive:'Tasks that are done.'},
+var PAGES={dashboard:'Now',tasks:'Open tasks',judge:'To judge',playtests:'Builds to play',branches:'Branches',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive',history:'History',howto:'How this works'},
+    SUB={dashboard:'What needs you, one line each.',tasks:'Every task that is not done, by epic.',
+      judge:'Play it, then Pass or Needs changes.',playtests:'Game main and every build you can play.',branches:'Work not in game main, per checkout.',decisions:'Questions for you that are not reviews.',
+      queue:'Locks, the job runner, spend and activity.',standards:'Standards from the workflow plan.',archive:'Tasks that are done.',history:'Every answer and score, newest first.',howto:'What each page shows and where it comes from.'},
     keepEp=ep, pending=null;
 function route(){ var h=location.hash, pg='dashboard', target=null;
   if(/^#\\/?$/.test(h)||!h) pg='dashboard'; else if(h.slice(0,2)==='#/') pg=PAGES[h.slice(2)]?h.slice(2):'dashboard';

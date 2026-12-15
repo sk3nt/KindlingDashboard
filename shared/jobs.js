@@ -259,6 +259,65 @@ var kmJobs = (function(){
     if(m.older&&m.older.length) h+='<p class="small jsrc">Older main playtest builds, not offered: '+esc(m.older.map(function(o){ return o.folder_name; }).join(', '))+'.</p>';
     return h+'<p class="small jsrc">From '+esc(m.builds_dir)+' (folders main-&lt;sha&gt;-playtest; current when built from main\'s head) and Play launches and scores in logs/events.jsonl. A score here is saved against main and the commit of the build last played.</p></section>';
   }
+  // Now (clean-up 2026-12-15; Steven: "it should be easier to scan"). What needs him, one line each with chips and its
+  // buttons, at most five (the rest on To judge); game main as one always-playable line; the counts; the rest folded.
+  // One count: every item that waits on him (To judge items, questions, decisions, playtest asks) is one row here,
+  // and the same number is on the sidebar, the tab title and To judge.
+  function nowItems(d){
+    var out=[], u=d.unblock||{}, ids={};
+    (u.groups||[]).forEach(function(g){ g.items.forEach(function(it){
+      var r=it.review, T=g.task!=null?'<span class="chip">T'+esc(g.task)+'</span>':'';
+      if(r){ var pb=r.play_build, own=pb&&r.play!=='main';
+        out.push({kind:'Judge', title:r.title||r.what, id:'judge:'+r.id,
+          chips:T+(own?'<span class="chip info">own build'+((pb.args||[]).indexOf('-kindlingGodMode')>=0?' · god mode':'')+'</span>':(r.play==='main'?'<span class="chip info">game main</span>':''))+
+            '<span class="chip '+(/pass/i.test(r.verdict)?'ok':'wt')+'">judges '+esc(clip(r.verdict,20))+'</span>'+(r.re_ask?'<span class="chip wt" title="'+esc(r.re_ask)+'">asked again</span>':''),
+          acts:(pb&&live?btn('Play','play',A('task',pb.task)+' '+A('title',pb.title)+' '+A('exe',pb.exe)+' '+A('args',(pb.args||[]).join(' ')),'go'):'')+'<a class="jb" href="#/judge" data-j="tojudge" data-id="'+esc(r.id)+'">Open</a>'});
+      } else {
+        var dec=it.answer&&it.answer.via==='decide';
+        out.push({kind:it.label||'Decide', title:it.question, id:it.id,
+          chips:T+(it.re_ask?'<span class="chip wt" title="'+esc(it.re_ask)+'">asked again</span>':'')+(it.cost?'<span class="chip">'+esc(clip(it.cost,30))+'</span>':''),
+          acts:'<a class="jb" href="#/'+(dec?'decisions':'judge')+'">Open</a>'});
+      } }); });
+    (d.playtests||[]).forEach(function(p){
+      out.push({kind:'Play', title:'T'+p.task+' '+p.title, id:'play:'+p.task,
+        chips:'<span class="chip">T'+esc(p.task)+'</span><span class="chip info">'+esc(p.build.exe.split(/[\\/]/).slice(-2)[0])+'</span>'+(p.look_for.length?'<span class="chip">'+p.look_for.length+' to look for</span>':'<span class="chip wt">no look-for list</span>')+(p.re_ask?'<span class="chip wt" title="'+esc(p.re_ask)+'">asked again</span>':''),
+        acts:(live?btn('Play','play',A('task',p.task)+' '+A('title',p.title)+' '+A('exe',p.build.exe),'go'):'')+'<a class="jb" href="#/judge" data-j="toask">Open</a>'});
+    });
+    return out;
+  }
+  function nowCount(d){ return live ? nowItems(d).length : (d.needs||{}).count||0; }
+  function nowRow(x){ return '<li><span class="nk">'+esc(x.kind)+'</span><div class="nw"><b>'+esc(clip(x.title,110))+'</b><div class="nc">'+x.chips+'</div></div><div class="na">'+x.acts+'</div></li>'; }
+  function nowHtml(d){
+    var h='<section class="wf-card jpart" id="jnow" data-pg="dashboard"><h3>Needs you <span class="cnt">'+(live?nowCount(d):'?')+'</span></h3>';
+    if(!live) h+='<div class="jblocked"><b>Live only</b> needs the dashboard server.</div>';
+    else { var it=nowItems(d);
+      h+=it.length?'<ul class="nowl">'+it.slice(0,5).map(nowRow).join('')+'</ul>'+(it.length>5?'<p class="small"><a href="#/judge">and '+(it.length-5)+' more on To judge</a></p>':''):'<p class="small ok">Nothing waits on you.</p>'; }
+    h+='</section>';
+    var m=d.main_play;
+    if(live&&m&&!m.error){ var b=m.build, t=m.latest, nim=m.not_in_main||[];
+      h+='<section class="wf-card jpart" id="jnowmain" data-pg="dashboard"><h3>Always playable</h3><ul class="nowl"><li><span class="nk play">Main</span><div class="nw"><b>Current game main '+esc(String(m.head||'').slice(0,7))+'</b> <span class="small">what\'s merged today</span><div class="nc">'+
+        (b?(b.current?'<span class="chip ok">current build</span>':'<span class="chip wt" title="'+esc(b.why)+'">build is stale</span>'):'<span class="chip bad">no build</span>')+
+        (m.missing?'<span class="chip wt" title="'+esc(m.building||'')+'">'+esc(clip(m.missing,40))+'</span>':'')+
+        (t?'<span class="chip">last played '+esc(hm(t.played))+(t.score?', scored '+t.score.fun+' · '+t.score.look:', not scored')+'</span>':'')+
+        (nim.length?'<span class="chip wt">not in main yet: '+esc(nim.map(function(x){ return x.adds&&x.adds.length?x.adds.join(', '):x.title; }).join('; '))+'</span>':'')+
+        '</div></div><div class="na">'+(b?btn('Play main','play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe)):'')+'<a class="jb" href="#/playtests">Builds</a></div></li></ul></section>';
+    }
+    return h;
+  }
+  function nowFolds(d){
+    if(!live) return '';
+    var t=d.to_judge||{}, n=d.needs||{}, u=d.unblock||{}, seen={}, ans=[];
+    (t.answered||[]).concat(n.decided||[]).forEach(function(a){ var k=String(a.ts||'').slice(0,16)+'|'+a.choice; if(seen[k]) return; seen[k]=1; ans.push(a); });
+    ans.sort(function(a,b){ return (tOf(b.ts)||0)-(tOf(a.ts)||0); });
+    var wj=t.with_judge||[], wait=u.waiting||[], idle=u.idle_sessions||[];
+    var h='<section class="wf-card jpart" id="jnowfold" data-pg="dashboard">';
+    h+='<details><summary>Answered today <span class="cnt">'+ans.length+'</span>'+(ans.length&&ans.every(function(a){ return a.status!=='open'; })?' <span class="chip ok">all picked up</span>':'')+'</summary><ul class="nowmini">'+
+      ans.map(function(a){ return '<li><span class="small">'+(tOf(a.ts)?esc(hmS(tOf(a.ts))):'')+'</span> '+esc(clip(a.what||a.ask||'',70))+' <span class="chip">'+esc(a.choice)+'</span>'+(a.status==='open'?'<span class="chip wt">waiting for pickup</span>':'')+'</li>'; }).join('')+'</ul><p class="small"><a href="#/history">All in History</a></p></details>';
+    if(wait.length) h+='<details><summary>Your questions, waiting on the coordinator <span class="cnt">'+wait.length+'</span></summary><ul class="nowmini">'+wait.map(function(w){ return '<li>'+esc(clip(w.ask,90))+' <span class="chip">'+(w.status==='read'?'read':'not picked up')+'</span></li>'; }).join('')+'</ul></details>';
+    if(wj.length) h+='<details><summary>With a judge, not for you yet <span class="cnt">'+wj.length+'</span></summary><ul class="nowmini">'+wj.map(function(w){ return '<li>'+esc(clip(w.what,80))+' <span class="chip">'+esc(w.judge)+'</span>'+(w.task?'<span class="chip">T'+esc(w.task)+'</span>':'')+'</li>'; }).join('')+'</ul></details>';
+    if(idle.length) h+='<details><summary>Sessions idle, no question for you <span class="cnt">'+idle.length+'</span></summary><ul class="nowmini">'+idle.map(function(x){ return '<li><b>'+esc(x.name)+'</b> '+esc(clip(x.needs,80))+'</li>'; }).join('')+'</ul></details>';
+    return h+'</section>'+(u.open_tasks?'<p class="small nowfoot" data-pg="dashboard">'+(u.clear||[]).length+' of '+u.open_tasks+' open tasks are not blocked on you: <a href="#/tasks">Open tasks</a>.</p>':'');
+  }
   function playHtml(d){
     var h='<section class="jpart wf-card'+(d.playtests.length?'':' noask')+'" id="jplay" data-pg="dashboard playtests"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
     if(d.playtests.length) h+= d.gpu_busy ? '<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU. In the late-evening lane (17:45 to 22:00) you can choose to queue for it instead.</div>' : '<p class="small ok">GPU free.</p>';
@@ -331,17 +390,38 @@ var kmJobs = (function(){
   // real counts (Needs you by group, a share of all tasks), not a trend: there is no history series to draw one from.
   function bar(parts){ var t=parts.reduce(function(a,p){return a+p[1]},0)||1;
     return '<span class="sb">'+parts.filter(function(p){return p[1]>0}).map(function(p){ return '<i class="'+p[0]+'" style="width:'+(100*p[1]/t)+'%" title="'+esc(p[2]||'')+'"></i>'; }).join('')+'</span>'; }
-  function statsHtml(n, ct){
+  function statsHtml(n, ct, NC){
     var g=n.groups||{}, T=n.group_titles||{}, gs=['blocking','spend','accept','decide'];
     var h='<div class="wf-stats" data-pg="dashboard">'+
-      '<a class="wf-stat need" href="#/tasks" data-j="needs"><span class="l">Needs you</span><span class="v">'+n.count+'</span>'+
-      bar(gs.map(function(k){return ['g-'+k, g[k]||0, (g[k]||0)+' '+(T[k]||k)]}))+
-      '<span class="c">'+(gs.filter(function(k){return g[k]}).map(function(k){return g[k]+' '+String(T[k]||k).toLowerCase()}).join(', ')||'nothing waiting on you')+'</span></a>';
+      '<a class="wf-stat need" href="#/judge"><span class="l">Needs you</span><span class="v">'+(NC==null?n.count:NC)+'</span>'+
+      '<span class="c">'+((NC==null?n.count:NC)?'see the rows above':'nothing waiting on you')+'</span></a>';
     if(ct){ var open=ct.total-ct.done;
       h+='<a class="wf-stat" href="#/tasks" data-j="f-active"><span class="l">In progress</span><span class="v">'+ct.active+'</span>'+bar([['k-active',ct.active,'in progress'],['k-rest',open-ct.active,'other open tasks']])+'<span class="c">of '+open+' open tasks</span></a>'+
          '<a class="wf-stat" href="#/tasks" data-j="f-ready"><span class="l">Ready</span><span class="v">'+ct.ready+'</span>'+bar([['k-ready',ct.ready,'ready'],['k-rest',open-ct.ready,'other open tasks']])+'<span class="c">ready to start, of '+open+' open</span></a>'+
          '<div class="wf-stat"><span class="l">Done</span><span class="v">'+ct.done+'<small>of '+ct.total+'</small></span>'+bar([['k-done',ct.done,'done or to accept'],['k-rest',open,'open']])+'<span class="c">'+Math.round(100*ct.done/Math.max(1,ct.total))+'% of all tasks, done or to accept</span></div>'; }
     return h+'</div>';
+  }
+  // Clean-up 2026-12-15: the bench in five chips in the top bar, on every page; the detail is Queued and running.
+  function healthHtml(d){
+    if(!live) return '<span class="chip wt">not live</span>';
+    var R=d.resources||[], nh=R.filter(function(r){ return r.held; }).length, nl=(d.lanes||[]).reduce(function(a,l){ return a+(l.active||[]).length; },0);
+    var P=d.pending, nq=P&&!P.error?P.items.filter(function(x){ return x.state!=='parked'; }).length:null;
+    var G=((d.cost||{}).games||[]), sp=G.reduce(function(a,g){ return a+(+g.spent_today_usd||0); },0);
+    function c(cls, t, tip){ return '<a href="#/queue" class="chip '+cls+'" title="'+esc(tip||'')+'">'+t+'</a>'; }
+    return '<div class="wf-health">'+(d.gpu_busy?c('bad','GPU busy',d.gpu_busy):c('ok','GPU free'))+c(nh?'wt':'ok',nh+' of '+R.length+' locks','locks held now')+
+      c(nl?'info':'',nl?'runner: '+nl+' job'+(nl>1?'s':''):'runner idle')+(nq!=null?c('',nq+' queued','open queue items'):'')+
+      c(G.some(function(g){ return g.ceiling_usd&&g.spent_today_usd>=(g.warn_usd||g.ceiling_usd); })?'wt':'','$'+sp.toFixed(2)+' today','spend today, all games')+'</div>';
+  }
+  // Clean-up 2026-12-15: every page's footnotes (.jsrc: where it comes from, how it works) are hidden where they sat
+  // and collected here, on How this works, under their card's heading. One home for explanation.
+  function howtoLive(){
+    var box=document.getElementById('howtolive'); if(!box) return;
+    var seen={}, h='<h3>Each card</h3>';
+    document.querySelectorAll('main section>.jsrc').forEach(function(x){
+      var sec=x.closest('section,article'), hd=sec&&sec.querySelector('h2,h3'), t=hd?hd.childNodes[0].textContent.trim():'';
+      var k=t+'|'+x.textContent; if(seen[k]||!x.textContent.trim()) return; seen[k]=1;
+      h+='<div class="hw"><b>'+esc(t||'Card')+'</b>'+x.innerHTML+'</div>'; });
+    box.innerHTML=h;
   }
   function statusHtml(d){
     var tok=d.steven_token||{};
@@ -469,7 +549,7 @@ var kmJobs = (function(){
   var RANGES=[['24h','24 h',24*3600e3,3600e3],['7d','7 days',7*864e5,864e5],['30d','30 days',30*864e5,864e5],['90d','90 days',90*864e5,7*864e5],['all','All',0,7*864e5]];
   function runsHtml(m){
     var b=m.board||{}, ks=['active','steven','review','ready','blocked','parked','done'], tot=ks.reduce(function(a,k){return a+(b[k]||0)},0)||1;
-    var h='<section class="wf-card" id="jruns" data-pg="dashboard queue"><h3>Tasks and runs</h3><div class="wf-runs">';
+    var h='<section class="wf-card" id="jruns" data-pg="queue"><h3>Tasks and runs</h3><div class="wf-runs">';
     h+='<div class="wf-sbar"><p class="wf-mh">Tasks by state <span class="small">'+tot+' in the queue</span></p><div class="seg">'+ks.filter(function(k){return b[k]}).map(function(k){
       return '<i class="k-'+k+'" style="flex:'+b[k]+'" title="'+esc(KN[k]+': '+b[k])+'"></i>'; }).join('')+'</div><p class="wf-lgd">'+
       ks.filter(function(k){return b[k]}).map(function(k){ return '<span><i class="k-'+k+'"></i>'+KN[k]+' <b>'+b[k]+'</b></span>'; }).join('')+'</p></div>';
@@ -709,12 +789,13 @@ var kmJobs = (function(){
   function render(){
     var d=data, n=d.needs;
     window.kmTitleOwner = true;
-    document.title = (n.count ? '\u{1F7E0}'+n.count+' ' : '') + title0;
+    var NC=nowCount(d); document.title = (NC ? '\u{1F7E0}'+NC+' ' : '') + title0;
     var ct=(snap&&snap.counts)||(d.counts)||null;
     var st=document.getElementById('wfstatus'); if(st) st.innerHTML=statusHtml(d);
+    var wt=document.getElementById('wftop'); if(wt) wt.innerHTML=healthHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast; fcData=F;
-    var centre = (live ? ubTop(d) : '') + ubHtml(d) + statsHtml(n, ct) + slimHtml(n) + (live ? waitHtml(n.waiting,'decisions') : '') + decidedHtml(n) + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = nowHtml(d) + statsHtml(n, ct, nowCount(d)) + nowFolds(d) + ubHtml(d) + (live ? waitHtml(n.waiting,'decisions') : '') + decidedHtml(n) + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) + playHtml(d) : liveOnly('Playtests','jplay')) + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, n.count) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
@@ -732,11 +813,12 @@ var kmJobs = (function(){
       f.fun.value=d.fun; f.look.value=d.look; f.note.value=d.note; f.elsewhere.checked=d.elsewhere;
       f.querySelectorAll('input[name=lf]').forEach(function(x,i){ x.value=(d.lf||[])[i]||''; }); });
     markBoard(n);
+    howtoLive();
     if(live){ var asked={}; d.playtests.forEach(function(p){ asked[String(p.task)]=1; });   // a board Playtest only where a task asks
       ((d.to_judge||{}).items||[]).forEach(function(x){ if(x.play_build&&x.task) asked[String(x.task)]=1; });   // or a To judge card names a build
       document.querySelectorAll('#tasks button[data-act="playtest"]').forEach(function(x){ x.hidden=!asked[x.getAttribute('data-task')]; }); }
-    var nj=document.querySelector('.wf-side [data-n="judge"]'); if(nj) nj.textContent=live&&d.unblock&&d.unblock.count?d.unblock.count:'';
-    var np=document.querySelector('.wf-side [data-n="play"]'); if(np) np.textContent=live&&d.playtests.length?d.playtests.length:'';
+    var nj=document.querySelector('.wf-side [data-n="judge"]'); if(nj) nj.textContent=live&&NC?NC:'';
+    var nn=document.querySelector('.wf-side [data-n="dashboard"]'); if(nn) nn.textContent=live&&NC?NC:'';
     var nd=document.querySelector('.wf-side [data-n="decisions"]'); if(nd){ var c=document.querySelectorAll('#tasks tr.nrow').length; nd.textContent=c||''; }
   }
   function keep(ev){ var jn=ev.target.closest && ev.target.closest('textarea.jnote'); if(jn){ drafts['j:'+jn.getAttribute('data-id')]=jn.value; return; }
