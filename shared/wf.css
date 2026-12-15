@@ -558,3 +558,4 @@ table.jhist td{vertical-align:top;padding:7px 6px;border-top:1px solid var(--wf-
 #jhistory input#jhtask{border:1px solid var(--wf-line);border-radius:6px;padding:2px 6px;margin-left:4px}
 body.wf.nodec[data-page=decisions] #alltasks,body.wf[data-page=decisions] .propnote{display:none}
 body.wf:not(.nodec) #jnodec{display:none!important}
+table.jhist td .small{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;max-width:620px}

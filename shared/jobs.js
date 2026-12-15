@@ -213,7 +213,7 @@ var kmJobs = (function(){
   function laLine(la, re){
     var h='';
     if(re) h+='<div class="jc-re"><b>Asked again:</b> '+esc(re)+'</div>';
-    if(la) h+='<div class="jc-la">You said '+esc(dayHm(la.at))+': “'+esc(clip(la.text||la.choice,160))+'”'+(la.coordinator?' <span class="small">· '+esc(la.answered_by||'coordinator')+': '+esc(clip(la.coordinator,140))+'</span>':'')+'</div>';
+    if(la) h+='<div class="jc-la" title="'+esc('You: '+(la.text||la.choice)+(la.coordinator?'\n'+(la.answered_by||'coordinator')+': '+la.coordinator:''))+'">Last answer '+esc(dayHm(la.at))+': <span class="chip">'+esc(clip(la.choice||la.text,40))+'</span>'+(la.coordinator?' <span class="chip ok">picked up · '+esc(la.answered_by||'coordinator')+'</span>':'')+' <a href="#/history">History</a></div>';
     return h;
   }
   // A list written as one "(a) ... (b) ..." line reads as one check per letter.
@@ -315,7 +315,7 @@ var kmJobs = (function(){
     if(!m) return h+'<p class="small">Loading…</p></section>';
     if(m.error) return h+'<div class="jblocked"><b>Blocked:</b> main\'s builds are unreadable: '+esc(m.error)+'</div></section>';
     var b=m.build, opts=''; for(var i=1;i<=10;i++) opts+='<option>'+i+'</option>';
-    h+='<p class="small">Game main is always playable here, with no ask needed. Main is at <b class="mono">'+esc(m.head)+'</b> '+esc(clip(m.head_subject||'',110))+'.</p>';
+    h+='<p class="small">Main <b class="mono">'+esc(m.head)+'</b> '+esc(clip(m.head_subject||'',70))+'</p>';
     var nim=m.not_in_main||[];
     if(nim.length) h+='<p class="jnim"><b>Not yet in main:</b> '+nim.map(function(x){ return (x.adds&&x.adds.length?esc(x.adds.join(', ')):'')+' (see <a href="#/judge" data-j="tojudge" data-id="'+esc(x.id)+'">'+esc(x.title)+'</a> on To judge)'; }).join('; ').replace(/^ /,'')+'</p>';
     if(m.missing) h+='<div class="jblocked"><b>'+esc(m.missing)+'</b>'+(m.building?' <span class="small">('+esc(m.building)+')</span>':'')+'<br>'+(b?'The newest main playtest build is '+esc(b.folder_name)+': '+esc(b.why)+'.':'There is no Builds\\main-&lt;sha&gt;-playtest folder.')+'</div>';
@@ -375,6 +375,7 @@ var kmJobs = (function(){
     }
     return h;
   }
+  function nowFoot(d){ var u=d.unblock||{}; return live&&u.open_tasks?'<p class="small nowfoot" data-pg="dashboard">'+(u.clear||[]).length+' of '+u.open_tasks+' open tasks are not blocked on you: <a href="#/tasks">Open tasks</a>. Your answers: <a href="#/history">History</a>.</p>':''; }
   function nowFolds(d){
     if(!live) return '';
     var t=d.to_judge||{}, n=d.needs||{}, u=d.unblock||{}, seen={}, ans=[];
@@ -404,7 +405,7 @@ var kmJobs = (function(){
       var pu=x.status==='open'?'<span class="chip wt">waiting for pickup</span>':x.picked_up_by?'<span class="chip ok" title="'+esc(x.picked_up_at)+'">picked up · '+esc(x.picked_up_by)+'</span>':'<span class="chip">'+esc(x.status)+'</span>';
       return '<tr><td class="small nowrap">'+esc(dayHm(x.ts))+'</td><td>'+(x.task?'<span class="chip">'+(x.task==='main'?'main':'T'+esc(x.task))+'</span>':'')+'</td>'+
         '<td><b>'+esc(clip(x.what||x.decides||x.kind,80))+'</b>'+(x.text&&x.text!==x.choice?'<div class="small">“'+esc(clip(x.text,110))+'”</div>':'')+(x.answer?'<div class="small jna">'+esc(x.picked_up_by||'coordinator')+': '+esc(clip(x.answer,100))+'</div>':'')+'</td>'+
-        '<td><span class="chip acc">'+esc(clip(x.choice,28))+'</span></td><td>'+pu+(x.undo_left_s>0?' '+btn('Undo ('+Math.ceil(x.undo_left_s/60)+' min left)','undo',A('id',x.id)):'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+        '<td><span class="chip '+(/^(Pass|Accept|Yes)/.test(x.choice)?'ok':/^(Needs changes|Send back|Not yet)/.test(x.choice)?'bad':/^Scored/.test(x.choice)?'acc':'info')+'">'+esc(clip(x.choice,28))+'</span></td><td>'+pu+(x.undo_left_s>0?' '+btn('Undo ('+Math.ceil(x.undo_left_s/60)+' min left)','undo',A('id',x.id)):'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
     return h+'<p class="small jsrc">From logs/steven-replies.jsonl (every reply with its pickup and the coordinator\'s answer) and score events of game main in logs/events.jsonl. Undo works for 5 min, only before pickup.</p></section>';
   }
   function playHtml(d){
@@ -481,9 +482,7 @@ var kmJobs = (function(){
     return '<span class="sb">'+parts.filter(function(p){return p[1]>0}).map(function(p){ return '<i class="'+p[0]+'" style="width:'+(100*p[1]/t)+'%" title="'+esc(p[2]||'')+'"></i>'; }).join('')+'</span>'; }
   function statsHtml(n, ct, NC){
     var g=n.groups||{}, T=n.group_titles||{}, gs=['blocking','spend','accept','decide'];
-    var h='<div class="wf-stats" data-pg="dashboard">'+
-      '<a class="wf-stat need" href="#/judge"><span class="l">Needs you</span><span class="v">'+(NC==null?n.count:NC)+'</span>'+
-      '<span class="c">'+((NC==null?n.count:NC)?'see the rows above':'nothing waiting on you')+'</span></a>';
+    var h='<div class="wf-stats" data-pg="dashboard">';
     if(ct){ var open=ct.total-ct.done;
       h+='<a class="wf-stat" href="#/tasks" data-j="f-active"><span class="l">In progress</span><span class="v">'+ct.active+'</span>'+bar([['k-active',ct.active,'in progress'],['k-rest',open-ct.active,'other open tasks']])+'<span class="c">of '+open+' open tasks</span></a>'+
          '<a class="wf-stat" href="#/tasks" data-j="f-ready"><span class="l">Ready</span><span class="v">'+ct.ready+'</span>'+bar([['k-ready',ct.ready,'ready'],['k-rest',open-ct.ready,'other open tasks']])+'<span class="c">ready to start, of '+open+' open</span></a>'+
@@ -839,7 +838,7 @@ var kmJobs = (function(){
     if(!BR||BR.error) return h+'<p class="small">'+(BR?'Blocked: '+esc(BR.error):'Reading git…')+' <a href="#/branches">Branches</a></p></section>';
     var S=brSplit(), asked=brAll().filter(function(r){ return r.ask_task; }), stale=S.work.filter(function(r){ return r.build&&r.build.stale; }).length;
     var played=brAll().filter(function(r){ return r.playtest; }).sort(function(a,b){ return (tOf(b.playtest.played)||0)-(tOf(a.playtest.played)||0); });
-    h+='<p class="small">'+S.work.length+' branches with work not in main; '+stale+' of them have a stale newest build. '+played.length+' of '+brAll().length+' checkouts have a recorded playtest; the rest were never playtested. <a href="#/branches"><b>All branches and their builds</b></a></p>';
+    h+='<p class="small"><span class="chip">'+S.work.length+' branches not in main</span> <span class="chip'+(stale?' wt':'')+'">'+stale+' stale builds</span> <span class="chip">'+played.length+' of '+brAll().length+' playtested</span> <a href="#/branches"><b>All branches and their builds</b></a></p>';
     if(played.length) h+='<p class="small">Latest playtests:</p><ul class="wf-bl">'+played.slice(0,3).map(function(r){ var t=r.playtest;
       return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span>'+(r.ask_task?'<span class="wf-ask">Ask</span>':'<span></span>')+'<span class="small">'+esc(r.repo)+' · '+esc(hm(t.played))+(t.task?' · task '+esc(t.task):'')+' · '+(t.score?'Fun '+esc(t.score.fun)+', Look '+esc(t.score.look):'not scored')+'</span></a></li>'; }).join('')+'</ul>';
     if(asked.length) h+='<p class="small">Asked now:</p><ul class="wf-bl">'+asked.map(function(r){ return '<li><a href="#/branches" data-j="tobr" data-repo="'+esc(r.repo)+'"><span class="bn mono">'+esc(brName(r))+'</span><span class="wf-ask">Ask · task '+esc(r.ask_task)+'</span><span class="small">'+esc(r.repo)+(r.build?' · build '+(r.build.stale?'stale':'current'):' · no build')+' · '+(r.playtest?'last played '+esc(hm(r.playtest.played)):'never playtested')+'</span></a></li>'; }).join('')+'</ul>';
@@ -884,7 +883,7 @@ var kmJobs = (function(){
     var wt=document.getElementById('wftop'); if(wt) wt.innerHTML=healthHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast; fcData=F;
-    var centre = nowHtml(d) + statsHtml(n, ct, nowCount(d)) + nowFolds(d) + ubHtml(d) + (live ? waitHtml(n.waiting,'decisions') : '') + historyHtml(d) + '<section class="wf-card" id="jnodec" data-pg="decisions"><p class="ok">No decisions wait on you. Reviews and playtests are on <a href="#/judge">To judge</a>.</p></section>' + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) : '') + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = nowHtml(d) + statsHtml(n, ct, nowCount(d)) + nowFoot(d) + ubHtml(d) + (live ? waitHtml(n.waiting,'decisions') : '') + historyHtml(d) + '<section class="wf-card" id="jnodec" data-pg="decisions"><p class="ok">No decisions wait on you. Reviews and playtests are on <a href="#/judge">To judge</a>.</p></section>' + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) : '') + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, nowCount(d)) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
