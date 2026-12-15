@@ -583,11 +583,28 @@ def _task_scores(ev: list) -> dict:
             exe = p.get("exe") or _played_exe(p["task"], ev, e.get("ts"))
             if exe:
                 out["exe:" + _exe_key(exe)] = e
+            else:
+                out["nobuild:" + str(p["task"])] = e     # no build known: it may have been any of the task's builds
     return out
 
 
+def _score_pickup(sc: dict) -> str:
+    """Who picked up a score: the coordinator's mark on the matching score reply in steven-replies.jsonl (same task,
+    saved within 2 minutes of the score event), or "" when nobody has."""
+    p, t = sc.get("payload") or {}, _ts(sc.get("ts"))
+    try:
+        rs = [r for r in replies.entries() if r.get("kind") == "score" and str(r.get("task")) == str(p.get("task"))]
+    except (replies.RepliesError, OSError):
+        return ""
+    for r in rs:
+        rt = _ts(r.get("ts"))
+        if t and rt and abs((rt - t).total_seconds()) <= 120 and r.get("status") in ("read", "answered"):
+            return r.get("read_by") or r.get("answered_by") or "the coordinator"
+    return ""
+
+
 def _score_for(scores: dict, task, exe) -> dict | None:
-    cands = [scores.get(str(task or "")), scores.get("exe:" + _exe_key(exe)) if exe else None]
+    cands = [scores.get(str(task)) if task else None, scores.get("exe:" + _exe_key(exe)) if exe else None]
     cands = [c for c in cands if c]
     return max(cands, key=lambda e: e.get("ts") or "") if cands else None
 
@@ -2174,14 +2191,19 @@ def to_judge(now: datetime | None = None) -> dict:
                 waiting.append(_waiting_item({"key": "judge:" + i, "kind": "judge", "label": "Review", "task": it.get("task"),
                                               "question": it.get("what")}, r))
                 continue
-        sc = _score_for(scores, it.get("task"), it.get("play") if it.get("play") not in ("", "main") else "")
+        own = it.get("play") if it.get("play") not in ("", "main", None) else ""
+        # an item with its own build closes only on a score of that build; the task-wide rule is for items without one
+        # (2026-12-15: a T110 score of t110-fish-farm-playtest closed the baseline candidate filed under T110)
+        sc = _score_for(scores, None if own else it.get("task"), own)
+        if own and scores.get("nobuild:" + str(it.get("task"))):
+            sc = max([c for c in (sc, scores["nobuild:" + str(it.get("task"))]) if c], key=lambda e: e.get("ts") or "")
         sts = _ts(sc.get("ts")) if sc else None
         if sts and sts >= (its or sts) and not (r and (_ts(r.get("ts")) or sts) > sts):
             if it["state"] == "ready" and sts.astimezone().date() == now.astimezone().date():
                 a = _score_answer(sc)
                 answered.append({"id": "score:" + (sc.get("event_id") or ""), "item": i, "what": it.get("what") or "",
                                  "choice": "Scored", "text": a["text"], "ts": sc.get("ts"), "status": "scored",
-                                 "read_by": "", "undo_left_s": 0})
+                                 "read_by": _score_pickup(sc), "undo_left_s": 0})
             continue                              # a playtest score answers it, recorded as "Scored", not a pass
         la = askguard.last_answer(r)
         if sc and (not la or (sts and sts > (_ts(la["at"]) or sts))):

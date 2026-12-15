@@ -1010,3 +1010,32 @@ def test_main_card_says_what_an_open_candidate_build_has_that_main_does_not(dash
                                      "adds": ["fishing and farming", "god mode"]}]
     q = [i for g in jobs.unblock({}, tj)["groups"] for i in g["items"] if i["id"] == "judge:baseline-x"][0]
     assert q["question"].startswith("Baseline candidate") and q["detail"] == "Baseline playtest: main + slice"
+
+
+def test_an_item_with_its_own_build_closes_only_on_a_score_of_that_build(dash):
+    # 2026-12-15: Steven scored T110's own build (t110-fish-farm-playtest) at 12:52; the baseline candidate, filed under
+    # T110 with its own build, closed on it although its build had never been launched.
+    from kindling import judgeq
+    game = dash["game"]
+    own = game / "Builds/baseline-2026-12-15-playtest"; own.mkdir(parents=True); (own / "Game.exe").write_bytes(b"MZ")
+    other = game / "Builds/t5-slice-playtest"; other.mkdir(parents=True); (other / "Game.exe").write_bytes(b"MZ")
+    judgeq.ready("baseline-y", "Baseline playtest", "Design judge", "PASS", task="5", play=str(own / "Game.exe"),
+                 title="Baseline candidate", path=dash["events"])
+    judgeq.ready("t5-slice", "T5 slice", "Design judge", "PASS", task="5", play="main", path=dash["events"])
+
+    def scored(exe, note):
+        events.emit("score", path=dash["events"], game="kindling", project="unspecified", stream="dashboard",
+                    payload={"task": "5", "fun": 6, "look": 6, "note": note, "played": "dashboard", "exe": str(exe),
+                             "by": "steven (dashboard)"})
+        return replies.add("score", replies.task_target("5"), note, task="5", title="t")["id"]
+
+    rid = scored(other / "Game.exe", "the task's own build")
+    tj = jobs.to_judge()
+    ids = [x["id"] for x in tj["items"]]
+    assert "baseline-y" in ids                  # its own build was not the one scored
+    assert "t5-slice" not in ids                # no build of its own: the task-wide rule still closes it
+    assert [a["read_by"] for a in tj["answered"] if a["item"] == "t5-slice"] == [""]
+    replies.mark(rid, "answered", "coordinator", "relayed to the 5 session")
+    assert [a["read_by"] for a in jobs.to_judge()["answered"] if a["item"] == "t5-slice"] == ["coordinator"]
+    scored(own / "Game.exe", "the baseline itself")
+    assert "baseline-y" not in [x["id"] for x in jobs.to_judge()["items"]]
