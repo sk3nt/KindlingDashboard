@@ -975,3 +975,22 @@ def test_a_to_judge_item_plays_its_own_build_even_when_its_task_reports_do_not_n
     assert jobs.playtest("5", own, True, args=["-kindlingGodMode"])["result"].startswith("dry run")   # Play launches it
     with pytest.raises(PermissionError):
         jobs.playtest("5", str(dash["game"] / "Builds/main-abc1234/Main.exe"), True)            # never main or strays
+
+
+def test_play_main_never_offers_the_main_build_still_being_written(dash, monkeypatch):
+    # 2026-12-15: Bengt builds Builds/main-<head>-playtest; until his lock releases, Play main keeps the previous build.
+    import subprocess
+    game = dash["game"]
+    for c in (["init", "-q", "-b", "main"], ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "a"]):
+        subprocess.run(["git", "-C", str(game)] + c, check=True)
+    head = subprocess.run(["git", "-C", str(game), "rev-parse", "--short=7", "main"], capture_output=True, text=True).stdout.strip()
+    old = game / "Builds/main-0000000-playtest"; old.mkdir(parents=True); (old / "Game.exe").write_bytes(b"MZ")
+    new = game / f"Builds/main-{head}-playtest"; new.mkdir(parents=True); (new / "Game.exe").write_bytes(b"MZ")
+    os.utime(old / "Game.exe", (1, 1))
+    assert jobs.locks.acquire("unity-work", "bengt-99", f"main-{head}-playtest: route player build of game main", pid=os.getpid())[0]
+    m = jobs.main_play()
+    assert m["build"]["folder_name"] == "main-0000000-playtest" and m["missing"] == "A fresh main build is being made"
+    assert jobs.main_task_info()["builds"][0]["exe"].endswith("main-0000000-playtest\\Game.exe")
+    jobs.locks.release("unity-work", "bengt-99")
+    m = jobs.main_play()
+    assert m["build"]["folder_name"] == f"main-{head}-playtest" and m["build"]["current"] and m["missing"] == ""

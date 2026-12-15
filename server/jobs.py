@@ -1149,7 +1149,10 @@ def main_play() -> dict:
     playtest: the newest Play of any build in game Builds/main-*, with a "main" score given after it."""
     game = Path(dashactions.GAME_ROOT)
     head = _git(game, "rev-parse", "main")
-    builds = _main_builds(game)
+    job = main_build_job()
+    # a build still being written (its folder named by the running build's lock reason) is never offered: Play would
+    # launch a half-written player (2026-12-15, Bengt's main-9385e09-playtest)
+    builds = [x for x in _main_builds(game) if not (job and x["folder_name"].lower() in job.lower())]
     b = builds[0] if builds else None
     if b:
         b["current"] = bool(head) and head.lower().startswith(b["commit"].lower())
@@ -1177,7 +1180,7 @@ def main_play() -> dict:
     return {"head": head[:9], "head_subject": _git(game, "log", "-1", "--format=%s", "main")[:120] if head else "",
             "build": b, "older": [{"folder_name": x["folder_name"], "built": x["built"]} for x in builds[1:4]],
             "latest": latest, "builds_dir": str(game / "Builds"),
-            "building": (job := main_build_job()) if not (b and b["current"]) else "",
+            "building": job if not (b and b["current"]) else "",
             "missing": ("" if b and b["current"] else
                         "A fresh main build is being made" if job else "No current main build: ask the coordinator")}
 
