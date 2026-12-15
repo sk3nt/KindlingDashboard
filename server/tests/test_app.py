@@ -953,3 +953,25 @@ def test_a_score_closes_every_request_for_its_task_and_for_the_build_it_played(d
     n = jobs.needs(view={})
     assert not [c for c in n["cards"] if c["kind"] == "play"]                      # and Decisions
     assert not [i for g in jobs.unblock(needs_view=n)["groups"] for i in g["items"] if i["kind"] == "review"]
+
+
+def test_a_to_judge_item_plays_its_own_build_even_when_its_task_reports_do_not_name_it(dash):
+    # 2026-12-15: ingrid's baseline-2026-12-15 (filed under T110) offered no Play for its own exe, and Play launched
+    # T110's build instead; Steven: "Needs changes: No build available".
+    from server import app as appmod
+    from kindling import judgeq
+    base = dash["game"] / "Builds/baseline-2026-12-15-playtest"; base.mkdir(parents=True)
+    shutil.copy(sys.executable, base / "KindlingEpisode01.exe")
+    own = str((base / "KindlingEpisode01.exe").resolve())
+    task_exe = str((dash["game"] / "Builds/demo-1/Demo.exe").resolve())          # what T5's reports name
+    judgeq.ready("baseline", "Baseline: main + T5 + T6", "Ingrid", "PASS", task="5", play=own.replace("\\", "/"),
+                 play_args=["-kindlingGodMode"], look_for=["god mode: every step can be done"], path=dash["events"])
+    it = next(x for x in jobs.to_judge()["items"] if x["id"] == "baseline")
+    assert it["play_build"]["exe"] == own and it["play_build"]["args"] == ["-kindlingGodMode"]
+    info = appmod.task_info("5")
+    assert info["builds"][0]["exe"] == own and info["builds"][0]["args"] == ["-kindlingGodMode"]   # its own build first
+    assert task_exe not in [b["exe"] for b in info["builds"]] or info["builds"][0]["exe"] == own
+    assert appmod.task_info("5", own)["look_for"] == ["god mode: every step can be done"]
+    assert jobs.playtest("5", own, True, args=["-kindlingGodMode"])["result"].startswith("dry run")   # Play launches it
+    with pytest.raises(PermissionError):
+        jobs.playtest("5", str(dash["game"] / "Builds/main-abc1234/Main.exe"), True)            # never main or strays

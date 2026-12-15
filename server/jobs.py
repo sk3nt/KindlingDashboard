@@ -829,10 +829,31 @@ def judge_play_builds(task: str) -> list[dict]:
         pb = it.get("play_build") or {}
         if str(it.get("task")) != str(task) or it.get("play") in (None, "", "main") or not pb.get("exe"):
             continue
-        b = named.get(str(Path(pb["exe"])).lower())
+        b = named.get(str(Path(pb["exe"])).lower()) or _own_build(pb["exe"])
         if b and all(str(Path(o["exe"])).lower() != str(Path(b["exe"])).lower() for o in out):
             out.append(dict(b, args=list(pb.get("args") or []), report=f'{b["report"]} (To judge: {it["id"]})'))
     return out
+
+
+def _own_build(exe: str) -> dict | None:
+    """The item's own build when the task's reports do not name it (2026-12-15: ingrid's baseline-2026-12-15, filed
+    under T110, offered no Play for its own exe and Play launched T110's build instead; Steven: "No build available").
+    Only a player .exe that exists inside a Builds folder of the game or a Kindling copy; never main."""
+    p = Path(exe)
+    try:
+        p = p.resolve()
+    except OSError:
+        return None
+    if p.suffix.lower() != ".exe" or not p.is_file() or "crash" in p.name.lower() or p.parent.name.startswith(("main-", "master-")):
+        return None
+    for r in dashactions._build_roots():
+        try:
+            rel = p.relative_to((r / "Builds").resolve())
+        except (ValueError, OSError):
+            continue
+        if len(rel.parts) == 2:
+            return {"exe": str(p), "report": f"its own build {p.parent.name}", "mtime": p.stat().st_mtime, "args": []}
+    return None
 
 
 _LAUNCH_S: dict = {}
@@ -892,6 +913,11 @@ def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, cli
                                   "that is not the build this task asks you to test; Play never launches an older build")
         b = jb
     exe = b["exe"]                                       # the offered build's own path (D:/x and D:\\x are one build)
+    if exe not in {x["exe"] for x in dashactions.task_builds(str(task))}:
+        # a To judge item's own build, checked by judge_play_builds/_own_build above (the engine's offer list is the
+        # task's reports only): launch it the same way, never main or a stray exe
+        return dashactions.launch_checked(task, exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
+                                          args=_check_args(exe, args, b.get("args")))
     return dashactions.playtest(task, exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
                                 args=_check_args(exe, args, b.get("args")))
 

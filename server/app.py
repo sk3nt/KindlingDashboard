@@ -67,7 +67,7 @@ ACTIONS = {
 }
 
 
-def task_info(task: str) -> dict:
+def task_info(task: str, exe: str = "") -> dict:
     """The engine's task info, with builds cut to the one the task's current playtest ask names (none when it asks
     nothing), so the Play dialog never offers an older build."""
     if task == "main":                                   # Play main (Steven 2026-12-12): game main's newest playtest build
@@ -79,11 +79,13 @@ def task_info(task: str) -> dict:
         j["play_note"] = f"T{task} is closed ({closed}), so Play offers no build."
         return j
     b = jobs.play_build(task)
-    j["builds"] = ([b] if b else []) + [x for x in jobs.judge_play_builds(task)
-                                         if not b or str(x["exe"]).lower() != str(b["exe"]).lower()]
+    jb = jobs.judge_play_builds(task)        # a To judge item's own build first (2026-12-15: baseline under T110)
+    j["builds"] = jb + ([b] if b and all(str(x["exe"]).lower() != str(b["exe"]).lower() for x in jb) else [])
     b = b or (j["builds"][0] if j["builds"] else None)
     j["play_note"] = "" if b else ("This task asks for no playtest now, so no build is offered. "
                                    "Its older builds are not offered as if they were waiting for you.")
+    if exe and any(Path(x["exe"]) == Path(exe) for x in j["builds"]):
+        b = next(x for x in j["builds"] if Path(x["exe"]) == Path(exe))      # the dialog's build: its own look-for list
     j["look_for"], j["look_for_from"] = jobs.look_for(task, b["exe"] if b else None) if b else ([], "")
     return j
 
@@ -269,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"error": str(exc)})
         elif path.startswith("/api/task/"):
             try:
-                self._json(200, task_info(urllib.parse.unquote(path[len("/api/task/"):])))
+                self._json(200, task_info(urllib.parse.unquote(path[len("/api/task/"):]), (q.get("exe") or [""])[0]))
             except (ValueError, FileNotFoundError) as exc:
                 self._json(404, {"error": str(exc)})
         elif path.startswith("/api/taskdetail/"):
