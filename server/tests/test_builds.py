@@ -169,3 +169,10 @@ def test_a_yielded_daily_on_main_runs_again(box):
     d = builds.builds(force=True, now_local=NOON)
     assert d["next"]["state"] == "due" and "yielded" in d["next"]["why"]
     assert d["main"]["row"]["daily"]["result"] == "yielded"
+
+
+def test_a_contaminated_run_says_so(box):
+    box.row(box.head, fast={**fast(), "contaminated": "Steven's playtest took gpu (pt-1) at 2026-12-17T16:30:00Z"},
+            night=night(), daily=daily())
+    top = builds.builds(force=True, now_local=NOON)["ledger"]["items"][0]
+    assert "pt-1" in top["fast"]["contaminated"] and top["night"]["contaminated"] is None

@@ -55,7 +55,7 @@ def _fast(e: dict | None) -> dict | None:
     fr = sm.get("frame") or {}
     return {"result": e.get("result"), "reason": e.get("reason"), "finished": e.get("finished"),
             "build_s": b.get("seconds"), "p95_ms": fr.get("p95_ms"), "fps": sm.get("fps"),
-            "forced": e.get("forced"), "waited_s": e.get("waited_for_locks_seconds")}
+            "forced": e.get("forced"), "waited_s": e.get("waited_for_locks_seconds"), "contaminated": e.get("contaminated")}
 
 
 def _night(e: dict | None) -> dict | None:
@@ -66,7 +66,7 @@ def _night(e: dict | None) -> dict | None:
     return {"result": e.get("result"), "reason": e.get("reason"), "finished": e.get("finished"),
             "route_done": r.get("completed"), "falls": r.get("falls"), "route_m": r.get("route_m"),
             "p99_ms": r.get("frame_ms_p99"), "repro": (rep or {}).get("detail"),
-            "repro_skipped": bool((rep or {}).get("skipped"))}
+            "repro_skipped": bool((rep or {}).get("skipped")), "contaminated": e.get("contaminated")}
 
 
 def _daily(e: dict | None) -> dict | None:

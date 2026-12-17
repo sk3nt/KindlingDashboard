@@ -8,16 +8,18 @@ window.kmBuilds = (function(){
   function pill(r){ if(!r) return '<span class="small jna">not run</span>';
     // yielded (Tor 2026-12-17): the gate gave way to the day lane or Steven's playtest; says nothing about the game, runs again
     return r.result==='pass'?'<span class="wf-pill fr">pass</span>':r.result==='yielded'?'<span class="wf-pill wt" title="Gave way (day lane or playtest); runs again">yielded</span>':'<span class="wf-pill bad">'+esc(r.result||'?')+'</span>'; }
+  // contaminated (engine gates.settle): Steven's playtest overlapped this run, so its frame times are not clean
+  function dirty(x){ return x&&x.contaminated?'<br><span class="small"><span class="wf-flag" title="'+esc(x.contaminated)+'">contaminated</span> playtest overlapped: times not clean</span>':''; }
   function num(v, unit){ return v==null?'':esc(v)+(unit||''); }
   function blocked(x, what){ return '<div class="jblocked"><b>Blocked:</b> '+esc(what)+': '+esc(x.reason)+'</div>'; }
   function fastCell(f){ if(!f) return '<td>'+pill(null)+'</td>';
     return '<td>'+pill(f)+(f.forced?' <span class="wf-flag">forced '+esc(f.forced)+'</span>':'')+'<br><span class="small">'+
       (f.p95_ms!=null?'smoke p95 '+num(f.p95_ms,' ms'):'')+(f.build_s!=null?' · build '+Math.round(f.build_s)+' s':'')+'</span>'+
-      (f.result!=='pass'&&f.reason?'<br><span class="small">'+esc(f.reason)+'</span>':'')+'</td>'; }
+      (f.result!=='pass'&&f.reason?'<br><span class="small">'+esc(f.reason)+'</span>':'')+dirty(f)+'</td>'; }
   function nightCell(n){ if(!n) return '<td>'+pill(null)+'</td>';
     return '<td>'+pill(n)+'<br><span class="small">'+(n.route_done!=null?'route '+(n.route_done?'completed':'not completed')+', '+num(n.falls)+' falls, '+num(n.route_m,' m'):'')+
       (n.p99_ms!=null?' · p99 '+num(n.p99_ms,' ms'):'')+'</span>'+(n.repro_skipped?'<br><span class="small jna">reproducibility skipped: no reconciled level</span>':'')+
-      (n.result!=='pass'&&n.reason?'<br><span class="small">'+esc(n.reason)+'</span>':'')+'</td>'; }
+      (n.result!=='pass'&&n.reason?'<br><span class="small">'+esc(n.reason)+'</span>':'')+dirty(n)+'</td>'; }
   function dailyCell(d){ if(!d) return '<td>'+pill(null)+'</td>';
     return '<td>'+pill(d)+(d.on_main===false?' <span class="wf-flag" title="Gated by hand on a commit not in game main">not main</span>':'')+'<br><span class="small">'+esc(hm(d.finished))+'</span>'+(d.result!=='pass'&&d.reason?'<br><span class="small">'+esc(d.reason)+'</span>':'')+'</td>'; }
   function row(r, head){ return '<tr'+(head?' class="wf-cur"':'')+'><td><span class="mono">'+esc(r.short)+'</span>'+(head?' <span class="wf-pill fr">main</span>':'')+
