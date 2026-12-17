@@ -280,6 +280,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, jobs_payload())
         elif path == "/api/branches":
             self._json(200, jobs.branches())
+        elif path == "/api/builds":      # the Builds page (engine task 99): the gate, its ledger, Play main's build
+            from server import builds
+            self._json(200, builds.builds(force=bool(q.get("fresh"))))
         elif path == "/api/playtest/status":
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             try:

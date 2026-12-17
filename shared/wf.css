@@ -256,7 +256,7 @@ body.wf #jplay.noask{padding:12px 20px}body.wf #jplay.noask h3{margin:0 0 4px;fo
 body.wf[data-page] [data-pg]{display:none}
 body.wf[data-page=dashboard] [data-pg~=dashboard],body.wf[data-page=tasks] [data-pg~=tasks],body.wf[data-page=decisions] [data-pg~=decisions],
 body.wf[data-page=playtests] [data-pg~=playtests],body.wf[data-page=standards] [data-pg~=standards],body.wf[data-page=archive] [data-pg~=archive],
-body.wf[data-page=queue] [data-pg~=queue],body.wf[data-page=judge] [data-pg~=judge],body.wf[data-page=branches] [data-pg~=branches]{display:block}
+body.wf[data-page=queue] [data-pg~=queue],body.wf[data-page=judge] [data-pg~=judge],body.wf[data-page=branches] [data-pg~=branches],body.wf[data-page=builds] [data-pg~=builds]{display:block}
 body.wf[data-page=dashboard] .wf-stats[data-pg]{display:grid}
 /* Steven 2026-12-12: "keep the queued and loading right sidebar": the right column is on every page; on Queued and
    running it is the page itself; on a phone it folds below the page. */

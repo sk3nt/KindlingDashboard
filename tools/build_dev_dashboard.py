@@ -137,6 +137,7 @@ SIDE = [("General", [("Now", "#/", _ic('<rect x="3" y="3" width="6" height="6" r
                      ("Builds to play", "#/playtests", _ic('<path d="M6 4.5v11l9-5.5z"/>'), "play")]),
         ("Work", [("Open tasks", "#/tasks", _ic('<path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.5" cy="5" r=".8"/><circle cx="3.5" cy="10" r=".8"/><circle cx="3.5" cy="15" r=".8"/>'), "tasks"),
                   ("Queued and running", "#/queue", _ic('<path d="M3 6h14M3 10h9M3 14h5"/><circle cx="15" cy="14" r="2.5"/>'), "queue"),
+                  ("Builds", "#/builds", _ic('<path d="M10 3l7 4-7 4-7-4z"/><path d="M3 11l7 4 7-4"/><path d="M3 15l7 4 7-4"/>'), "builds"),
                   ("Branches", "#/branches", _ic('<circle cx="6" cy="4.5" r="1.8"/><circle cx="6" cy="15.5" r="1.8"/><circle cx="14" cy="7" r="1.8"/><path d="M6 6.3v7.4M14 8.8c0 3-8 2.5-8 4.9"/>'), "")]),
         ("Reference", [("History", "#/history", _ic('<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>'), "history"),
                        ("Standards", "#/standards", _ic('<path d="M4 16V4h12v12z"/><path d="M7 8h6M7 12h4"/>'), "standards"),
@@ -374,9 +375,11 @@ def main():
     jobs_snap = {"needs": jn, "snapshot_of": f"the queue at commit {commit}", "steven_token": {},
                  "counts": {"active": counts["active"], "ready": counts["ready"],
                             "done": counts["done"] + counts["review"], "total": total}}
-    jobs_html = '<div id="kmjobs"><p class="jsnap">Loading Jobs...</p></div>'
+    jobs_html = ('<div id="kmjobs"><p class="jsnap">Loading Jobs...</p></div>'
+                 '<section id="kmbuilds" class="wf-card" data-pg="builds"><p class="small">Loading...</p></section>')
     jobs_js = (f'<script src="shared/jobs.js"></script><script>window.kmTitleOwner=true;'
-               f'kmJobs.init(document.getElementById("kmjobs"), kmBase, {json.dumps(jobs_snap)}, document.getElementById("kmjobsR"), document.getElementById("kmjobsT"));</script>')
+               f'kmJobs.init(document.getElementById("kmjobs"), kmBase, {json.dumps(jobs_snap)}, document.getElementById("kmjobsR"), document.getElementById("kmjobsT"));</script>'
+               '<script src="shared/builds.js"></script><script>kmBuilds.init(document.getElementById("kmbuilds"), kmBase);</script>')
     centre = f"""<div class="wf-head" id="top"><div><h1>Now</h1><p class="wf-sub">What needs you, one line each.</p></div><div class="wf-status" id="wfstatus"></div></div>
 {jobs_html}
 <section id="alltasks" class="wf-card" data-pg="tasks decisions"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
@@ -450,9 +453,9 @@ var saved=null;try{saved=localStorage.kmEpic}catch(e){}
 ep=(saved&&saved!=='Decisions'&&eb.some(function(b){return b.dataset.epic===saved}))?saved:null;draw();
 // Steven 2026-12-12: "sidebar selection has own main page, not a section of the main page." Each sidebar item is a
 // page of its own at #/<page> (linkable, back button works); the top bar and sidebar stay. Dashboard is the overview.
-var PAGES={dashboard:'Now',tasks:'Open tasks',judge:'To judge',playtests:'Builds to play',branches:'Branches',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive',history:'History',howto:'How this works'},
+var PAGES={dashboard:'Now',tasks:'Open tasks',judge:'To judge',playtests:'Builds to play',branches:'Branches',builds:'Builds',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive',history:'History',howto:'How this works'},
     SUB={dashboard:'What needs you, one line each.',tasks:'Every task that is not done, by epic.',
-      judge:'Play it, then Pass or Needs changes.',playtests:'Game main and every build you can play.',branches:'Work not in game main, per checkout.',decisions:'Questions for you that are not reviews.',
+      judge:'Play it, then Pass or Needs changes.',playtests:'Game main and every build you can play.',branches:'Work not in game main, per checkout.',builds:'The daily gate on game main, its ledger, and the main build Play opens.',decisions:'Questions for you that are not reviews.',
       queue:'Locks, the job runner, spend and activity.',standards:'Standards from the workflow plan.',archive:'Tasks that are done.',history:'Every answer and score, newest first.',howto:'What each page shows and where it comes from.'},
     keepEp=ep, pending=null;
 function route(){ var h=location.hash, pg='dashboard', target=null;
