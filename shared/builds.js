@@ -6,7 +6,8 @@ window.kmBuilds = (function(){
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}); }
   function hm(iso){ if(!iso) return ''; var d=new Date(iso); return isNaN(d)?esc(iso):d.toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}); }
   function pill(r){ if(!r) return '<span class="small jna">not run</span>';
-    return r.result==='pass'?'<span class="wf-pill fr">pass</span>':'<span class="wf-pill bad">'+esc(r.result||'?')+'</span>'; }
+    // yielded (Tor 2026-12-17): the gate gave way to the day lane or Steven's playtest; says nothing about the game, runs again
+    return r.result==='pass'?'<span class="wf-pill fr">pass</span>':r.result==='yielded'?'<span class="wf-pill wt" title="Gave way (day lane or playtest); runs again">yielded</span>':'<span class="wf-pill bad">'+esc(r.result||'?')+'</span>'; }
   function num(v, unit){ return v==null?'':esc(v)+(unit||''); }
   function blocked(x, what){ return '<div class="jblocked"><b>Blocked:</b> '+esc(what)+': '+esc(x.reason)+'</div>'; }
   function fastCell(f){ if(!f) return '<td>'+pill(null)+'</td>';
@@ -18,7 +19,7 @@ window.kmBuilds = (function(){
       (n.p99_ms!=null?' · p99 '+num(n.p99_ms,' ms'):'')+'</span>'+(n.repro_skipped?'<br><span class="small jna">reproducibility skipped: no reconciled level</span>':'')+
       (n.result!=='pass'&&n.reason?'<br><span class="small">'+esc(n.reason)+'</span>':'')+'</td>'; }
   function dailyCell(d){ if(!d) return '<td>'+pill(null)+'</td>';
-    return '<td>'+pill(d)+'<br><span class="small">'+esc(hm(d.finished))+'</span>'+(d.result!=='pass'&&d.reason?'<br><span class="small">'+esc(d.reason)+'</span>':'')+'</td>'; }
+    return '<td>'+pill(d)+(d.on_main===false?' <span class="wf-flag" title="Gated by hand on a commit not in game main">not main</span>':'')+'<br><span class="small">'+esc(hm(d.finished))+'</span>'+(d.result!=='pass'&&d.reason?'<br><span class="small">'+esc(d.reason)+'</span>':'')+'</td>'; }
   function row(r, head){ return '<tr'+(head?' class="wf-cur"':'')+'><td><span class="mono">'+esc(r.short)+'</span>'+(head?' <span class="wf-pill fr">main</span>':'')+
       '<br><span class="small">'+esc(r.subject)+'</span></td>'+dailyCell(r.daily)+fastCell(r.fast)+nightCell(r.night)+
       '<td><span class="small">'+esc(hm(r.last))+(r.earlier_runs?'<br>'+r.earlier_runs+' earlier run'+(r.earlier_runs>1?'s':''):'')+'</span></td></tr>'; }

@@ -162,3 +162,10 @@ def test_http_route_serves_it_and_fresh_reads_again(box):
         assert get(url + "?fresh=1")["ledger"]["total"] == 2
     finally:
         s.shutdown()
+
+
+def test_a_yielded_daily_on_main_runs_again(box):
+    box.row(box.head, fast=fast(), night=None, daily=daily("yielded", reason="fast: the day lane closed"))
+    d = builds.builds(force=True, now_local=NOON)
+    assert d["next"]["state"] == "due" and "yielded" in d["next"]["why"]
+    assert d["main"]["row"]["daily"]["result"] == "yielded"

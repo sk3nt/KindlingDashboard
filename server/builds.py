@@ -73,7 +73,7 @@ def _daily(e: dict | None) -> dict | None:
     if not e:
         return None
     return {"result": e.get("result"), "reason": e.get("reason"), "finished": e.get("finished"),
-            "seconds": e.get("seconds")}
+            "seconds": e.get("seconds"), "on_main": e.get("on_main")}
 
 
 def _row(r: dict) -> dict:
@@ -93,14 +93,18 @@ def next_daily(cfg: dict, head: str, row: dict | None, now_local: datetime) -> d
         return {"state": "off", "why": "[gate] daily_at is empty: no daily time is set."}
     if not head:
         return {"state": "blocked", "why": "game main's head is unreadable"}
-    if row and row.get("daily"):
+    if row and (row.get("daily") or {}).get("result") == "yielded":
+        why = f"the last daily gate on {head[:9]} yielded ({row['daily'].get('reason')}): it runs again"
+    elif row and row.get("daily"):
         return {"state": "done", "why": f"game main {head[:9]} already has its daily gate "
                                         f"({row['daily'].get('result')}); the next one runs when main moves."}
+    else:
+        why = f"game main moved to {head[:9]}"
     if not gates.in_day_lane(now_local, cfg.get("day_lane_end") or "18:00"):
         return {"state": "waiting", "why": f"the day lane is closed (Unity and GPU work ends by "
                                            f"{cfg.get('day_lane_end') or '18:00'}); game main {head[:9]} is gated in "
                                            f"tomorrow's lane, at {cfg['daily_at']}."}
-    return {"state": "due", "why": f"game main moved to {head[:9]}: the daily gate runs at {cfg['daily_at']} once "
+    return {"state": "due", "why": f"{why}: the daily gate runs at {cfg['daily_at']} once "
                                    f"unity-work and gpu are free, and yields to Play."}
 
 
