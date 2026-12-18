@@ -891,8 +891,10 @@ var kmJobs = (function(){
     if(fd) fd.innerHTML = live ? feedCard(d) : liveOnly('Recent activity','jfeed');
     if(elT) elT.innerHTML = top; else side = top + side;
     var osc=document.querySelector('#jtl .wf-tl-scroll'), oscL=osc&&osc.__user?osc.scrollLeft:null, kbo=document.querySelector('#jpending .wf-kb-wrap'), kbL=kbo?kbo.scrollLeft:0;
+    var vids=oldVids();   // Steven 2026-12-18: "the videos panel on the dashboard keep loosing focus, every 10seconds or so"
     if(elR){ el.innerHTML = centre; elR.innerHTML = side; }
     else el.innerHTML = '<div class="wf-status">'+statusHtml(d)+'</div>' + centre + side;
+    putVids(vids);
     var nsc=document.querySelector('#jtl .wf-tl-scroll'); if(nsc){ if(oscL!=null){ nsc.scrollLeft=oscL; nsc.__user=true; } else tlScroll();
       nsc.addEventListener('pointerdown', function(){ nsc.__user=true; }); nsc.addEventListener('wheel', function(){ nsc.__user=true; }, {passive:true}); }
     var kbn=document.querySelector('#jpending .wf-kb-wrap'); if(kbn) kbn.scrollLeft=kbL;
@@ -917,7 +919,18 @@ var kmJobs = (function(){
     var f=ev.target.closest && ev.target.closest('form.jscore'); if(!f) return;
     drafts[f.getAttribute('data-task')]={fun:f.fun.value, look:f.look.value, note:f.note.value, elsewhere:f.elsewhere.checked,
       lf:[].map.call(f.querySelectorAll('input[name=lf]'),function(x){ return x.value; })}; }
-  function busy(){ var a=document.activeElement; return a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); }
+  function busy(){ var a=document.activeElement;
+    var fs=document.fullscreenElement||document.webkitFullscreenElement;   // never redraw under a video he is watching full screen
+    if(fs && (el.contains(fs) || (elR && elR.contains(fs)))) return true;
+    return a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); }
+  // The 15 s redraw rebuilt every <video>, so a playing judge video stopped, lost its place and its focus. Keep each
+  // player element (same src) across the redraw: moved back in the same task it keeps playing, its time and its focus.
+  function oldVids(){ var m={}, a=document.activeElement;
+    [el, elR].forEach(function(c){ if(c) c.querySelectorAll('video[src]').forEach(function(v){ m[v.getAttribute('src')]={v:v, f:v===a}; }); });
+    return m; }
+  function putVids(m){
+    [el, elR].forEach(function(c){ if(c) c.querySelectorAll('video[src]').forEach(function(v){ var o=m[v.getAttribute('src')]; if(!o) return;
+      delete m[v.getAttribute('src')]; v.replaceWith(o.v); if(o.f) o.v.focus({preventScroll:true}); }); }); }
 
   function refresh(){
     return fetch(base+'/api/jobs', {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
