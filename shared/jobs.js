@@ -925,12 +925,15 @@ var kmJobs = (function(){
     return a && el.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); }
   // The 15 s redraw rebuilt every <video>, so a playing judge video stopped, lost its place and its focus. Keep each
   // player element (same src) across the redraw: moved back in the same task it keeps playing, its time and its focus.
+  // The same video can sit in two sections (Now's To judge summary and the To judge page), so key it by section and src.
+  function vidKey(v){ var s=v.closest('[id]'); while(s && !/^(jjudge|jjudgetop)$/.test(s.id) && s.parentElement) s=s.parentElement.closest('[id]');
+    return (s?s.id:'')+'|'+v.getAttribute('src'); }
   function oldVids(){ var m={}, a=document.activeElement;
-    [el, elR].forEach(function(c){ if(c) c.querySelectorAll('video[src]').forEach(function(v){ m[v.getAttribute('src')]={v:v, f:v===a}; }); });
+    [el, elR].forEach(function(c){ if(c) c.querySelectorAll('video[src]').forEach(function(v){ m[vidKey(v)]={v:v, f:v===a}; }); });
     return m; }
   function putVids(m){
-    [el, elR].forEach(function(c){ if(c) c.querySelectorAll('video[src]').forEach(function(v){ var o=m[v.getAttribute('src')]; if(!o) return;
-      delete m[v.getAttribute('src')]; v.replaceWith(o.v); if(o.f) o.v.focus({preventScroll:true}); }); }); }
+    [el, elR].forEach(function(c){ if(c) c.querySelectorAll('video[src]').forEach(function(v){ var k=vidKey(v), o=m[k]; if(!o) return;
+      delete m[k]; v.replaceWith(o.v); if(o.f) o.v.focus({preventScroll:true}); }); }); }
 
   function refresh(){
     return fetch(base+'/api/jobs', {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
