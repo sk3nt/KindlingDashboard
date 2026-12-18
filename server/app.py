@@ -75,9 +75,15 @@ def task_info(task: str, exe: str = "") -> dict:
         return jobs.main_task_info()
     j = dashactions.task_info(task)
     closed = jobs.task_closed(task)
-    if closed:                                           # 2026-12-14: a closed or discarded task offers no Play
-        j["builds"], j["look_for"], j["look_for_from"], j["main_build"] = [], [], "", None
-        j["play_note"] = f"T{task} is closed ({closed}), so Play offers no build."
+    if closed:                                           # 2026-12-14: a closed or discarded task offers no Play,
+        jb = jobs.judge_play_builds(task)                # except an open To judge card's own build (2026-12-18)
+        j["builds"], j["look_for"], j["look_for_from"], j["main_build"] = jb, [], "", None
+        if jb:
+            b = next((x for x in jb if exe and Path(x["exe"]) == Path(exe)), jb[0])
+            j["look_for"], j["look_for_from"] = jobs.look_for(task, b["exe"])
+            j["play_note"] = ""
+        else:
+            j["play_note"] = f"T{task} is closed ({closed}), so Play offers no build."
         return j
     b = jobs.play_build(task)
     jb = jobs.judge_play_builds(task)        # a To judge item's own build first (2026-12-15: baseline under T110)
