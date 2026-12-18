@@ -881,8 +881,8 @@ def judge_play_builds(task: str) -> list[dict]:
     """Builds an open To judge item asks Steven to play for this task (2026-12-13: the t114 card had a build but its
     task's queue entry had no playtest ask, so Play offered nothing). Only exes the task's own reports name and that
     exist (dashactions.task_builds), with the item's launch flags; never main, never an answered item."""
-    if task_closed(task):
-        return []
+    # 2026-12-18, Steven on gym-start2: "I'm trying to playtest, but ... T113 is closed (done), so Play offers no build".
+    # An open To judge card is a live ask even when its task is closed, so its own build stays playable.
     named = {str(Path(b["exe"])).lower(): b for b in dashactions.task_builds(str(task))}
     out = []
     for it in to_judge().get("items", []):
@@ -963,8 +963,12 @@ def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, cli
         return dashactions.launch_checked("main", exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
                                           args=_check_args(exe, args))
     closed = task_closed(task)
-    if closed:
-        raise PermissionError(f"T{task} is closed ({closed}), so Play offers no build")
+    if closed:                                           # only an open To judge card's own build (judge_play_builds)
+        b = next((x for x in judge_play_builds(task) if Path(x["exe"]) == Path(exe)), None)
+        if b is None:
+            raise PermissionError(f"T{task} is closed ({closed}), so Play offers no build")
+        return dashactions.launch_checked(task, b["exe"], dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
+                                          args=_check_args(b["exe"], args, b.get("args")))
     b = play_build(task)
     if b is None or Path(exe) != Path(b["exe"]):
         jb = next((x for x in judge_play_builds(task) if Path(x["exe"]) == Path(exe)), None)
