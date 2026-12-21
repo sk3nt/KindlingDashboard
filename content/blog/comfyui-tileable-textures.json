@@ -1,0 +1,167 @@
+{
+  "title": "Tileable textures from ComfyUI: tiling by construction, and the repeats it still leaves",
+  "date": "2026-12-21",
+  "seq": 1,
+  "date_source": "The textures reports of 10 to 20 December 2026 (plan, sand rounds, mask maps, reference matching, the task 70 tile bench and round 11). The texture code is on the branch textures/101-sand-set and is not merged, so the branch-only numbers come from those reports.",
+  "kind": "story",
+  "stage": "production",
+  "areas": [
+    "look",
+    "env",
+    "techart"
+  ],
+  "author": "Lena",
+  "asked": "Steven asked for a post about using ComfyUI to make tileable textures: how it works, what worked and what did not.",
+  "objective": "Make seamless ground materials (sand, grass, path, rock) with an image generator on a 4 GB laptop GPU, and find out how to keep the repeat from showing in the game.",
+  "card": "img/blog/tex-card.webp",
+  "cover": "img/blog/tex-comfy-graph.webp",
+  "cover_alt": "The ComfyUI graph for one sand texture, in two groups. The top group makes a 1024 by 1024 albedo with SDXL and a seamless node. The bottom group upscales the picked candidate to 2048 and estimates height with Depth Anything 3.",
+  "cover_caption": "<b>The graph Steven can open.</b> Top: SDXL with circular padding makes a texture that wraps. Bottom: the pick is wrap-padded, upscaled and run through a depth model, then cropped back.",
+  "lede": "Making a texture that wraps is the easy part. Circular padding in the model does it, so every picture tiles by construction. The hard part is the other kind of repeat: a pit, a smear or a clump that the eye finds when the tile is laid out four by four. Most of the work went into that, and into a rule for when to stop.",
+  "body": [
+    {
+      "h": "What we started with",
+      "id": "start"
+    },
+    "The target was tileable ground materials for the Episode 01 world, in this order: beach sand, grass, rock and dirt path. The machine is a laptop with an RTX 3050 Ti and 4 GB of video memory. ComfyUI was installed with no models, so the only downloads were weights.",
+    "The placeholders in the game were flat colours. The grass was a close-up of big bright blades with three times the contrast of real ground. The first job was to get something better on screen, and the second was to make it hold up under scrutiny.",
+    {
+      "h": "Tiling by construction",
+      "id": "tiling"
+    },
+    "The albedo comes from SDXL base 1.0 at 1024 by 1024. A small in-house node, <code>KindlingSeamless</code>, sets circular padding on every convolution in the model and its VAE. The model then produces an image whose left edge continues its right edge, and its top edge continues its bottom. Nothing is masked and nothing is painted.",
+    "SDXL was chosen because it is a UNet, where circular padding works. Newer transformer models fit this worse, and the better ones did not fit on the drive. The decode runs on the CPU, so the VAE is never tiled and the 4 GB card is spared. One candidate takes 70 to 90 seconds.",
+    {
+      "fig": [
+        "img/blog/tex-comfy-graph.webp",
+        "A ComfyUI node graph in two panels. The first panel loads SDXL base, applies the Kindling seamless node, samples at 1024 by 1024 with 30 steps and saves a candidate. The second panel loads the picked candidate, wrap-pads it, upscales with Real-ESRGAN, crops back to 2048, then wrap-pads again, runs Depth Anything 3 and saves the raw depth.",
+        "<b>The sand graph.</b> Panel 1 makes candidates, one run per seed. Panel 2 finishes the pick: Real-ESRGAN to 2048 and Depth Anything 3 for height."
+      ]
+    },
+    "Two later stages do not know about tiling: the upscaler and the depth model. So each one gets the picked image wrapped around itself with a margin, and the centre is cropped out afterwards. The edges then see their real neighbours, and the result still wraps.",
+    {
+      "h": "One picture becomes a material",
+      "id": "maps"
+    },
+    "The generator makes only the colour. The rest is derived by a numpy script, <code>maps.py</code>:",
+    "<b>Height</b> comes from Depth Anything 3, with the edge step removed so it stays periodic. <b>Normal</b> (OpenGL, as Unity wants it) comes from the height. <b>AO</b> is cavity, and <b>smoothness</b> comes from the albedo and the height. They are packed into the terrain shader's mask: metallic 0, AO, height and smoothness in one file.",
+    "These are filters on generated content, and nothing is drawn by script. Steven was asked to confirm that fits the rule against drawing without the right tool. Mask maps on all eight terrain layers cost nothing that could be measured: the mean change in terrain redraw was 0.01 ms over 14 camera positions, and the run-to-run noise was 0.49 ms.",
+    {
+      "h": "Checking the seam",
+      "id": "seams"
+    },
+    "A texture passes if the step across the wrap edge is no larger than the 99th percentile of steps inside the image. The test has controls. A Poly Haven texture passes, a rolled copy passes, and a 70% crop of the same texture fails, 0.070 against 0.037. Every albedo, height and normal passed. The AO channel failed narrowly on four of the sand candidates, 2 to 10% over, because the depth estimate is rougher at the image edge. It was not visible at 1:1.",
+    {
+      "h": "The plaster problem",
+      "id": "plaster"
+    },
+    "The first sand sets tiled perfectly and looked like plaster. A flat prompt gets a flat picture. Asking for ripples got ripples all over the tile, and shells that were 20 to 30 cm across on a 4 m tile, which repeat. Round four banned ripples, waves and dunes in the negative prompt, and two seeds ignored it anyway.",
+    {
+      "fig": [
+        "img/blog/tex-sand-run4.webp",
+        "A sheet of twelve sand candidates labelled s401 to s412 with their mean colour. s401 is deep vertical ripples and s405 is fine stripes, both ignoring the ban on ripples. The others are nearly flat, from grey-beige to pale to warm golden, with only a faint grain.",
+        "<b>Round four, twelve seeds, ripples banned.</b> Two ignored the ban. The rest tile and are close to featureless, which is what a flat prompt buys. Steven picked 403, the warm golden one."
+      ]
+    },
+    "Steven's pick, 403, went into the game, and it was fine until he asked for more. His note was that the textures needed a lot of work and that we should find reference images and match them.",
+    {
+      "h": "Matching real ground",
+      "id": "refmatch"
+    },
+    "The references were Poly Haven photoscans already in the project (CC0), plus location photos for colour. Instead of generating from nothing, each material is now generated from a scan with image-to-image: the scan sets the colour, the scale and the structure, and the prompt names the material. A denoise of 0.40 to 0.45 keeps the match. At 0.65 it drifts, into fur tufts and cracked-mud plates.",
+    {
+      "fig": [
+        "img/blog/tex-ref-vs-ours.webp",
+        "A sheet of twelve ground textures labelled as references or ours. The first eight are photoscans of sparse grass, withered grass, coast sand, stony dirt path, dry ground with rocks, worn rock and forest ground. Ours are a grass texture with large bright blades, a plain sand, and flat colour placeholders for path, rock, scree, forest floor and riverbed.",
+        "<b>Where we started.</b> References on the first rows, ours below. The grass is far too big and bright, the sand is too even, and the rest are flat colours."
+      ]
+    },
+    {
+      "fig": [
+        "img/blog/tex-refmatch-r3.webp",
+        "Sixteen texture candidates in four rows of four: grass, sand, and two scree variants. The grass is dark olive turf, the sand is fine beige with shells and small hollows, and the scree rows are packed stones from rounded pebbles to cracked slabs.",
+        "<b>Round three of reference matching.</b> Four seeds each of grass, sand and two scree bases, all generated from scans. The scree looks real. The grass is dark and needs a green tint, which is baked in later."
+      ]
+    },
+    "An art-direction judge, Astrid, looked at each pick before Steven did. Grass failed round two because of a twig that repeated and because the scan's colour read as dirt. Path and rock passed. The matched sand beat the plaster sand at gameplay distance, and then failed narrowly because the scan's footprint dents repeated as dark smears. A re-roll from 403 with a grit prompt could not be told apart from 403 in the engine, so it failed too.",
+    {
+      "h": "The repeats you see in a four-by-four",
+      "id": "repeats"
+    },
+    "On 19 December Steven asked for a method that reliably minimises visible repeats, judged on a four-by-four repeat of the tile alone, with no builds. Theo ran the bench: eight seeds for each of three materials and three prompt styles, plus four post-processing methods, all numpy and wrap-aware. Astrid judged the tiles blind. A cell passed only if the repeat call and the material call both passed.",
+    "Four findings:",
+    "<b>One post step is worth keeping.</b> Method m5 detrends the coarse variation, then evens the local energy in three size bands and soft-clips the extremes. It raised the pass rate on every material by two or three tiles of eight. The patch-bake methods, which copy patches with matched histograms, failed. They multiplied landmarks or looked processed.",
+    "<b>A dense prompt helps.</b> Asking for many small features of similar size beat both the plain prompt and the uniform prompt on dirt: 6 of 8 with m5, against 4 and 5.",
+    "<b>Our negative prompt was the bug.</b> Sand came out blank under every prompt. The shared negative banned footprints, pebbles, gravel and stones, the features the sand prompt asked for. With a clean negative, detail rose from 1.6 to 3.3 up to 6.6 to 10.8. But two seeds then repeated their scuff marks, and sand only reached 4 of 8.",
+    "<b>The metrics cannot gate.</b> The best-fit threshold agreed with Astrid on 73 of 96 cells, 76%. A patch-distinctness score did worse, 64 of 96. The scores sort the batch and catch blank tiles. The judge's eye stays the gate.",
+    "Grass and dirt ended at 6 of 8 with the dense prompt, the clean negative and m5. Sand was blocked after two fix rounds and went back to Steven. The draft skill that came out of it records the recipe.",
+    {
+      "callout": {
+        "id": "stop",
+        "title": "Where to stop",
+        "body": [
+          "Astrid passed sand in motion at rounds seven and eight. Rounds nine to eleven came after that, and the last one made the tile slightly better by the numbers. Steven's rule since 19 December: ship at the judge's first pass, allow at most two fix rounds after a fail, then call it blocked. Polish is logged, not run.",
+          "The bench itself ran into a limit: ComfyUI crashed twice on the CPU decode, with two access violations and two out-of-memory errors, while free memory was about 12 GB. The missing seeds were rerun once at least 15 GB was free."
+        ]
+      }
+    },
+    {
+      "h": "What is still open",
+      "id": "open"
+    },
+    "Sand is the weak material. The repeat is not solved at the tile, so the next fix is at the shader: macro variation across the terrain, which is not done. No still camera shows scree, rock cliffs or forest floor, so those sets need a camera or a playtest look. And all of this lives on a branch that Steven merges after his own playtest.",
+    {
+      "h": "What it means for a studio of 10 to 20",
+      "id": "studio"
+    },
+    "A generator gives you the picture. Seamlessness, the maps, the seam test, the blind judging and the stop rule are the pipeline, and they are where the time went. Tiling by construction was solved in a day. Hiding repeats took ten days, and the best single gain came from fixing a negative prompt that the team had written itself."
+  ],
+  "learnings": [
+    "Circular padding makes a tile by construction. Add a wrap edge test with controls so that a pass means something.",
+    "Make the upscale and depth passes wrap-aware, with a margin and a crop, or the seams come back in the finish.",
+    "Check your own negative prompt first. A shared ban list made the sand blank.",
+    "Start from a real scan with image-to-image when the look must match something. Keep denoise near 0.4.",
+    "Metrics can sort a batch but not approve one. Keep a judge, and cap the fix rounds at two."
+  ],
+  "licences": [
+    [
+      "ComfyUI",
+      "GPL-3.0, used as a tool. It does not ship, and the licence does not cover the images it makes."
+    ],
+    [
+      "SDXL base 1.0",
+      "CreativeML Open RAIL++-M. Commercial use is allowed and the use restrictions do not touch ground textures."
+    ],
+    [
+      "Depth Anything 3 base",
+      "Apache-2.0. The larger and V2 models are non-commercial and were excluded."
+    ],
+    [
+      "Real-ESRGAN x4plus",
+      "BSD-3-Clause. 4x-UltraSharp is CC BY-NC-SA and was excluded."
+    ],
+    [
+      "Poly Haven scans",
+      "CC0. Used as references and as image-to-image starting points."
+    ],
+    [
+      "Generated images",
+      "Whether AI-generated images can be copyrighted is unsettled. We can use them, but may not be able to stop others copying them."
+    ]
+  ],
+  "sources": [
+    "engine repo: reports/textures-comfyui-plan-2026-12-10.md, reports/textures-sand-2026-12-10.md, reports/textures-masks-2026-12-10.md, reports/textures-refmatch-2026-12-13.md, reports/70-tilebench-2026-12-19.md, reports/70-round11-results-2026-12-19.md",
+    "game repo: Production/Tools/textures/maps.py, Production/Tools/textures/comfy_run.py",
+    "The seamless node, the tile bench code and the draft skill are on the branch textures/101-sand-set in the work repo and are not in a pushed repo yet."
+  ],
+  "see": [
+    [
+      "The island terrain: from real elevation data to a Gaea slice in Unity",
+      "blog/island-terrain.html"
+    ],
+    [
+      "A physical sky in 0.22 ms, and a whole day in 60 seconds",
+      "blog/physical-sky-and-day-timelapse.html"
+    ]
+  ]
+}

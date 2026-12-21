@@ -1,10 +1,10 @@
 {
  "ingrid": {
-  "lines": 29859,
-  "added": 33026,
-  "commits": 92,
+  "lines": 30220,
+  "added": 33675,
+  "commits": 99,
   "plans": 27,
-  "files": 190
+  "files": 191
  },
  "wilma": {
   "lines": 67,
@@ -14,25 +14,25 @@
   "files": 1
  },
  "daniel": {
-  "lines": 11709,
-  "added": 12008,
-  "commits": 12,
+  "lines": 14728,
+  "added": 15385,
+  "commits": 61,
   "plans": 0,
-  "files": 67
+  "files": 78
  },
  "leo": {
-  "lines": 7201,
-  "added": 7796,
-  "commits": 13,
+  "lines": 4633,
+  "added": 7825,
+  "commits": 16,
   "plans": 0,
-  "files": 25
+  "files": 21
  },
  "sven": {
-  "lines": 8377,
-  "added": 8395,
-  "commits": 31,
+  "lines": 8572,
+  "added": 8594,
+  "commits": 33,
   "plans": 3,
-  "files": 156
+  "files": 157
  },
  "lena": {
   "lines": 1550,
@@ -49,11 +49,11 @@
   "files": 7
  },
  "alva": {
-  "lines": 13672,
-  "added": 14249,
-  "commits": 30,
+  "lines": 21971,
+  "added": 25486,
+  "commits": 252,
   "plans": 5,
-  "files": 57
+  "files": 156
  },
  "per": {
   "lines": 480,
@@ -98,9 +98,9 @@
   "files": 0
  },
  "rasmus": {
-  "lines": 5846,
-  "added": 5940,
-  "commits": 14,
+  "lines": 5851,
+  "added": 5945,
+  "commits": 16,
   "plans": 3,
   "files": 30
  },
