@@ -890,34 +890,6 @@ def fold_sessions(nd: dict, tj: dict | None) -> dict:
         nd.setdefault("sources", []).append(_src("session asks answered by To judge verdicts", "live sessions", True,
                                                  f"{len(answered)}: " + "; ".join(answered)))
     return nd
-    items = tj.get("items") or []
-    verdicts = {}                                   # item id -> time of his latest Pass / Needs changes today
-    for a in tj.get("answered") or []:
-        if a.get("choice") in JUDGE_OPTIONS and a.get("item"):
-            verdicts[a["item"]] = max(verdicts.get(a["item"]) or "", a.get("ts") or "")
-    gone_items = []
-    if verdicts:
-        from kindling import judgeq
-        allit = judgeq.items(_read_events([]))
-        gone_items = [dict(allit[i], id=i) for i in verdicts if i in allit]
-    drop = set()
-    for c in nd.get("cards") or []:
-        if c.get("kind") != "session":
-            continue
-        it = _session_target(c, items)
-        if it is not None:
-            it.setdefault("sessions", []).append({"name": c.get("session"), "needs": c.get("action"), "since": c.get("since")})
-            drop.add(id(c))
-            continue
-        done = _session_target(c, gone_items)
-        since = _ts(c.get("since"))
-        if done is not None and (since is None or since <= (_ts(verdicts.get(done["id"])) or since)):
-            drop.add(id(c))                         # his verdict on that item answered it
-    if drop:
-        nd["cards"] = [c for c in nd["cards"] if id(c) not in drop]
-        nd["groups"] = {g: sum(1 for c in nd["cards"] if c["group"] == g) for g in (nd.get("groups") or RANK)}
-        nd["count"] = len(nd["cards"])
-    return nd
 
 
 NO_CHECKLIST = "No checklist — ask the task session"
