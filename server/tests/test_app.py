@@ -336,6 +336,22 @@ def test_a_standing_send_back_takes_the_task_off_to_accept():
     assert QS.classify(st, f"- Status: {st}\n") == "review"
 
 
+def test_open_tasks_and_queue_share_one_state():
+    """Steven 2026-12-22: T99 showed blocked in the queue but ready in Open tasks ("make sure these states are pulling
+    from same source"). Its Status led with "waiting on ... Steven" and only named "blocked" in older history."""
+    from server import queue_state as QS
+    t99 = ("waiting on the coordinator and Steven for merges (Bengt, 2026-12-14 12:30). DAILY GATE PASS ... "
+           "Was (2026-12-12): blocked (Bengt), on two things.")
+    assert QS.classify(t99, f"- Status: {t99}\n") == "steven"
+    assert QS.classify("waiting on task 112: Alva keys batch 2", "") == "blocked"
+    assert QS.classify("blocked on the Gaea licence", "") == "blocked"
+    t = {"n": 99, "status": t99, "k": QS.classify(t99, "")}
+    assert jobs._task_state(t, "", set(), {})[0] == "waiting_steven"
+    old = "ready (2026-12-20). Was (2026-12-12): blocked on the licence"
+    t = {"n": 7, "status": old, "k": QS.classify(old, "")}
+    assert t["k"] == "ready" and jobs._task_state(t, "", set(), {})[0] == "ready"
+
+
 def test_feed_is_newest_first_plain_lines_and_names_a_bad_log(dash):
     ev = Path(os.environ["KINDLING_EVENTS"])
     rows = [{"ts": "2026-12-12T08:00:00+00:00", "type": "acceptance", "payload": {"task": "6", "verdict": "accepted"}},
@@ -556,7 +572,7 @@ def test_pending_work_states_from_records_only(dash, monkeypatch):
              {"n": 3, "title": "C", "status": "in progress", "k": "ready", "owner": "Rasmus"},
              {"n": 4, "title": "D", "status": "ready", "k": "ready", "owner": ""},
              {"n": 5, "title": "E", "status": "parked", "k": "parked", "owner": ""},
-             {"n": 6, "title": "F", "status": "blocked on the Gaea licence", "k": "ready", "owner": ""},
+             {"n": 6, "title": "F", "status": "blocked on the Gaea licence", "k": "blocked", "owner": ""},
              {"n": 7, "title": "G", "status": "something odd", "k": "other", "owner": ""},
              {"n": 8, "title": "H", "status": "done", "k": "done", "owner": ""}]
     bodies = {1: "- Estimate (coordinator, 2026-12-11): 1-2 h agent, bench none. Basis: x.",

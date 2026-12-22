@@ -68,6 +68,12 @@ def classify(status, body):
         return "steven"
     if s.startswith("awaiting"):
         return "blocked"
+    # Steven 2026-12-22: the queue said T99 was blocked while Open tasks said ready ("make sure these states are pulling
+    # from same source"). A status that leads with "waiting on ..." or "blocked" fell through to ready here. Only the
+    # status's lead clause counts, never older history further along the line.
+    if s.startswith(("waiting", "blocked")):
+        lead = re.split(r"[.;(]", s, 1)[0]
+        return "steven" if re.search(r"\bsteven\b", lead) else "blocked"
     if s.startswith("ready") or s.startswith("approved"):
         notes = " ".join(re.findall(r"Claude Code notes:?(.*)", body))
         return "active" if re.search(r"\bstarted\b", notes) else "ready"

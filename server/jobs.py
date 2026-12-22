@@ -2017,8 +2017,10 @@ def _task_state(t: dict, body: str, open_ids: set, holders: dict) -> tuple[str, 
         return "waiting_steven", "his acceptance"
     if k == "steven":
         return "waiting_steven", _plain(st)[:160]
-    if re.search(r"\bblocked\b", low):
-        return "blocked", _plain(st)[:160]
+    # The queue's own state (queue_state.classify) decides, so Open tasks and the queue agree (Steven 2026-12-22: "make
+    # sure these states are pulling from same source"). The old word search found "blocked" in a status's history.
+    if k == "blocked":
+        return ("blocked" if low.startswith("blocked") else "waiting_other"), _plain(st)[:160]
     ws = _WSTEVEN_RE.search(body or "")
     if ws and not re.match(r"\s*nothing\b", ws.group(1), re.I):
         return "waiting_steven", _plain(ws.group(1))[:160]
