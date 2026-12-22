@@ -803,6 +803,72 @@ def fold_playtests(pts: list, tj: dict | None) -> list:
     return out
 
 
+_TJ_PAGE = re.compile(r"\bto[ -]judge\b", re.I)
+
+
+def _session_target(card: dict, items: list) -> dict | None:
+    """The To judge item a session's ask is about: one whose id the ask names; else, when the ask points at the To
+    judge page, the item tied to that session (its owner's name, as "Alva" in "Alva: key hero clips", in the item's
+    by / judge / owner / unblocks / title / what, or the same task). Of several, the newest listed before the ask."""
+    q = card.get("action") or ""
+    low = q.lower()
+    named = [x for x in items if x.get("id") and re.search(r"(?<![\w-])" + re.escape(str(x["id"]).lower()) + r"(?![\w-])", low)]
+    if named:
+        return named[0]
+    if not _TJ_PAGE.search(q):
+        return None
+    owner = (card.get("session") or "").split(":", 1)[0].strip()
+    def tied(x):
+        if card.get("task") is not None and str(x.get("task") or "") == str(card["task"]):
+            return True
+        blob = " ".join(str(x.get(k) or "") for k in ("by", "judge", "owner", "unblocks", "title", "what"))
+        return bool(owner) and bool(re.search(r"\b" + re.escape(owner) + r"\b", blob, re.I))
+    cands = [x for x in items if tied(x)]
+    if len(cands) > 1:
+        since = _ts(card.get("since"))
+        before = [x for x in cands if since and _ts(x.get("ts")) and _ts(x.get("ts")) <= since]
+        cands = sorted(before, key=lambda x: x.get("ts") or "")[-1:] if before else []
+    return cands[0] if len(cands) == 1 else None
+
+
+def fold_sessions(nd: dict, tj: dict | None) -> dict:
+    """A session's ask that is about an open To judge item folds into that item, so the decision shows (and counts)
+    once (Steven 2026-12-22 17:02: "this "To judge" feels like it's doubling up on something": Alva's "Steven to
+    confirm the seed picks on the To judge page" beside the item kimodo-relaxstart1-picks). The item shows the
+    session's line as "sessions". After his verdict on that item, the ask is answered: it leaves Needs you until the
+    session asks again (a later "since"). Changes nd's cards, groups and count in place."""
+    if not tj or tj.get("error"):
+        return nd
+    items = tj.get("items") or []
+    verdicts = {}                                   # item id -> time of his latest Pass / Needs changes today
+    for a in tj.get("answered") or []:
+        if a.get("choice") in JUDGE_OPTIONS and a.get("item"):
+            verdicts[a["item"]] = max(verdicts.get(a["item"]) or "", a.get("ts") or "")
+    gone_items = []
+    if verdicts:
+        from kindling import judgeq
+        allit = judgeq.items(_read_events([]))
+        gone_items = [dict(allit[i], id=i) for i in verdicts if i in allit]
+    drop = set()
+    for c in nd.get("cards") or []:
+        if c.get("kind") != "session":
+            continue
+        it = _session_target(c, items)
+        if it is not None:
+            it.setdefault("sessions", []).append({"name": c.get("session"), "needs": c.get("action"), "since": c.get("since")})
+            drop.add(id(c))
+            continue
+        done = _session_target(c, gone_items)
+        since = _ts(c.get("since"))
+        if done is not None and (since is None or since <= (_ts(verdicts.get(done["id"])) or since)):
+            drop.add(id(c))                         # his verdict on that item answered it
+    if drop:
+        nd["cards"] = [c for c in nd["cards"] if id(c) not in drop]
+        nd["groups"] = {g: sum(1 for c in nd["cards"] if c["group"] == g) for g in (nd.get("groups") or RANK)}
+        nd["count"] = len(nd["cards"])
+    return nd
+
+
 NO_CHECKLIST = "No checklist — ask the task session"
 
 

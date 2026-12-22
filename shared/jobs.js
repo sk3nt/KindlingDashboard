@@ -240,7 +240,9 @@ var kmJobs = (function(){
       (x.note?'<p class="small">'+md(x.note)+'</p>':'')+(x.play==='main'?'<p class="small"><b>Latest playtest of main:</b> '+mainLatest(x.latest)+'</p>':'')+
       (g&&g.downstream&&g.downstream.length?'<p class="small">Tasks waiting on it: '+g.downstream.map(function(n){ return 'T'+n; }).join(', ')+'</p>':'')+
       // One card per build (Steven 2026-12-22): this card also answers the task's playtest ask for the same build
-      (x.playtest?'<p class="small"><b>Also answers the T'+esc(x.playtest.task)+' playtest</b> ('+esc(x.playtest.title)+'): your scored Pass or Needs changes closes it.'+(x.playtest.ask?' The ask: '+esc(clip(x.playtest.ask,240)):'')+'</p>':'')+'</details>';
+      (x.playtest?'<p class="small"><b>Also answers the T'+esc(x.playtest.task)+' playtest</b> ('+esc(x.playtest.title)+'): your scored Pass or Needs changes closes it.'+(x.playtest.ask?' The ask: '+esc(clip(x.playtest.ask,240)):'')+'</p>':'')+
+      // One ask per decision (Steven 2026-12-22 17:02): a session asking about this item says so here, not as a second card
+      (x.sessions&&x.sessions.length?x.sessions.map(function(z){ return '<p class="small"><b>Also asked by the session '+esc(z.name)+'</b>'+(z.since?' (since '+esc(hm(z.since))+')':'')+': “'+esc(clip(z.needs,240))+'”. Your Pass or Needs changes here answers it.</p>'; }).join(''):'')+'</details>';
     if(x.steven_said) h+='<div class="jc-re">You already said “'+esc(x.steven_said)+'” outside the dashboard: write what needs to change, or Pass.</div>';
     if(live){
       var sd=drafts['s:'+it.id]||{};      // Fun / Look / elsewhere survive the 30 s refresh like the note does

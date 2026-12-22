@@ -815,6 +815,41 @@ def test_session_cards_only_for_real_questions_never_the_coordinator(dash, monke
     assert acc["context"]["task"] == 6 and acc["context"]["task_title"] == "Built thing"
 
 
+def test_a_session_ask_about_a_to_judge_item_folds_into_it_and_its_verdict_answers_both(dash, monkeypatch):
+    # Steven 2026-12-22 17:02: "this "To judge" feels like it's doubling up on something": Alva's session card "Steven
+    # to confirm the seed picks on the To judge page" stood beside the item kimodo-relaxstart1-picks.
+    from kindling import judgeq
+    monkeypatch.setenv("KINDLING_SHARED_NOTES", str(dash["root"] / "local_coord123"))
+    since = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    def s(name, needs, since=since):
+        return {"name": name, "needs": needs, "attention": "needs_you", "host_id": "local_x", "summary": "", "status_since": since}
+    png = dash["root"] / "grid.png"; png.write_bytes(b"\x89PNG\r\n")
+    judgeq.ready("relax-picks", "Kimodo relaxed start", "Albin", "Both picks pass at 6", by="Albin", media=[str(png)],
+                 unblocks="Alva retargets the picks; then gate 1", path=dash["events"])
+    judgeq.ready("other-item", "Water foam", "Astrid", "PASS", task="101", by="Rasmus", media=[str(png)], path=dash["events"])
+    view = {"sessions": [s("Alva: key hero clips", "Steven to confirm the seed picks on the To judge page (before ~17:15)"),
+                         s("Ivar: matcher", "confirm other-item before the gate run"),             # names the id
+                         s("VFX sheets", "pick direction (a) soft glow, (b) pin-point core")],      # not about To judge
+            "resources": [], "lanes": [], "at": None}
+    monkeypatch.setattr(app.lockview, "payload", lambda: view)
+    d = app.jobs_payload()
+    sess = sorted(c["session"] for c in d["needs"]["cards"] if c["kind"] == "session")
+    assert sess == ["VFX sheets"] and d["needs"]["count"] == len(d["needs"]["cards"])
+    items = {x["id"]: x for x in d["to_judge"]["items"]}
+    assert [z["name"] for z in items["relax-picks"]["sessions"]] == ["Alva: key hero clips"]
+    assert [z["name"] for z in items["other-item"]["sessions"]] == ["Ivar: matcher"]
+    ub = [i["id"] for g in d["unblock"]["groups"] for i in g["items"]]
+    assert ub.count("judge:relax-picks") == 1 and not any("Alva" in i for i in ub)    # Now and the badge count it once
+    jobs.judge_answer("relax-picks", "Pass", "")                                       # his verdict answers both
+    d = app.jobs_payload()
+    assert "relax-picks" not in [x["id"] for x in d["to_judge"]["items"]]
+    assert "Alva: key hero clips" not in [c["session"] for c in d["needs"]["cards"] if c["kind"] == "session"]
+    later = (datetime.now(timezone.utc) + timedelta(minutes=1)).isoformat()          # the session asks again later
+    view["sessions"][0] = s("Alva: key hero clips", "Steven to confirm the new picks on the To judge page", since=later)
+    d = app.jobs_payload()
+    assert "Alva: key hero clips" in [c["session"] for c in d["needs"]["cards"] if c["kind"] == "session"]
+
+
 def test_a_to_judge_item_offers_its_build_without_a_queue_ask(dash):
     # 2026-12-13, Steven on t114: "this one does not have a build to play" (the item named a build; the queue had no ask)
     from server import app as appmod
