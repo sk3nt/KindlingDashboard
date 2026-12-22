@@ -671,6 +671,8 @@ def test_controls_table_comes_from_main_first_then_the_task_branch_read_only(das
                                "-c", "commit.gpgsign=false", *a], check=True, capture_output=True, text=True).stdout.strip()
     game = dash["game"]
     monkeypatch.setattr(jobs.dashactions, "GAME_ROOT", game)
+    fresh = jobs._CTRL_CACHE.clear                                                     # the 60 s cache, between steps
+    fresh()
     git("init", "-q", "-b", "main"); (game / "a.txt").write_text("1"); git("add", "a.txt"); git("commit", "-qm", "one")
     assert jobs.controls_doc()["missing"].startswith("Production/Design/controls.md is on none of")
     assert "Controls: not written yet" in app.controls_page()
@@ -678,7 +680,9 @@ def test_controls_table_comes_from_main_first_then_the_task_branch_read_only(das
     doc = game / "Production/Design/controls.md"; doc.parent.mkdir(parents=True)
     doc.write_text("| Jump | Space | A <b> |\n"); git("add", "."); git("commit", "-qm", "controls")
     git("checkout", "-q", "main"); assert not doc.exists()                            # not in main's checkout
-    c = jobs.controls_doc()
+    assert "missing" in jobs.controls_doc()                                           # cached for 60 s...
+    fresh()
+    c = jobs.controls_doc()                                                            # ...then read again
     assert c["ref"] == "task/controls-gamepad" and c["commit"] == git("rev-parse", "--short", "task/controls-gamepad")
     base, _ = srv
     with urllib.request.urlopen(base + "/doc/controls") as r:
@@ -686,8 +690,13 @@ def test_controls_table_comes_from_main_first_then_the_task_branch_read_only(das
     assert "from game task/controls-gamepad" in page and "(not on main yet)" in page and "A &lt;b&gt;" in page
     assert app.jobs_payload()["controls"]["ref"] == "task/controls-gamepad"
     git("merge", "-q", "--ff-only", "task/controls-gamepad")                          # merged: main wins
+    fresh()
     assert jobs.controls_doc()["ref"] == "main" and "(not on main yet)" not in app.controls_page()
     assert git("status", "--porcelain") == "" and git("branch", "--show-current") == "main"   # nothing written or checked out
+    def boom(*a, **k):
+        raise TimeoutError("git hung")
+    monkeypatch.setattr(jobs, "_git", boom); fresh()                                   # git broken: said, not "not written"
+    assert app._controls()["missing"].startswith("unreadable: TimeoutError")
 
 
 def test_play_main_offers_only_mains_newest_playtest_build(dash, monkeypatch):
