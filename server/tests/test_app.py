@@ -350,6 +350,42 @@ def test_open_tasks_and_queue_share_one_state():
     old = "ready (2026-12-20). Was (2026-12-12): blocked on the licence"
     t = {"n": 7, "status": old, "k": QS.classify(old, "")}
     assert t["k"] == "ready" and jobs._task_state(t, "", set(), {})[0] == "ready"
+    assert QS.classify("waiting on Stevens build", "") == "steven"                 # no apostrophe (Tor nit 2)
+
+
+def test_body_rules_live_in_classify_so_every_task_agrees():
+    """Tor round 1 on 0a37892: the queue still read its own body rules (Waits on Steven, the Estimate's Waits on,
+    Depends on, "in progress"), so T65, T70, T84, T86, T102 and T78 read ready in Open tasks and waiting in the
+    queue. They live in queue_state.state now; _task_state only maps the one state to its labels."""
+    from server import queue_state as QS
+    est = "- Estimate (coordinator, 2026-12-20): 2 h agent. Waits on: {}. Basis: x.\n"
+    rows = {
+        1: ("ready", "- Waits on Steven: his yes for the downloads.\n", "steven", "waiting_steven"),
+        2: ("ready", "- Waits on Steven: nothing.\n", "ready", "ready"),
+        3: ("ready", est.format("Alva's batch 2"), "blocked", "waiting_other"),
+        4: ("ready", est.format("Steven's verdict"), "steven", "waiting_steven"),
+        5: ("ready", est.format("nothing"), "ready", "ready"),                      # T78
+        6: ("ready", "- Depends on: task 1 (the downloads)\n", "blocked", "waiting_other"),
+        7: ("ready", "- Depends on: task 99 (closed)\n", "ready", "ready"),         # not an open task
+        8: ("in progress (Ivar, chains)", "", "active", "running"),                   # T70's space
+        9: ("in-progress", "", "active", "running"),
+        # Coordinator 2026-12-22 (Tor nit 3): a "Waits on Steven" line wins over a waiting Status
+        10: ("awaiting the coordinator's merge", "- Waits on Steven: the merge word.\n", "steven", "waiting_steven"),
+        11: ("blocked on the Gaea licence", "", "blocked", "blocked"),
+        12: ("parked (2026-12-01)", "- Waits on Steven: a yes.\n", "parked", "parked"),
+    }
+    text = "".join(f"### {n}. Task {n}\n- Status: {st}\n{body}\n" for n, (st, body, _, _) in rows.items())
+    tasks, _ = QS.parse_queue(text)
+    bodies = QS.task_bodies(text)
+    open_ids = {t["n"] for t in tasks if t["k"] != "done"}
+    label = {"ready": {"ready"}, "active": {"running"}, "blocked": {"blocked", "waiting_other"},
+             "steven": {"waiting_steven"}, "review": {"waiting_steven"}, "parked": {"parked"}}
+    for t in tasks:                                       # the queue's label always matches Open tasks' state
+        st, _, k, q = rows[t["n"]]
+        got = jobs._task_state(t, bodies[t["n"]], open_ids, {})
+        assert (t["k"], got[0]) == (k, q), (t["n"], t["k"], got)
+        assert got[0] in label[t["k"]]
+    assert next(t for t in tasks if t["n"] == 1)["why"] == "his yes for the downloads."
 
 
 def test_feed_is_newest_first_plain_lines_and_names_a_bad_log(dash):
@@ -578,6 +614,11 @@ def test_pending_work_states_from_records_only(dash, monkeypatch):
     bodies = {1: "- Estimate (coordinator, 2026-12-11): 1-2 h agent, bench none. Basis: x.",
               4: "- Depends on: task 1 in the repo.\n- Next: tonight's gate repeat, est 25 min (run-gate.sh).",
               3: "- Waits on Steven: nothing."}
+    from server import queue_state as QS                  # the one state, as parse_queue gives it (Tor round 1, 0a37892)
+    open_ids = {t["n"] for t in tasks if t["k"] != "done"}
+    for t in tasks:
+        if t["k"] in ("ready", "blocked"):
+            t["k"], t["why"] = QS.state(t["status"], bodies.get(t["n"], ""), open_ids, t["n"])
     monkeypatch.setattr(jobs, "queue", lambda sources: ("", tasks, bodies))
     now = datetime.now(timezone.utc).astimezone().replace(hour=12, minute=0).astimezone(timezone.utc)
     p = jobs.pending(view={"resources": [], "lanes": []}, now=now, needs_cards=[{"action": "Pick a sky", "task": None, "source": "x"}])

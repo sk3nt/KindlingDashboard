@@ -2002,8 +2002,6 @@ STATE_LABEL = {"running": "running", "ready": "ready", "scheduled": "scheduled",
                "waiting_other": "waiting on another task or agent", "blocked": "blocked", "unknown": "state not recorded",
                "parked": "parked"}
 _EST_RE = re.compile(r"^\s*- Estimate \(coordinator[^)]*\):\s*(.+)$", re.M)
-_WAITS_RE = re.compile(r"Waits on:\s*([^.]+(?:\.[^ A-Z][^.]*)*)")
-_WSTEVEN_RE = re.compile(r"^- Waits on Steven:\s*(.+)$", re.M)
 _DEP_RE = re.compile(r"^- Depends on:\s*(.+)$", re.M)
 _PLAN_RE = re.compile(r"\b(tonight|late[- ]evening lane)\b", re.I)
 _PLAN_WHAT = re.compile(r"\b[\w-]+\.(?:sh|ps1|py)\b|\b(?:est(?:imate)?\.?|about)\s*\d|\bqueued\b|\b(run|gate|gates|record|batch|sitting|repeats?)\b", re.I)
@@ -2021,7 +2019,11 @@ def _est_minutes(text: str) -> float | None:
 
 
 def _task_state(t: dict, body: str, open_ids: set, holders: dict) -> tuple[str, str]:
-    st = (t.get("status") or "").strip(); low = st.lower(); k = t.get("k")
+    """The queue's label for the task's one state (queue_state.state, the same "k" Open tasks shows; Steven
+    2026-12-22: "make sure these states are pulling from same source"). Only a lock held adds to it: running.
+    body and open_ids are kept for callers; the state already used them."""
+    st = (t.get("status") or "").strip(); k = t.get("k")
+    why = _plain(t.get("why") or "").strip()[:160] or _plain(st)[:160]
     if k == "parked":
         return "parked", _plain(st)[:160]
     if t["n"] in holders:
@@ -2029,29 +2031,12 @@ def _task_state(t: dict, body: str, open_ids: set, holders: dict) -> tuple[str, 
     if k == "review":
         return "waiting_steven", "his acceptance"
     if k == "steven":
-        return "waiting_steven", _plain(st)[:160]
-    # The queue's own state (queue_state.classify) decides, so Open tasks and the queue agree (Steven 2026-12-22: "make
-    # sure these states are pulling from same source"). The old word search found "blocked" in a status's history.
+        return "waiting_steven", why
     if k == "blocked":
-        return ("blocked" if low.startswith("blocked") else "waiting_other"), _plain(st)[:160]
-    ws = _WSTEVEN_RE.search(body or "")
-    if ws and not re.match(r"\s*nothing\b", ws.group(1), re.I):
-        return "waiting_steven", _plain(ws.group(1))[:160]
-    est = _EST_RE.search(body or ""); wo = _WAITS_RE.search(est.group(1)) if est else None
-    if wo:
-        w = _plain(wo.group(1)).strip()
-        if re.search(r"\bsteven\b", w, re.I):
-            return "waiting_steven", w[:160]
-        return "waiting_other", w[:160]
-    dep = _DEP_RE.search(body or "")
-    if dep:
-        open_deps = [n for n in (int(x) for x in re.findall(r"\btasks?\s+(\d+)(?:\s+and\s+(\d+))?", dep.group(1)) and
-                     re.findall(r"\b(\d{1,3})\b", dep.group(1))) if n in open_ids and n != t["n"]]
-        if open_deps:
-            return "waiting_other", "task " + ", ".join(str(n) for n in open_deps)
-    if "in progress" in low:
+        return ("blocked" if not t.get("why") and st.lower().startswith("blocked") else "waiting_other"), why
+    if k == "active":
         return "running", "in progress (agent at work; no bench lock held)"
-    if k == "ready" or low.startswith("ready"):
+    if k == "ready":
         return "ready", ""
     return "unknown", _plain(st)[:160]
 

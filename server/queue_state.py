@@ -49,7 +49,48 @@ def sent_back(status, body):
     return None if dates and max(dates) > when else why.strip()
 
 
-def classify(status, body):
+_STEVEN = re.compile(r"\bstevens?\b", re.I)            # "Steven", "Steven's", "Stevens" (no apostrophe)
+_WSTEVEN = re.compile(r"^- Waits on Steven:\s*(.+)$", re.M)
+_EST_COORD = re.compile(r"^\s*- Estimate \(coordinator[^)]*\):\s*(.+)$", re.M)
+_WAITS = re.compile(r"Waits on:\s*([^.]+(?:\.[^ A-Z][^.]*)*)")
+_DEP = re.compile(r"^- Depends on:\s*(.+)$", re.M)
+
+
+def classify(status, body, open_ids=None, n=None):
+    """The task's one state (Open tasks, the queue, the counts): see state()."""
+    return state(status, body, open_ids, n)[0]
+
+
+def state(status, body, open_ids=None, n=None):
+    """(state, why). The Status line's lead decides first; for a task that is ready, in progress or waiting by its
+    Status, the body's waits then refine it, in this order: a "- Waits on Steven:" line (it wins over a waiting
+    Status, coordinator 2026-12-22), a waiting Status, the coordinator Estimate's "Waits on:", a "- Depends on:" an
+    open task (open_ids, when known). why is the waited-on text, '' when the Status itself says it.
+    Steven 2026-12-22: "make sure these states are pulling from same source": the queue (server/jobs._task_state)
+    only maps this state to its labels, so Open tasks and the queue cannot disagree."""
+    k = _status_state(status, body)
+    if k not in ("ready", "active", "blocked"):
+        return k, ""
+    ws = _WSTEVEN.search(body or "")
+    if ws and not re.match(r"\s*nothing\b", ws.group(1), re.I):
+        return "steven", ws.group(1).strip()
+    if k == "blocked":
+        return k, ""
+    est = _EST_COORD.search(body or "")
+    wo = _WAITS.search(est.group(1)) if est else None
+    if wo and not re.match(r"\s*(nothing|none|no one|nobody)\b", wo.group(1), re.I):   # T78: "Waits on: nothing."
+        w = wo.group(1).strip()
+        return ("steven" if _STEVEN.search(w) else "blocked"), w
+    dep = _DEP.search(body or "")
+    if dep and open_ids is not None:
+        nums = re.findall(r"\btasks?\s+(\d+)", dep.group(1)) and re.findall(r"\b(\d{1,3})\b", dep.group(1))
+        open_deps = [int(x) for x in nums if int(x) in open_ids and int(x) != n]
+        if open_deps:
+            return "blocked", "task " + ", ".join(str(x) for x in open_deps)
+    return k, ""
+
+
+def _status_state(status, body):
     s = status.lower()
     accepted = bool(re.search(r"^\s*-?\s*Accepted:\s*Steven", body, re.M))
     if s.startswith("done") and not accepted and sent_back(status, body) is not None:
@@ -62,7 +103,7 @@ def classify(status, body):
         return "done"
     if s.startswith("parked"):
         return "parked"
-    if s.startswith("in-progress"):
+    if s.startswith(("in-progress", "in progress")):
         return "active"
     if s.startswith("awaiting-approval") or s.startswith("awaiting steven"):
         return "steven"
@@ -73,7 +114,7 @@ def classify(status, body):
     # status's lead clause counts, never older history further along the line.
     if s.startswith(("waiting", "blocked")):
         lead = re.split(r"[.;(]", s, 1)[0]
-        return "steven" if re.search(r"\bsteven\b", lead) else "blocked"
+        return "steven" if _STEVEN.search(lead) else "blocked"
     if s.startswith("ready") or s.startswith("approved"):
         notes = " ".join(re.findall(r"Claude Code notes:?(.*)", body))
         return "active" if re.search(r"\bstarted\b", notes) else "ready"
@@ -86,6 +127,17 @@ ORDER = ["active", "ready", "blocked", "steven", "review", "done", "parked"]
 
 
 def parse_queue(text):
+    """Tasks with their one state "k" and its "why"; a "- Depends on:" counts only while that task is open, so the
+    states are worked out twice: first from each task alone, then with the open set."""
+    tasks = _parse_tasks(text)
+    open_ids = {t["n"] for t in tasks if t["k"] != "done"}
+    for t in tasks:
+        t["k"], t["why"] = state(t["status"], t.pop("_body"), open_ids, t["n"])
+    dec = re.findall(r"^- (?:\*\*)?(?:2026-\d\d-\d\d|[A-Z][^.]*\(Steven, chat 2026-\d\d-\d\d\)).*$", text, re.M)
+    return tasks, dec[-6:]
+
+
+def _parse_tasks(text):
     tasks = []
     for m in re.finditer(r"^### (\d+)\. (.+?)\n(.*?)(?=^### |\Z)", text, re.S | re.M):
         n, title, body = int(m.group(1)), m.group(2).strip(), m.group(3)
@@ -101,9 +153,8 @@ def parse_queue(text):
         pr = re.search(r"^- Priority: (now|next|later)\b", body, re.M | re.I)
         tasks.append({"n": n, "title": title, "status": status, "epic": epic, "k": classify(status, body),
                       "est": es[-1].strip() if es else "", "proposed": proposed, "owner": ow.group(1).strip() if ow else "",
-                      "sent_back": sent_back(status, body), "prio": pr.group(1).lower() if pr else ""})
-    dec = re.findall(r"^- (?:\*\*)?(?:2026-\d\d-\d\d|[A-Z][^.]*\(Steven, chat 2026-\d\d-\d\d\)).*$", text, re.M)
-    return tasks, dec[-6:]
+                      "sent_back": sent_back(status, body), "prio": pr.group(1).lower() if pr else "", "_body": body})
+    return tasks
 
 
 def read_queue(root):
