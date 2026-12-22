@@ -312,6 +312,9 @@ var kmJobs = (function(){
     return '<span class="small"><b>'+esc(hm(t.played))+'</b> · '+esc(t.how)+(t.build?' · <span class="mono">'+esc(t.build)+'</span>':'')+(t.click_to_launch_s!=null?' · <b>launched '+esc(t.click_to_launch_s)+' s after the click</b>':'')+'</span><br>'+
       (sc?'<span class="small">Fun <b>'+esc(sc.fun)+'</b> · Look <b>'+esc(sc.look)+'</b>'+(sc.note?' · “'+esc(clip(sc.note,160))+'”':'')+'</span>':'<span class="small jna">not scored</span>');
   }
+  // Builds to play: a task's playtest ask that lives on its To judge card says so here, linked to that card (Tor on
+  // 255969c: the page otherwise showed nothing for T110 while it asks)
+  function foldedHtml(d){ var fa=foldedAsks(d); return fa.length?'<section class="wf-card jpart" id="jplayfold" data-pg="playtests"><ul class="nowmini">'+fa.map(function(x){ return '<li><b>T'+esc(x.playtest.task)+' asks:</b> <a href="#/judge" data-j="tojudge" data-id="'+esc(x.id)+'">play it on To judge</a> <span class="small">('+esc(clip(x.title||x.what,80))+': Play and your scored verdict are on that card)</span></li>'; }).join('')+'</ul></section>':''; }
   function mainPlayHtml(d){
     var m=d.main_play, h='<section class="wf-card jpart" id="jplaymain" data-pg="playtests"><h3>Current game main'+(m&&m.head?' ('+esc(String(m.head).slice(0,7))+')':'')+', what\'s merged today</h3>';
     if(!m) return h+'<p class="small">Loading…</p></section>';
@@ -410,6 +413,9 @@ var kmJobs = (function(){
         '<td><span class="chip '+(/^(Pass|Accept|Yes)/.test(x.choice)?'ok':/^(Needs changes|Send back|Not yet)/.test(x.choice)?'bad':/^Scored/.test(x.choice)?'acc':'info')+'">'+esc(clip(x.choice,28))+'</span></td><td>'+pu+(x.undo_left_s>0?' '+btn('Undo ('+Math.ceil(x.undo_left_s/60)+' min left)','undo',A('id',x.id)):'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
     return h+'<p class="small jsrc">From logs/steven-replies.jsonl (every reply with its pickup and the coordinator\'s answer) and score events of game main in logs/events.jsonl. Undo works for 5 min, only before pickup.</p></section>';
   }
+  // A playtest ask folded into its To judge card (one card per build, Steven 2026-12-22): the To judge items carrying it
+  function foldedAsks(d){ var t=(d||{}).to_judge; return t&&!t.error?(t.items||[]).filter(function(x){ return x.playtest; }):[]; }
+  function foldedAsk(d, task){ return foldedAsks(d).filter(function(x){ return String(x.playtest.task)===String(task); })[0]; }
   function playHtml(d){
     var h='<section class="jpart wf-card'+(d.playtests.length?'':' noask')+'" id="jplay" data-pg="dashboard playtests"><h3>Playtests <span class="cnt">'+d.playtests.length+'</span></h3>';
     if(d.playtests.length) h+= d.gpu_busy ? '<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Play is refused while another job holds the GPU. In the late-evening lane (17:45 to 22:00) you can choose to queue for it instead.</div>' : '<p class="small ok">GPU free.</p>';
@@ -801,8 +807,11 @@ var kmJobs = (function(){
     if(!b) h+='<td><span class="jna">no build</span></td>';
     else h+='<td><span class="mono path" title="'+esc(b.folder)+'">'+esc(b.where)+(r.repo==='game'?' <span class="small">(game)</span>':'')+'</span><br><span class="small">'+esc(b.exe)+' · built '+esc(hm(b.built))+' · '+(b.commit?'from '+esc(b.commit):'commit not recorded')+(r.builds>1?' · '+r.builds+' builds in this checkout':'')+'</span><br>'+
       (b.stale?'<span class="wf-flag stop">stale</span> ':'<span class="wf-pill fr">current</span> ')+'<span class="small">'+esc(b.why)+'</span></td>';
-    return h+'<td>'+(r.ask_task?'<a class="wf-ask" href="#/playtests" data-j="toask" title="Task '+esc(r.ask_task)+' asks you to play this build: Play is on its ask card">Ask · task '+esc(r.ask_task)+'</a><br>':
-      r.ask_task_other_build?'<span class="small">Task '+esc(r.ask_task_other_build)+' asks for another build</span><br>':'')+ptHtml(r.playtest)+'</td></tr>';
+    var fj=r.ask_task?foldedAsk(data, r.ask_task):null;     // its ask is on a To judge card: link to that card
+    var fo=r.ask_task_other_build?foldedAsk(data, r.ask_task_other_build):null;
+    return h+'<td>'+(fj?'<a class="wf-ask" href="#/judge" data-j="tojudge" data-id="'+esc(fj.id)+'" title="Task '+esc(r.ask_task)+' asks you to play this build: Play is on its To judge card">Ask · task '+esc(r.ask_task)+'</a><br>':
+      r.ask_task?'<a class="wf-ask" href="#/playtests" data-j="toask" title="Task '+esc(r.ask_task)+' asks you to play this build: Play is on its ask card">Ask · task '+esc(r.ask_task)+'</a><br>':
+      r.ask_task_other_build?'<span class="small">Task '+esc(r.ask_task_other_build)+' asks for another build'+(fo?': <a href="#/judge" data-j="tojudge" data-id="'+esc(fo.id)+'">play it on To judge</a>':'')+'</span><br>':'')+ptHtml(r.playtest)+'</td></tr>';
   }
   // Latest playtest of a checkout (Steven 2026-12-12: "list latest playtests, even if there's no ask"), from Play
   // launches and scores in logs/events.jsonl (server: _latest_playtest).
@@ -885,7 +894,7 @@ var kmJobs = (function(){
     var wt=document.getElementById('wftop'); if(wt) wt.innerHTML=healthHtml(d);
     var M=live&&d.metrics;
     var F=live&&d.forecast; fcData=F;
-    var centre = nowHtml(d) + statsHtml(n, ct, nowCount(d)) + nowFoot(d) + ubHtml(d) + (live ? waitHtml(n.waiting,'decisions') : '') + historyHtml(d) + '<section class="wf-card" id="jnodec" data-pg="decisions"><p class="ok">No decisions wait on you. Reviews and playtests are on <a href="#/judge">To judge</a>.</p></section>' + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? mainPlayHtml(d) : '') + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
+    var centre = nowHtml(d) + statsHtml(n, ct, nowCount(d)) + nowFoot(d) + ubHtml(d) + (live ? waitHtml(n.waiting,'decisions') : '') + historyHtml(d) + '<section class="wf-card" id="jnodec" data-pg="decisions"><p class="ok">No decisions wait on you. Reviews and playtests are on <a href="#/judge">To judge</a>.</p></section>' + (live&&n.idle_sessions&&n.idle_sessions.length?'<section class="wf-card" data-pg="decisions">'+idleHtml(n.idle_sessions)+'</section>':'') + (F ? pendingHtml(d.pending, d.completed) + qTableHtml(F, d) + timelineHtml(F, d.pending) : '') + (live && d.completed ? completedHtml(d.completed) + histHtml(d.completed.history) : '') + (live ? foldedHtml(d) + mainPlayHtml(d) : '') + brShortHtml() + branchesHtml() + (M ? runsHtml(M) : '');
     var top = live ? queuedCard(d) + benchCard(d, M) + (M ? tilesHtml(M, nowCount(d)) : '') : liveOnly('Queued runs','jqueued') + liveOnly('Bench','jbench');
     var side = live ? lanesCard(d) + (M ? timesHtml(M) : '') + costHtml(d) : liveOnly('Job runner','jlanes') + liveOnly('Spend','jcost');
     var fd=document.getElementById('kmfeed'), at=document.getElementById('alltasks');   // Steven 2026-12-12: the activity feed sits under the Open tasks list
