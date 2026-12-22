@@ -107,6 +107,17 @@ def jobs_payload() -> dict:
         c = {"blocked": f"spend unreadable: {type(exc).__name__}: {exc}; paid runs hold (rule 6)"}
     nd = jobs.needs(view=view)
     try:
+        tj = jobs.to_judge()
+    except Exception as exc:  # noqa: BLE001 - the page says the list is unreadable, never an empty "nothing to judge"
+        tj = {"error": f"{type(exc).__name__}: {exc}"}
+    # One ask per decision (Steven 2026-12-22 17:02): a session's ask about an open To judge item folds into it, before
+    # the queue, the Needs-you groups and the counts are made.
+    try:
+        jobs.fold_sessions(nd, tj)
+    except Exception as exc:  # noqa: BLE001 - unfolded is the safe side: both show, nothing is hidden
+        nd.setdefault("sources", []).append(jobs._src("session asks folded into To judge", "live sessions", False,
+                                                      f"{type(exc).__name__}: {exc}"))
+    try:
         pend = jobs.pending(view, needs_cards=nd.get("cards"))
     except Exception as exc:          # the rest of the page still loads; the queue card says why it is missing
         pend = {"error": f"{type(exc).__name__}: {exc}"}
@@ -115,20 +126,19 @@ def jobs_payload() -> dict:
     except Exception as exc:  # noqa: BLE001 - shown as blocked on the card, never a fake build
         pmain = {"error": f"{type(exc).__name__}: {exc}"}
     try:
-        tj = jobs.to_judge()
-    except Exception as exc:  # noqa: BLE001 - the page says the list is unreadable, never an empty "nothing to judge"
-        tj = {"error": f"{type(exc).__name__}: {exc}"}
-    try:
         hist = jobs.history()
     except Exception as exc:  # noqa: BLE001 - the History page says why it is empty, never "no answers"
         hist = {"error": f"{type(exc).__name__}: {exc}"}
     if "error" not in pmain and "error" not in tj:
         pmain["not_in_main"] = jobs.not_in_main(tj)
+    # One card per build (Steven 2026-12-22, two T110 cards): a playtest card whose build an open To judge item plays
+    # folds into that item before the Needs-you groups and counts are made.
+    pts = jobs.fold_playtests(jobs.playtests(srcs), tj if "error" not in tj else {})
     try:
         ub = jobs.unblock(nd, tj if "error" not in tj else {})
     except Exception as exc:  # noqa: BLE001 - said on the page, never an empty "nothing blocks"
         ub = {"error": f"{type(exc).__name__}: {exc}"}
-    return {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "history": hist, "playtests": jobs.playtests(srcs),
+    return {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "history": hist, "playtests": pts,
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
             "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view), "forecast": jobs.forecast(view), "completed": jobs.completed(),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},
