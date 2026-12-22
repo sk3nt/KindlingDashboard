@@ -663,6 +663,33 @@ def test_session_jobs_run_in_lanes_then_show_with_next_step(dash):
 
 
 
+def test_controls_table_comes_from_main_first_then_the_task_branch_read_only(dash, srv, monkeypatch):
+    # Steven 2026-12-22, playtesting with a controller: every Play card links the controls table, read from git
+    import subprocess
+    def git(*a):
+        return subprocess.run(["git", "-C", str(game), "-c", "safe.directory=*", "-c", "user.name=t", "-c", "user.email=t@t",
+                               "-c", "commit.gpgsign=false", *a], check=True, capture_output=True, text=True).stdout.strip()
+    game = dash["game"]
+    monkeypatch.setattr(jobs.dashactions, "GAME_ROOT", game)
+    git("init", "-q", "-b", "main"); (game / "a.txt").write_text("1"); git("add", "a.txt"); git("commit", "-qm", "one")
+    assert jobs.controls_doc()["missing"].startswith("Production/Design/controls.md is on none of")
+    assert "Controls: not written yet" in app.controls_page()
+    git("checkout", "-qb", "task/controls-gamepad")
+    doc = game / "Production/Design/controls.md"; doc.parent.mkdir(parents=True)
+    doc.write_text("| Jump | Space | A <b> |\n"); git("add", "."); git("commit", "-qm", "controls")
+    git("checkout", "-q", "main"); assert not doc.exists()                            # not in main's checkout
+    c = jobs.controls_doc()
+    assert c["ref"] == "task/controls-gamepad" and c["commit"] == git("rev-parse", "--short", "task/controls-gamepad")
+    base, _ = srv
+    with urllib.request.urlopen(base + "/doc/controls") as r:
+        page = r.read().decode()
+    assert "from game task/controls-gamepad" in page and "(not on main yet)" in page and "A &lt;b&gt;" in page
+    assert app.jobs_payload()["controls"]["ref"] == "task/controls-gamepad"
+    git("merge", "-q", "--ff-only", "task/controls-gamepad")                          # merged: main wins
+    assert jobs.controls_doc()["ref"] == "main" and "(not on main yet)" not in app.controls_page()
+    assert git("status", "--porcelain") == "" and git("branch", "--show-current") == "main"   # nothing written or checked out
+
+
 def test_play_main_offers_only_mains_newest_playtest_build(dash, monkeypatch):
     import subprocess
     def git(repo, *a):

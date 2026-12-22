@@ -1741,6 +1741,25 @@ def _git(repo: Path, *args, timeout: int = 20) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+# The game's controls table, for every Play card (Steven 2026-12-22, playtesting with a controller). Read-only from git:
+# game main first, the task branch until it is merged; never a checkout, never a write.
+CONTROLS_PATH = "Production/Design/controls.md"
+CONTROLS_REFS = ("main", "refs/heads/task/controls-gamepad")
+
+
+def controls_doc(text: bool = False) -> dict:
+    """{"ref", "commit"} (and "text" when asked) of the first ref holding the controls table, else {"missing": ...}."""
+    game = Path(dashactions.GAME_ROOT)
+    for ref in CONTROLS_REFS:
+        body = _git(game, "show", f"{ref}:{CONTROLS_PATH}")
+        if body:
+            out = {"ref": ref.removeprefix("refs/heads/"), "commit": _git(game, "rev-parse", "--short", ref), "path": CONTROLS_PATH}
+            if text:
+                out["text"] = body
+            return out
+    return {"missing": f"{CONTROLS_PATH} is on none of: " + ", ".join(r.removeprefix("refs/heads/") for r in CONTROLS_REFS)}
+
+
 def _newest_build(repo: Path) -> tuple[dict | None, int]:
     b, best, n = repo / "Builds", None, 0
     if not b.is_dir():

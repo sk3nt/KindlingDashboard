@@ -97,6 +97,28 @@ def task_info(task: str, exe: str = "") -> dict:
     return j
 
 
+def _controls() -> dict:
+    try:
+        return jobs.controls_doc()
+    except Exception as exc:  # noqa: BLE001 - the card says the table can't be read, never a dead link
+        return {"missing": f"unreadable: {type(exc).__name__}: {exc}"}
+
+
+def controls_page() -> str:
+    """The controls table as a plain page: the markdown as text, and the ref and commit it came from."""
+    import html
+    try:
+        c = jobs.controls_doc(text=True)
+    except Exception as exc:  # noqa: BLE001
+        c = {"missing": f"unreadable: {type(exc).__name__}: {exc}"}
+    head = ("Controls: not written yet (" + c["missing"] + ")" if c.get("missing") else
+            f"{c['path']} from game {c['ref']} {c['commit']}" + ("" if c["ref"] == "main" else " (not on main yet)"))
+    return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Controls</title><style>body{font:15px system-ui;"
+            "margin:1.5em;max-width:60em}pre{white-space:pre-wrap;font:14px ui-monospace,Consolas,monospace}"
+            ".src{color:#666}</style></head><body><h1>Controls</h1><p class='src'>" + html.escape(head) + "</p>"
+            + ("<pre>" + html.escape(c["text"]) + "</pre>" if c.get("text") else "") + "</body></html>")
+
+
 def jobs_payload() -> dict:
     view = lockview.payload()
     tok = steven_token.state()
@@ -139,6 +161,7 @@ def jobs_payload() -> dict:
     except Exception as exc:  # noqa: BLE001 - said on the page, never an empty "nothing blocks"
         ub = {"error": f"{type(exc).__name__}: {exc}"}
     return {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "history": hist, "playtests": pts,
+            "controls": _controls(),
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
             "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view), "forecast": jobs.forecast(view), "completed": jobs.completed(),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},
@@ -288,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps(lockview.payload(), indent=1).encode(), "application/json; charset=utf-8")
         elif path == "/api/locks":
             self._send(200, json.dumps(lockview.locks_payload(), indent=1).encode(), "application/json; charset=utf-8")
-        elif self._foreign() and (path.startswith("/api/") or path.startswith("/report/")):
+        elif self._foreign() and (path.startswith("/api/") or path.startswith("/report/") or path.startswith("/doc/")):
             self._json(403, {"error": "origin not allowed"})
         elif path == "/api/token":
             self._json(200, {"token": dashactions.TOKEN})
@@ -320,6 +343,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, dashactions.task_detail(urllib.parse.unquote(path[len("/api/taskdetail/"):])))
             except (ValueError, FileNotFoundError) as exc:
                 self._json(404, {"error": str(exc)})
+        elif path == "/doc/controls":     # the controls table, read-only from git, with the ref it came from
+            self._send(200, controls_page().encode(), "text/html; charset=utf-8", private=True)
         elif path.startswith("/report/"):
             try:
                 f = dashactions.report_path(urllib.parse.unquote(path[len("/report/"):]))
