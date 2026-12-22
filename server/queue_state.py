@@ -51,7 +51,9 @@ def sent_back(status, body):
 
 _STEVEN = re.compile(r"\bstevens?\b", re.I)            # "Steven", "Steven's", "Stevens" (no apostrophe)
 _WSTEVEN = re.compile(r"^- Waits on Steven:\s*(.+)$", re.M)
-_EST_COORD = re.compile(r"^\s*- Estimate \(coordinator[^)]*\):\s*(.+)$", re.M)
+_EST_COORD = re.compile(r"^\s*- Estimate \(coordinator([^)]*)\):\s*(.+)$", re.M)
+_DATE = re.compile(r"\d{4}-\d\d-\d\d")
+_CLOSED = re.compile(r"^\s*(?:done|closed|discarded)\b", re.I)
 _WAITS = re.compile(r"Waits on:\s*([^.]+(?:\.[^ A-Z][^.]*)*)")
 _DEP = re.compile(r"^- Depends on:\s*(.+)$", re.M)
 
@@ -66,10 +68,13 @@ def state(status, body, open_ids=None, n=None):
     Status, the body's waits then refine it, in this order: a "- Waits on Steven:" line (it wins over a waiting
     Status, coordinator 2026-12-22), a waiting Status, the coordinator Estimate's "Waits on:", a "- Depends on:" an
     open task (open_ids, when known). why is the waited-on text, '' when the Status itself says it.
+    Tor round 1 (coordinator 2026-12-22): a done or closed Status takes no body rule (T86, T102 read "steven"), and the
+    Estimate's wait counts only while it is not older than the newest date in the Status, the test sent_back uses (T65,
+    T70, T84: waits written 2026-12-11 under Statuses of 12-12 to 12-14 would put stale asks before Steven).
     Steven 2026-12-22: "make sure these states are pulling from same source": the queue (server/jobs._task_state)
     only maps this state to its labels, so Open tasks and the queue cannot disagree."""
     k = _status_state(status, body)
-    if k not in ("ready", "active", "blocked"):
+    if k not in ("ready", "active", "blocked") or _CLOSED.match(status or ""):
         return k, ""
     ws = _WSTEVEN.search(body or "")
     if ws and not re.match(r"\s*nothing\b", ws.group(1), re.I):
@@ -77,7 +82,7 @@ def state(status, body, open_ids=None, n=None):
     if k == "blocked":
         return k, ""
     est = _EST_COORD.search(body or "")
-    wo = _WAITS.search(est.group(1)) if est else None
+    wo = _WAITS.search(est.group(2)) if est and not _older(est.group(1), status) else None
     if wo and not re.match(r"\s*(nothing|none|no one|nobody)\b", wo.group(1), re.I):   # T78: "Waits on: nothing."
         w = wo.group(1).strip()
         return ("steven" if _STEVEN.search(w) else "blocked"), w
@@ -88,6 +93,12 @@ def state(status, body, open_ids=None, n=None):
         if open_deps:
             return "blocked", "task " + ", ".join(str(x) for x in open_deps)
     return k, ""
+
+
+def _older(written, status):
+    """True when a line written on its dates is older than the newest date in the Status (no dates: not older)."""
+    w, st = _DATE.findall(written or ""), _DATE.findall(status or "")
+    return bool(w and st and max(w) < max(st))
 
 
 def _status_state(status, body):
@@ -151,7 +162,7 @@ def _parse_tasks(text):
         es = re.findall(r"^\s*- Estimate(?: \([^)]*\))?: (.*)$", body, re.M)
         # Steven 2026-12-14: "the queued list should be prioritized to now/next/later" (task files' "- Priority:" line)
         pr = re.search(r"^- Priority: (now|next|later)\b", body, re.M | re.I)
-        tasks.append({"n": n, "title": title, "status": status, "epic": epic, "k": classify(status, body),
+        tasks.append({"n": n, "title": title, "status": status, "epic": epic, "k": _status_state(status, body),
                       "est": es[-1].strip() if es else "", "proposed": proposed, "owner": ow.group(1).strip() if ow else "",
                       "sent_back": sent_back(status, body), "prio": pr.group(1).lower() if pr else "", "_body": body})
     return tasks

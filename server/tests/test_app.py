@@ -346,10 +346,10 @@ def test_open_tasks_and_queue_share_one_state():
     assert QS.classify("waiting on task 112: Alva keys batch 2", "") == "blocked"
     assert QS.classify("blocked on the Gaea licence", "") == "blocked"
     t = {"n": 99, "status": t99, "k": QS.classify(t99, "")}
-    assert jobs._task_state(t, "", set(), {})[0] == "waiting_steven"
+    assert jobs._task_state(t, {})[0] == "waiting_steven"
     old = "ready (2026-12-20). Was (2026-12-12): blocked on the licence"
     t = {"n": 7, "status": old, "k": QS.classify(old, "")}
-    assert t["k"] == "ready" and jobs._task_state(t, "", set(), {})[0] == "ready"
+    assert t["k"] == "ready" and jobs._task_state(t, {})[0] == "ready"
     assert QS.classify("waiting on Stevens build", "") == "steven"                 # no apostrophe (Tor nit 2)
 
 
@@ -359,6 +359,7 @@ def test_body_rules_live_in_classify_so_every_task_agrees():
     queue. They live in queue_state.state now; _task_state only maps the one state to its labels."""
     from server import queue_state as QS
     est = "- Estimate (coordinator, 2026-12-20): 2 h agent. Waits on: {}. Basis: x.\n"
+    old_est = est.replace("2026-12-20", "2026-12-11")
     rows = {
         1: ("ready", "- Waits on Steven: his yes for the downloads.\n", "steven", "waiting_steven"),
         2: ("ready", "- Waits on Steven: nothing.\n", "ready", "ready"),
@@ -373,16 +374,20 @@ def test_body_rules_live_in_classify_so_every_task_agrees():
         10: ("awaiting the coordinator's merge", "- Waits on Steven: the merge word.\n", "steven", "waiting_steven"),
         11: ("blocked on the Gaea licence", "", "blocked", "blocked"),
         12: ("parked (2026-12-01)", "- Waits on Steven: a yes.\n", "parked", "parked"),
+        # Tor round 1, fix 1: an Estimate wait older than the Status's newest date is stale (T65, T70, T84)
+        13: ("ready (2026-12-14): approved, not started", old_est.format("Steven's yes"), "ready", "ready"),
+        14: ("ready (2026-12-10): waits for the brief", old_est.format("Steven's yes"), "steven", "waiting_steven"),
+        # Tor round 1, fix 2: a done or closed Status takes no body rule (T86, T102: sent back, then closed)
+        15: ("done, closed (2026-12-13 14:09, Steven)", "- Waits on Steven: his gate choice.\n"
+             "  - Steven, sent back (dashboard, 2026-12-13 10:00): use Kimodo\n", "ready", "ready"),
     }
     text = "".join(f"### {n}. Task {n}\n- Status: {st}\n{body}\n" for n, (st, body, _, _) in rows.items())
     tasks, _ = QS.parse_queue(text)
-    bodies = QS.task_bodies(text)
-    open_ids = {t["n"] for t in tasks if t["k"] != "done"}
     label = {"ready": {"ready"}, "active": {"running"}, "blocked": {"blocked", "waiting_other"},
              "steven": {"waiting_steven"}, "review": {"waiting_steven"}, "parked": {"parked"}}
     for t in tasks:                                       # the queue's label always matches Open tasks' state
         st, _, k, q = rows[t["n"]]
-        got = jobs._task_state(t, bodies[t["n"]], open_ids, {})
+        got = jobs._task_state(t, {})
         assert (t["k"], got[0]) == (k, q), (t["n"], t["k"], got)
         assert got[0] in label[t["k"]]
     assert next(t for t in tasks if t["n"] == 1)["why"] == "his yes for the downloads."

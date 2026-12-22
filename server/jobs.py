@@ -2018,10 +2018,10 @@ def _est_minutes(text: str) -> float | None:
     return v * 60 if m.group(2).lower().startswith("h") else v
 
 
-def _task_state(t: dict, body: str, open_ids: set, holders: dict) -> tuple[str, str]:
+def _task_state(t: dict, holders: dict) -> tuple[str, str]:
     """The queue's label for the task's one state (queue_state.state, the same "k" Open tasks shows; Steven
     2026-12-22: "make sure these states are pulling from same source"). Only a lock held adds to it: running.
-    body and open_ids are kept for callers; the state already used them."""
+    The body's waits and the open set are already in "k" (queue_state.parse_queue)."""
     st = (t.get("status") or "").strip(); k = t.get("k")
     why = _plain(t.get("why") or "").strip()[:160] or _plain(st)[:160]
     if k == "parked":
@@ -2138,7 +2138,6 @@ def pending(view: dict | None = None, now: datetime | None = None, needs_cards: 
     sources: list = []
     view = view if view is not None else jobview.payload()
     _, tasks, bodies = queue(sources)
-    open_ids = {t["n"] for t in tasks if t.get("k") not in ("done",)}
     holders = {}
     items = []
     for r in view.get("resources", []):
@@ -2172,7 +2171,7 @@ def pending(view: dict | None = None, now: datetime | None = None, needs_cards: 
         if t.get("k") == "done":
             continue
         body = bodies.get(t["n"], "")
-        state, detail = _task_state(t, body, open_ids, holders)
+        state, detail = _task_state(t, holders)
         if state == "running" and t["n"] in holders:
             continue                                            # already listed as the lock holder
         est = _EST_RE.search(body)
