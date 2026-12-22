@@ -1109,11 +1109,23 @@ def approve(estimate_id: str, hours: float = 2.0) -> dict:
             "file": f"approvals/{p.name}"}
 
 
-def _played(task: str) -> bool:
-    return any(x.get("played") for x in playtests() if str(x["task"]) == str(task))
+def _played(task: str, exe=None) -> bool:
+    """A dashboard Play of this task's build is logged: playtest.launched, or a launched dashboard.action playtest.
+    Read from the events, not the playtest cards: a Play from a To judge card, or for a task with no open ask, counts
+    too (Steven 2026-12-22: "I clicked on the link in this task section, but you think I didn't?"). With exe, only a
+    Play of that very build counts."""
+    for e in _read_events([]):
+        p = e.get("payload") or {}
+        if str(p.get("task") or "") != str(task):
+            continue
+        if e.get("type") == "playtest.launched" or (e.get("type") == "dashboard.action" and p.get("action") == "playtest"
+                                                    and _launched(p.get("result"))):
+            if exe is None or _same_exe(p.get("exe"), exe):
+                return True
+    return False
 
 
-def _score_check(task: str, fun, look, played_elsewhere: bool) -> None:
+def _score_check(task: str, fun, look, played_elsewhere: bool, exe=None) -> None:
     """The score's own refusals, without saving: used before a To judge verdict that carries a score."""
     try:
         fun, look = int(fun), int(look)
@@ -1126,8 +1138,9 @@ def _score_check(task: str, fun, look, played_elsewhere: bool) -> None:
     if task == "main":
         if not ((main_play().get("latest") or {}).get("how") or "").startswith("Play"):
             raise ValueError("no Play of a main build is logged; play it first (or say you played it elsewhere)")
-    elif not _played(task):
-        raise ValueError("no playthrough of this task's build is logged; play it first (or say you played it elsewhere)")
+    elif not _played(task, exe):
+        raise ValueError("no playthrough of this " + ("card's" if exe else "task's") +
+                         " build is logged; play it first (or say you played it elsewhere)")
 
 
 def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False, with_verdict: str = "") -> dict:
@@ -2337,7 +2350,9 @@ def judge_answer(item_id: str, choice: str, note: str = "", fun=None, look=None,
             raise ValueError("a question carries no score: clear Fun and Look, or Pass / Needs changes")
         if not score_task:
             raise ValueError("this item names no task or game main to score")
-        _score_check(score_task, fun, look, played_elsewhere)
+        play = it.get("play")                  # the card's own build: a Play of that build counts (2026-12-22)
+        _score_check(score_task, fun, look, played_elsewhere,
+                     exe=play if score_task != "main" and play and play != "main" else None)
     ask = f"To judge: {it['what']} ({it['judge']} {it['verdict']}" + (f", {it['score']}" if it.get("score") else "") + \
           (f", verdict {it['commit']}" if it.get("commit") else "") + ")"
     rec = replies.add("decision", "coordinator", text, task=task, title=_title(task),
