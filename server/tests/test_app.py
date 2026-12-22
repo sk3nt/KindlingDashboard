@@ -1104,6 +1104,35 @@ def test_an_item_with_its_own_build_closes_only_on_a_score_of_that_build(dash):
     assert "baseline-y" not in [x["id"] for x in jobs.to_judge()["items"]]
 
 
+def test_a_judge_item_and_a_playtest_card_for_one_build_show_as_one_card(dash):
+    # Steven 2026-12-22: "I have 2 T110 in the "To judge" section. should this be just one?" The open To judge item
+    # plays the build the task's playtest card asks about: only the judge card shows, with the card's context, and
+    # its scored verdict closes both. Play still finds the build.
+    from kindling import judgeq
+    root = dash["root"]
+    (root / "handover/queue/tasks/5.md").write_text(
+        "### 5. Demo task\n- Status: ready\n- Claude Code notes:\n"
+        "  - Playtest ask (2026-12-22, Claude Code task 5): `Builds/demo-1/` - fresh catch and wants\n"
+        "    - Look for: the task's own check\n", encoding="utf-8")
+    t5 = next(x for x in jobs.playtests() if str(x["task"]) == "5")
+    demo = t5["build"]["exe"]
+    judgeq.ready("t5-wants", "T5 slice 2", "Greta", "PASS", task="5", play=demo.replace("\\", "/"),
+                 look_for=["the task's own check"], path=dash["events"])
+    d = app.jobs_payload()
+    assert not [p for p in d["playtests"] if str(p["task"]) == "5"]             # folded: one card for the build
+    it = next(x for x in d["to_judge"]["items"] if x["id"] == "t5-wants")
+    assert it["playtest"]["task"] == 5 and "fresh catch" in it["playtest"]["ask"]
+    t5_items = [i for g in d["unblock"]["groups"] if g["task"] == 5 for i in g["items"]]
+    assert [i["id"] for i in t5_items] == ["judge:t5-wants"]                   # Now and the tab badge count it once
+    assert jobs.play_build("5")["exe"] == demo                                  # Play is unchanged
+    events.emit("playtest.launched", path=dash["events"], game="kindling", project="unspecified", stream="dashboard",
+                payload={"task": "5", "exe": demo, "run_id": "pt-wants"})
+    r = jobs.judge_answer("t5-wants", "Pass", "", fun=7, look=6)
+    assert r["score"]["exe"] == demo
+    assert not [x for x in jobs.playtests() if str(x["task"]) == "5"]           # the playtest card is answered
+    assert "t5-wants" not in [x["id"] for x in jobs.to_judge()["items"]]        # and so is the judge item
+
+
 def test_a_repost_of_an_item_with_its_own_build_does_not_reopen_its_tasks_scored_playtest_card(dash):
     # 2026-12-15: the baseline candidate, re-posted under T110 at 14:30 with its own build, reopened the T110 card that
     # Steven's 12:52 score of t110-fish-farm-playtest had closed, and lent it the baseline's look-for list.

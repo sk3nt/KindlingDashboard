@@ -124,11 +124,14 @@ def jobs_payload() -> dict:
         hist = {"error": f"{type(exc).__name__}: {exc}"}
     if "error" not in pmain and "error" not in tj:
         pmain["not_in_main"] = jobs.not_in_main(tj)
+    # One card per build (Steven 2026-12-22, two T110 cards): a playtest card whose build an open To judge item plays
+    # folds into that item before the Needs-you groups and counts are made.
+    pts = jobs.fold_playtests(jobs.playtests(srcs), tj if "error" not in tj else {})
     try:
         ub = jobs.unblock(nd, tj if "error" not in tj else {})
     except Exception as exc:  # noqa: BLE001 - said on the page, never an empty "nothing blocks"
         ub = {"error": f"{type(exc).__name__}: {exc}"}
-    return {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "history": hist, "playtests": jobs.playtests(srcs),
+    return {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "history": hist, "playtests": pts,
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
             "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view), "forecast": jobs.forecast(view), "completed": jobs.completed(),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},

@@ -238,7 +238,9 @@ var kmJobs = (function(){
     h+=lookList(x.look_for, false);
     h+='<details class="jc-det"><summary>Details</summary>'+(x.title?'<p>'+md(x.what)+'</p>':'')+'<p class="small">'+esc(x.judge)+': <b>'+esc(x.verdict)+'</b>'+(x.commit?' · verdict commit <span class="mono">'+esc(x.commit)+'</span>':'')+'</p>'+
       (x.note?'<p class="small">'+md(x.note)+'</p>':'')+(x.play==='main'?'<p class="small"><b>Latest playtest of main:</b> '+mainLatest(x.latest)+'</p>':'')+
-      (g&&g.downstream&&g.downstream.length?'<p class="small">Tasks waiting on it: '+g.downstream.map(function(n){ return 'T'+n; }).join(', ')+'</p>':'')+'</details>';
+      (g&&g.downstream&&g.downstream.length?'<p class="small">Tasks waiting on it: '+g.downstream.map(function(n){ return 'T'+n; }).join(', ')+'</p>':'')+
+      // One card per build (Steven 2026-12-22): this card also answers the task's playtest ask for the same build
+      (x.playtest?'<p class="small"><b>Also answers the T'+esc(x.playtest.task)+' playtest</b> ('+esc(x.playtest.title)+'): your scored Pass or Needs changes closes it.'+(x.playtest.ask?' The ask: '+esc(clip(x.playtest.ask,240)):'')+'</p>':'')+'</details>';
     if(x.steven_said) h+='<div class="jc-re">You already said “'+esc(x.steven_said)+'” outside the dashboard: write what needs to change, or Pass.</div>';
     if(live){
       var sd=drafts['s:'+it.id]||{};      // Fun / Look / elsewhere survive the 30 s refresh like the note does

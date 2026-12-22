@@ -781,6 +781,28 @@ def playtests(sources: list | None = None) -> list[dict]:
     return out
 
 
+def fold_playtests(pts: list, tj: dict | None) -> list:
+    """The playtest cards to show: a card whose build an open To judge item plays (_same_exe) folds into that item,
+    since its scored verdict already answers the playtest (Steven 2026-12-22: "I have 2 T110 in the "To judge"
+    section. should this be just one?"). The item keeps the card's context: its ask, look-for list, "asked again"
+    and last answer (as "playtest", and as its own re_ask / last_answer when it has none). Play still finds the
+    build through playtests(), unfolded."""
+    items = (tj or {}).get("items") or []
+    out = []
+    for p in pts:
+        it = next((x for x in items if x.get("play") and x.get("play") != "main" and _same_exe(x["play"], p["build"]["exe"])), None)
+        if it is None:
+            out.append(p)
+            continue
+        it["playtest"] = {"task": p["task"], "title": p["title"], "ask": p.get("ask") or "", "look_for": p.get("look_for") or [],
+                          "re_ask": p.get("re_ask") or "", "last_answer": p.get("last_answer")}
+        if not it.get("re_ask") and p.get("re_ask"):
+            it["re_ask"] = p["re_ask"]
+        if not it.get("last_answer") and p.get("last_answer"):
+            it["last_answer"] = p["last_answer"]
+    return out
+
+
 NO_CHECKLIST = "No checklist — ask the task session"
 
 
