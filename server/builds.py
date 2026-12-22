@@ -104,8 +104,11 @@ def next_daily(cfg: dict, head: str, row: dict | None, now_local: datetime) -> d
     if row and (row.get("daily") or {}).get("result") == "yielded":
         why = f"the last daily gate on {head[:9]} yielded ({row['daily'].get('reason')}): it runs again"
     elif row and row.get("daily"):
+        sk = _daily(row["daily"], row.get("night"))["skipped"]
         return {"state": "done", "why": f"game main {head[:9]} already has its daily gate "
-                                        f"({row['daily'].get('result')}); the next one runs when main moves."}
+                                        f"({row['daily'].get('result')}"
+                                        + (", " + ", ".join(f"{s.get('check')} skipped" for s in sk) if sk else "")
+                                        + "); the next one runs when main moves."}
     else:
         why = f"game main moved to {head[:9]}"
     if not gates.in_day_lane(now_local, cfg.get("day_lane_end") or "18:00"):
@@ -164,7 +167,10 @@ def builds(now: float | None = None, force: bool = False, *, now_local: datetime
         rows.sort(key=lambda r: _row(r)["last"], reverse=True)   # daily entries count too
         items = [_row(r) for r in rows[:LEDGER_ROWS]]
         out["ledger"] = {"dir": str(ldir), "total": len(rows), "items": items,
-                         "daily_pass": sum(1 for r in rows if (r.get("daily") or {}).get("result") == "pass")}
+                         "daily_pass": sum(1 for r in rows if (r.get("daily") or {}).get("result") == "pass"),
+                         # Tor 2026-12-22: a pass with a skipped check is counted apart, never as a plain pass
+                         "daily_pass_skipped": sum(1 for r in rows if (r.get("daily") or {}).get("result") == "pass"
+                                                   and _daily(r.get("daily"), r.get("night"))["skipped"])}
     row = next((r for r in rows if head and r.get("commit") == head), None)
     out["main"] = {"head": head[:9], "subject": _git(game, "log", "-1", "--format=%s", head)[:140] if head else "",
                    "row": _row(row) if row else None}

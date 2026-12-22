@@ -56,7 +56,7 @@ window.kmBuilds = (function(){
     h+='<p class="small">Gate copy <span class="mono">'+esc(C.path||'copies/gate')+'</span>: '+(C.blocked?esc(C.reason):!C.exists?esc(C.note):'at <span class="mono">'+esc(C.commit)+'</span>, '+(C.clean?'clean':C.changed+' changed files'))+'</p>';
     // 4. the ledger
     var Lg=D.ledger||{};
-    h+='<h3>Gate ledger'+(Lg.total!=null?' <span class="cnt">'+Lg.total+' commits, '+Lg.daily_pass+' daily passes</span>':'')+'</h3>';
+    h+='<h3>Gate ledger'+(Lg.total!=null?' <span class="cnt">'+Lg.total+' commits, '+Lg.daily_pass+' daily passes'+(Lg.daily_pass_skipped?', '+Lg.daily_pass_skipped+' of them with a check skipped':'')+'</span>':'')+'</h3>';
     if(Lg.blocked) h+=blocked(Lg, 'ledger');
     else h+='<div class="wf-qt-wrap"><table class="wf-qt"><thead><tr><th>Commit</th><th>Daily</th><th>Fast: build and smoke</th><th>Night: route bot</th><th>Last run</th></tr></thead><tbody>'+
       (Lg.items||[]).map(function(r){ return row(r, m.head&&r.short===m.head); }).join('')+'</tbody></table></div>';

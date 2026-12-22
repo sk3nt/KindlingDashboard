@@ -205,3 +205,12 @@ def test_a_failed_check_is_never_listed_as_skipped(box):
             daily=daily("fail", reason="night: reproducibility: x"))
     top = builds.builds(force=True, now_local=NOON)["ledger"]["items"][0]
     assert top["night"]["skipped"] == [] and top["daily"]["skipped"] == [] and top["daily"]["result"] == "fail"
+
+
+def test_skipped_passes_are_counted_apart_and_named_in_the_next_daily_line(box):
+    sk = [{"check": "reproducibility", "why": SKIP["detail"]}]
+    box.row(box.old, fast=fast(), night={**night(), "checks": []}, daily={**daily(), "skipped": []})
+    box.row(box.head, fast=fast(), night={**night(), "checks": [SKIP], "skipped": sk}, daily={**daily(), "skipped": sk})
+    d = builds.builds(force=True, now_local=NOON)
+    assert d["ledger"]["daily_pass"] == 2 and d["ledger"]["daily_pass_skipped"] == 1
+    assert d["next"]["state"] == "done" and "(pass, reproducibility skipped)" in d["next"]["why"]
