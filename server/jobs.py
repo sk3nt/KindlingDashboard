@@ -803,32 +803,49 @@ def fold_playtests(pts: list, tj: dict | None) -> list:
     return out
 
 
-_TJ_PAGE = re.compile(r"\bto[ -]judge\b", re.I)
+# The page, not the verb: "on the To judge page", never "waiting for Albin to judge gate 1" (Tor round 1 on 794d330)
+_TJ_PAGE = re.compile(r"\bTo [Jj]udge\b")
+_PLAIN_WORDS = {"steven", "judge", "page", "list", "item", "card", "confirm", "please", "before", "after", "today",
+                "todays", "lane", "check", "your", "with", "from", "that", "this", "them", "then", "they", "what", "when",
+                "which", "there", "their", "here", "have", "will", "would", "could", "should", "about", "into", "for"}
 
 
-def _session_target(card: dict, items: list) -> dict | None:
-    """The To judge item a session's ask is about: one whose id the ask names; else, when the ask points at the To
-    judge page, the item tied to that session (its owner's name, as "Alva" in "Alva: key hero clips", in the item's
-    by / judge / owner / unblocks / title / what, or the same task). Of several, the newest listed before the ask."""
+def _words(text: str, drop: str = "") -> set:
+    """Content words of a line (4+ letters, not the plain words above, nor the session owner's name)."""
+    out = {w.replace("'", "") for w in re.findall(r"[a-z][a-z']{3,}", (text or "").lower())}
+    own = {drop.lower(), drop.lower() + "s"} if drop else set()       # "Alva", "Alva's"
+    return {w for w in out if w not in _PLAIN_WORDS and w not in own}
+
+
+def _session_target(card: dict, items: list, strict: bool = False) -> dict | None:
+    """The To judge item a session's ask is about: one whose id the ask names; else, only when the ask points at the
+    To judge page and its time is known, the item tied to that session (its owner's name, as "Alva" in "Alva: key
+    hero clips", in the item's by / judge / owner / unblocks / title / what, or the same task) that was listed at or
+    before the ask; of several, the newest. strict (an item already answered, Tor round 1): besides the tie, the
+    item's title or what shares a content word with the ask, beyond the owner's name; else no match."""
     q = card.get("action") or ""
     low = q.lower()
     named = [x for x in items if x.get("id") and re.search(r"(?<![\w-])" + re.escape(str(x["id"]).lower()) + r"(?![\w-])", low)]
     if named:
         return named[0]
-    if not _TJ_PAGE.search(q):
-        return None
+    since = _ts(card.get("since"))
+    if not _TJ_PAGE.search(q) or since is None:
+        return None                                  # no time: only an id match folds (fail closed: both show)
     owner = (card.get("session") or "").split(":", 1)[0].strip()
+    name = str(card.get("session") or "")
+    ask = q[len(name) + 1:] if name and q.startswith(name + ":") else q    # the ask itself, not the session's title
+
     def tied(x):
         if card.get("task") is not None and str(x.get("task") or "") == str(card["task"]):
             return True
         blob = " ".join(str(x.get(k) or "") for k in ("by", "judge", "owner", "unblocks", "title", "what"))
         return bool(owner) and bool(re.search(r"\b" + re.escape(owner) + r"\b", blob, re.I))
-    cands = [x for x in items if tied(x)]
-    if len(cands) > 1:
-        since = _ts(card.get("since"))
-        before = [x for x in cands if since and _ts(x.get("ts")) and _ts(x.get("ts")) <= since]
-        cands = sorted(before, key=lambda x: x.get("ts") or "")[-1:] if before else []
-    return cands[0] if len(cands) == 1 else None
+    cands = [x for x in items if tied(x) and _ts(x.get("ts")) and _ts(x.get("ts")) <= since]
+    if strict:
+        aw = _words(ask, owner)
+        cands = [x for x in cands if aw & _words(f"{x.get('title') or ''} {x.get('what') or ''}", owner)]
+    cands.sort(key=lambda x: _ts(x.get("ts")))
+    return cands[-1] if cands else None
 
 
 def fold_sessions(nd: dict, tj: dict | None) -> dict:
@@ -836,9 +853,43 @@ def fold_sessions(nd: dict, tj: dict | None) -> dict:
     once (Steven 2026-12-22 17:02: "this "To judge" feels like it's doubling up on something": Alva's "Steven to
     confirm the seed picks on the To judge page" beside the item kimodo-relaxstart1-picks). The item shows the
     session's line as "sessions". After his verdict on that item, the ask is answered: it leaves Needs you until the
-    session asks again (a later "since"). Changes nd's cards, groups and count in place."""
+    session asks again (a later "since"); only a strict match counts as answered, and every dropped ask is named in
+    the sources (fail closed: a duplicate beats a hidden question, Tor round 1). Changes nd in place."""
     if not tj or tj.get("error"):
         return nd
+    items = tj.get("items") or []
+    verdicts = {}                                   # item id -> time of his latest Pass / Needs changes today
+    for a in tj.get("answered") or []:
+        t = _ts(a.get("ts"))
+        if a.get("choice") in JUDGE_OPTIONS and a.get("item") and t:
+            verdicts[a["item"]] = max(verdicts.get(a["item"]) or t, t)
+    gone_items = []
+    if verdicts:
+        from kindling import judgeq
+        allit = judgeq.items(_read_events([]))
+        gone_items = [dict(allit[i], id=i) for i in verdicts if i in allit]
+    drop, answered = set(), []
+    for c in nd.get("cards") or []:
+        if c.get("kind") != "session":
+            continue
+        it = _session_target(c, items)
+        if it is not None:
+            it.setdefault("sessions", []).append({"name": c.get("session"), "needs": c.get("action"), "since": c.get("since")})
+            drop.add(id(c))
+            continue
+        done = _session_target(c, gone_items, strict=True)
+        since = _ts(c.get("since"))
+        if done is not None and since is not None and since <= verdicts[done["id"]]:
+            drop.add(id(c))                         # his verdict on that item answered it
+            answered.append(f"{c.get('session')} (by your verdict on {done['id']})")
+    if drop:
+        nd["cards"] = [c for c in nd["cards"] if id(c) not in drop]
+        nd["groups"] = {g: sum(1 for c in nd["cards"] if c["group"] == g) for g in (nd.get("groups") or RANK)}
+        nd["count"] = len(nd["cards"])
+    if answered:
+        nd.setdefault("sources", []).append(_src("session asks answered by To judge verdicts", "live sessions", True,
+                                                 f"{len(answered)}: " + "; ".join(answered)))
+    return nd
     items = tj.get("items") or []
     verdicts = {}                                   # item id -> time of his latest Pass / Needs changes today
     for a in tj.get("answered") or []:

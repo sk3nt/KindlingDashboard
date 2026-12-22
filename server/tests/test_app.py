@@ -819,14 +819,19 @@ def test_a_session_ask_about_a_to_judge_item_folds_into_it_and_its_verdict_answe
     # Steven 2026-12-22 17:02: "this "To judge" feels like it's doubling up on something": Alva's session card "Steven
     # to confirm the seed picks on the To judge page" stood beside the item kimodo-relaxstart1-picks.
     from kindling import judgeq
+    import time as _t
     monkeypatch.setenv("KINDLING_SHARED_NOTES", str(dash["root"] / "local_coord123"))
-    since = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
-    def s(name, needs, since=since):
+    def s(name, needs, since=None):
         return {"name": name, "needs": needs, "attention": "needs_you", "host_id": "local_x", "summary": "", "status_since": since}
     png = dash["root"] / "grid.png"; png.write_bytes(b"\x89PNG\r\n")
     judgeq.ready("relax-picks", "Kimodo relaxed start", "Albin", "Both picks pass at 6", by="Albin", media=[str(png)],
+                 title="Relaxed jog start turning 90: Albin's seed picks",                 # as the real item
                  unblocks="Alva retargets the picks; then gate 1", path=dash["events"])
     judgeq.ready("other-item", "Water foam", "Astrid", "PASS", task="101", by="Rasmus", media=[str(png)], path=dash["events"])
+    _t.sleep(0.05)
+    since = datetime.now(timezone.utc).isoformat()                                    # the sessions ask after the listing
+    _t.sleep(1.1)                                                                      # replies are stamped to the second
+    s = (lambda f: (lambda name, needs, since=since: f(name, needs, since)))(s)
     view = {"sessions": [s("Alva: key hero clips", "Steven to confirm the seed picks on the To judge page (before ~17:15)"),
                          s("Ivar: matcher", "confirm other-item before the gate run"),             # names the id
                          s("VFX sheets", "pick direction (a) soft glow, (b) pin-point core")],      # not about To judge
@@ -848,6 +853,41 @@ def test_a_session_ask_about_a_to_judge_item_folds_into_it_and_its_verdict_answe
     view["sessions"][0] = s("Alva: key hero clips", "Steven to confirm the new picks on the To judge page", since=later)
     d = app.jobs_payload()
     assert "Alva: key hero clips" in [c["session"] for c in d["needs"]["cards"] if c["kind"] == "session"]
+
+
+def test_a_session_ask_is_never_hidden_by_a_loose_match(dash, monkeypatch):
+    # Tor round 1 on 794d330 (fail closed: a duplicate beats a hidden question): a verdict on another item tied to the
+    # same owner, a missing time, or "to judge" as a verb never hides a session's ask.
+    from kindling import judgeq
+    monkeypatch.setenv("KINDLING_SHARED_NOTES", str(dash["root"] / "local_coord123"))
+    png = dash["root"] / "grid.png"; png.write_bytes(b"\x89PNG\r\n")
+    judgeq.ready("relax-picks", "Kimodo relaxed start", "Albin", "Both picks pass at 6", by="Albin", media=[str(png)],
+                 title="Relaxed start: Albin's seed picks", unblocks="Alva retargets the picks", path=dash["events"])
+    import time as _t
+    _t.sleep(0.05)
+    before = datetime.now(timezone.utc).isoformat()                                   # asked after the listing...
+    _t.sleep(1.1)
+    jobs.judge_answer("relax-picks", "Pass", "")                                       # ...then his verdict on that item
+    after = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+    def s(name, needs, since):
+        return {"name": name, "needs": needs, "attention": "needs_you", "host_id": "local_x", "summary": "", "status_since": since}
+    view = {"sessions": [s("Alva: key hero clips", "pick the jump direction (a) or (b) on the To judge page", before),  # other words
+                         s("Alva 2: rig", "confirm the seed picks on the To judge page", None),                  # no time
+                         s("Ivar: matcher", "waiting for Albin to judge gate 1, then pick seed 3 or 7", before)],  # the verb
+            "resources": [], "lanes": [], "at": None}
+    monkeypatch.setattr(app.lockview, "payload", lambda: view)
+    d = app.jobs_payload()
+    shown = sorted(c["session"] for c in d["needs"]["cards"] if c["kind"] == "session")
+    assert shown == ["Alva 2: rig", "Alva: key hero clips", "Ivar: matcher"]
+    assert not any(x["name"] == "session asks answered by To judge verdicts" for x in d["needs"]["sources"])
+    view["sessions"] = [s("Alva: key hero clips", "Steven to confirm the seed picks on the To judge page", before)]
+    d = app.jobs_payload()                                                             # the same words: answered, and said
+    assert not [c for c in d["needs"]["cards"] if c["kind"] == "session"]
+    src = next(x for x in d["needs"]["sources"] if x["name"] == "session asks answered by To judge verdicts")
+    assert "relax-picks" in src["reason"]
+    view["sessions"] = [s("Alva: key hero clips", "Steven to confirm the seed picks on the To judge page", after)]
+    d = app.jobs_payload()                                                             # asked again after the verdict
+    assert [c["session"] for c in d["needs"]["cards"] if c["kind"] == "session"] == ["Alva: key hero clips"]
 
 
 def test_a_to_judge_item_offers_its_build_without_a_queue_ask(dash):
