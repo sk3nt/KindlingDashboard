@@ -1110,6 +1110,25 @@ def test_pass_with_fun_and_look_saves_the_verdict_then_the_score(dash):
     assert not any(x["id"] == "cand" for x in jobs.to_judge()["items"])
 
 
+def test_a_play_from_a_judge_card_counts_for_its_score(dash):
+    # Steven 2026-12-22: "I clicked on the link in this task section, but you think I didn't?" A Play launched from a
+    # To judge card (task with no open playtest ask) is a playthrough of that card's build; another build's is not.
+    from kindling import judgeq
+    exe = str(dash["game"] / "Builds/gym-b/Game.exe")
+    judgeq.ready("gymc", "Gym: cruise", "Tor", "PASS", task="5", play=exe.replace("\\", "/"), path=dash["events"])
+    events.emit("playtest.launched", path=dash["events"], game="kindling", project="unspecified", stream="dashboard",
+                payload={"task": "5", "exe": str(dash["game"] / "Builds/gym-a/Game.exe"), "run_id": "pt-old"})
+    n0 = len(replies.entries())
+    with pytest.raises(ValueError, match="no playthrough of this card's build"):
+        jobs.judge_answer("gymc", "Pass", "", fun=8, look=5)                 # played another build: refused
+    assert len(replies.entries()) == n0
+    events.emit("playtest.launched", path=dash["events"], game="kindling", project="unspecified", stream="dashboard",
+                payload={"task": "5", "exe": exe, "run_id": "pt-new"})     # the card's own build, Windows slashes
+    r = jobs.judge_answer("gymc", "Pass", "", fun=8, look=5)
+    assert r["score"]["played"] == "dashboard" and r["score"]["fun"] == 8 and r["score"]["exe"] == exe
+    assert not any(x["id"] == "gymc" for x in jobs.to_judge()["items"])
+
+
 def test_undo_of_a_scored_verdict_withdraws_its_score_and_the_item_returns(dash):
     # Coordinator 2026-12-15: Undo of a Pass / Needs changes that carried Fun/Look also withdraws that score, so the
     # item returns to To judge exactly as before. An undo event, not a delete; a score saved on its own stays.
