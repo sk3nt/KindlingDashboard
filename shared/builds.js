@@ -10,6 +10,8 @@ window.kmBuilds = (function(){
     return r.result==='pass'?'<span class="wf-pill fr">pass</span>':r.result==='yielded'?'<span class="wf-pill wt" title="Gave way (day lane or playtest); runs again">yielded</span>':'<span class="wf-pill bad">'+esc(r.result||'?')+'</span>'; }
   // contaminated (engine gates.settle): Steven's playtest overlapped this run, so its frame times are not clean
   function dirty(x){ return x&&x.contaminated?'<br><span class="small"><span class="wf-flag" title="'+esc(x.contaminated)+'">contaminated</span> playtest overlapped: times not clean</span>':''; }
+  // skipped (Steven 2026-12-22, "Yes, mark skipped"): a check that was skipped lets the gate pass, never silently
+  function skipNote(x){ return x&&x.skipped&&x.skipped.length?'<br>'+x.skipped.map(function(s){ return '<span class="wf-pill wt" title="Passed without this check">skipped</span> <span class="small">'+esc(s.check)+': '+esc(String(s.why||'').replace(/^skipped:\s*/,''))+'</span>'; }).join('<br>'):''; }
   function num(v, unit){ return v==null?'':esc(v)+(unit||''); }
   function blocked(x, what){ return '<div class="jblocked"><b>Blocked:</b> '+esc(what)+': '+esc(x.reason)+'</div>'; }
   function fastCell(f){ if(!f) return '<td>'+pill(null)+'</td>';
@@ -18,10 +20,10 @@ window.kmBuilds = (function(){
       (f.result!=='pass'&&f.reason?'<br><span class="small">'+esc(f.reason)+'</span>':'')+dirty(f)+'</td>'; }
   function nightCell(n){ if(!n) return '<td>'+pill(null)+'</td>';
     return '<td>'+pill(n)+'<br><span class="small">'+(n.route_done!=null?'route '+(n.route_done?'completed':'not completed')+', '+num(n.falls)+' falls, '+num(n.route_m,' m'):'')+
-      (n.p99_ms!=null?' · p99 '+num(n.p99_ms,' ms'):'')+'</span>'+(n.repro_skipped?'<br><span class="small jna">reproducibility skipped: no reconciled level</span>':'')+
+      (n.p99_ms!=null?' · p99 '+num(n.p99_ms,' ms'):'')+'</span>'+skipNote(n)+
       (n.result!=='pass'&&n.reason?'<br><span class="small">'+esc(n.reason)+'</span>':'')+dirty(n)+'</td>'; }
   function dailyCell(d){ if(!d) return '<td>'+pill(null)+'</td>';
-    return '<td>'+pill(d)+(d.on_main===false?' <span class="wf-flag" title="Gated by hand on a commit not in game main">not main</span>':'')+'<br><span class="small">'+esc(hm(d.finished))+'</span>'+(d.result!=='pass'&&d.reason?'<br><span class="small">'+esc(d.reason)+'</span>':'')+'</td>'; }
+    return '<td>'+pill(d)+(d.result==='pass'&&d.skipped&&d.skipped.length?' <span class="wf-pill wt">skipped</span>':'')+(d.on_main===false?' <span class="wf-flag" title="Gated by hand on a commit not in game main">not main</span>':'')+'<br><span class="small">'+esc(hm(d.finished))+'</span>'+(d.result!=='pass'&&d.reason?'<br><span class="small">'+esc(d.reason)+'</span>':'')+'</td>'; }
   function row(r, head){ return '<tr'+(head?' class="wf-cur"':'')+'><td><span class="mono">'+esc(r.short)+'</span>'+(head?' <span class="wf-pill fr">main</span>':'')+
       '<br><span class="small">'+esc(r.subject)+'</span></td>'+dailyCell(r.daily)+fastCell(r.fast)+nightCell(r.night)+
       '<td><span class="small">'+esc(hm(r.last))+(r.earlier_runs?'<br>'+r.earlier_runs+' earlier run'+(r.earlier_runs>1?'s':''):'')+'</span></td></tr>'; }
@@ -35,7 +37,7 @@ window.kmBuilds = (function(){
     h+='<h3>Game main '+(m.head?'<span class="mono">'+esc(m.head)+'</span>':'')+'</h3>';
     if(m.blocked) h+=blocked(m, 'game main');
     else h+='<p class="small">'+esc(m.subject)+'</p>';
-    if(m.row){ var dd=m.row.daily; h+='<p>Daily gate on main\'s head: '+pill(dd)+(dd&&dd.reason?' <span class="small">'+esc(dd.reason)+'</span>':'')+'</p>'; }
+    if(m.row){ var dd=m.row.daily; h+='<p>Daily gate on main\'s head: '+pill(dd)+(dd&&dd.reason?' <span class="small">'+esc(dd.reason)+'</span>':'')+skipNote(dd)+'</p>'; }
     else if(m.head) h+='<p>Daily gate on main\'s head: <span class="wf-flag">not gated</span> <span class="small">no ledger row for '+esc(m.head)+' yet.</span></p>';
     if(p.blocked) h+=blocked(p, 'Play main');
     else if(p.folder) h+='<p>Play main opens <span class="mono">'+esc(p.folder)+'</span> '+(p.current?'<span class="wf-pill fr">current</span>':'<span class="wf-flag stop">stale</span>')+

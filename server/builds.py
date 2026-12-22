@@ -58,6 +58,12 @@ def _fast(e: dict | None) -> dict | None:
             "forced": e.get("forced"), "waited_s": e.get("waited_for_locks_seconds"), "contaminated": e.get("contaminated")}
 
 
+def _skipped(checks: list | None) -> list[dict]:
+    """Checks that passed by being skipped (engine gates.skipped_checks; rows written before 2026-12-22 have no
+    "skipped" list, so it is read from their checks). Steven 2026-12-22: "Yes, mark skipped"."""
+    return [{"check": c.get("check"), "why": c.get("detail")} for c in checks or [] if c.get("skipped") and c.get("ok")]
+
+
 def _night(e: dict | None) -> dict | None:
     if not e:
         return None
@@ -66,20 +72,22 @@ def _night(e: dict | None) -> dict | None:
     return {"result": e.get("result"), "reason": e.get("reason"), "finished": e.get("finished"),
             "route_done": r.get("completed"), "falls": r.get("falls"), "route_m": r.get("route_m"),
             "p99_ms": r.get("frame_ms_p99"), "repro": (rep or {}).get("detail"),
-            "repro_skipped": bool((rep or {}).get("skipped")), "contaminated": e.get("contaminated")}
+            "repro_skipped": bool((rep or {}).get("skipped")), "contaminated": e.get("contaminated"),
+            "skipped": list(e["skipped"] or []) if "skipped" in e else _skipped(e.get("checks"))}
 
 
-def _daily(e: dict | None) -> dict | None:
+def _daily(e: dict | None, night: dict | None) -> dict | None:
     if not e:
         return None
+    sk = list(e["skipped"] or []) if "skipped" in e else _skipped((night or {}).get("checks"))
     return {"result": e.get("result"), "reason": e.get("reason"), "finished": e.get("finished"),
-            "seconds": e.get("seconds"), "on_main": e.get("on_main")}
+            "seconds": e.get("seconds"), "on_main": e.get("on_main"), "skipped": sk}
 
 
 def _row(r: dict) -> dict:
     ends = [((r.get(k) or {}).get("finished") or "") for k in ("fast", "night", "daily")]
     return {"commit": r.get("commit", ""), "short": (r.get("commit") or "")[:9], "subject": (r.get("subject") or "")[:140],
-            "fast": _fast(r.get("fast")), "night": _night(r.get("night")), "daily": _daily(r.get("daily")),
+            "fast": _fast(r.get("fast")), "night": _night(r.get("night")), "daily": _daily(r.get("daily"), r.get("night")),
             "last": max(ends), "earlier_runs": len(r.get("runs") or [])}
 
 

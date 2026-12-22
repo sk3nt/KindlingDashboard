@@ -176,3 +176,32 @@ def test_a_contaminated_run_says_so(box):
             night=night(), daily=daily())
     top = builds.builds(force=True, now_local=NOON)["ledger"]["items"][0]
     assert "pt-1" in top["fast"]["contaminated"] and top["night"]["contaminated"] is None
+
+
+SKIP = {"check": "reproducibility", "ok": True, "skipped": True,
+        "detail": "skipped: no reconciled level in [gate] night_levels (e01-beach retired 2026-12-14)"}
+
+
+def test_a_skipped_check_shows_on_night_daily_and_main(box):
+    """Steven 2026-12-22: "Yes, mark skipped": the gate passes, and the page says what was skipped and why."""
+    sk = [{"check": "reproducibility", "why": SKIP["detail"]}]
+    box.row(box.head, fast=fast(), night={**night(), "checks": [SKIP], "skipped": sk}, daily={**daily(), "skipped": sk})
+    d = builds.builds(force=True, now_local=NOON)
+    top = d["ledger"]["items"][0]
+    assert top["night"]["skipped"] == sk and top["daily"]["skipped"] == sk and top["daily"]["result"] == "pass"
+    assert d["main"]["row"]["daily"]["skipped"] == sk
+
+
+def test_rows_from_before_the_skip_list_read_it_from_the_night_checks(box):
+    box.row(box.old, fast=fast(), night=night(), daily=daily())       # night() carries the skipped check, no list
+    top = builds.builds(force=True, now_local=NOON)["ledger"]["items"][0]
+    assert [s["check"] for s in top["night"]["skipped"]] == ["reproducibility"]
+    assert [s["check"] for s in top["daily"]["skipped"]] == ["reproducibility"]
+
+
+def test_a_failed_check_is_never_listed_as_skipped(box):
+    bad = {**SKIP, "ok": False}
+    box.row(box.head, fast=fast(), night={**night("fail", reason="reproducibility: x"), "checks": [bad]},
+            daily=daily("fail", reason="night: reproducibility: x"))
+    top = builds.builds(force=True, now_local=NOON)["ledger"]["items"][0]
+    assert top["night"]["skipped"] == [] and top["daily"]["skipped"] == [] and top["daily"]["result"] == "fail"
