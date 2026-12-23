@@ -73,6 +73,8 @@ def task_info(task: str, exe: str = "") -> dict:
     nothing), so the Play dialog never offers an older build."""
     if task == "main":                                   # Play main (Steven 2026-12-12): game main's newest playtest build
         return jobs.main_task_info()
+    if not task.strip():                                 # a To judge card with no task (2026-12-23, controls-gamepad)
+        return jobs.taskless_task_info(exe)
     j = dashactions.task_info(task)
     closed = jobs.task_closed(task)
     if closed:                                           # 2026-12-14: a closed or discarded task offers no Play,
