@@ -749,6 +749,11 @@ def test_play_main_offers_only_mains_newest_playtest_build(dash, monkeypatch):
     assert sc["task"] == "main" and sc["commit"] == head
     lt = jobs.main_play()["latest"]
     assert lt["build"] == f"main-{head}-playtest" and lt["score"]["fun"] == 7
+    row = next(x for x in jobs.history()["items"] if x["id"] == "score:" + sc["event_id"])   # Undo, as for task scores
+    assert row["undo_left_s"] > 0
+    jobs.undo(row["id"])
+    assert not jobs.main_play()["latest"].get("score") and not any(x["id"] == row["id"] for x in jobs.history()["items"])
+    sc = jobs.score("main", 7, 6, "fine")
 
 
 def test_timeline_keeps_history_points(dash, monkeypatch):
@@ -1329,6 +1334,42 @@ def test_a_play_from_a_judge_card_counts_for_its_score(dash):
     r = jobs.judge_answer("gymc", "Pass", "", fun=8, look=5)
     assert r["score"]["played"] == "dashboard" and r["score"]["fun"] == 8 and r["score"]["exe"] == exe
     assert not any(x["id"] == "gymc" for x in jobs.to_judge()["items"])
+
+
+def test_a_score_can_be_undone_like_a_verdict_and_then_counts_nowhere(dash):
+    # Steven 2026-12-23: "I want to undo my score within a few minutes, like the other tasks" (his T110 score row had no Undo)
+    s = jobs.score("5", 1, 1, "too dark", played_elsewhere=True)
+    row = next(x for x in jobs.history()["items"] if x["id"] == s["reply_id"])
+    assert 0 < row["undo_left_s"] <= replies.UNDO_S
+    assert jobs._task_scores(jobs._read_events([])).get("5")                          # it counts...
+    u = jobs.undo(s["reply_id"])
+    assert u["scores_withdrawn"] == [s["event_id"]]
+    assert not jobs._task_scores(jobs._read_events([])).get("5")                      # ...and after Undo it doesn't
+    assert not any(x["id"] == s["reply_id"] for x in jobs.history()["items"])
+    assert {x["id"]: x["status"] for x in replies.entries()}[s["reply_id"]] == "withdrawn"
+    assert any(e["event_id"] == s["event_id"] for e in _events(dash["events"]))      # kept, not deleted
+    with pytest.raises(ValueError):
+        jobs.undo(s["reply_id"])                                                      # once only
+    # an older score reply without event_id is matched to its event by task, Fun, Look and time
+    s2 = jobs.score("5", 3, 4, played_elsewhere=True)
+    replies._append({"update": s2["reply_id"], "ts": replies._now(), "event_id": None})
+    assert jobs._score_event_of({**next(x for x in replies.entries() if x["id"] == s2["reply_id"]), "event_id": None})["event_id"] == s2["event_id"]
+    # picked up, or past 5 minutes: no Undo, and the server refuses it
+    replies._append({"update": s2["reply_id"], "ts": replies._now(), "status": "answered", "answered_by": "coordinator"})
+    assert next(x for x in jobs.history()["items"] if x["id"] == s2["reply_id"])["undo_left_s"] == 0
+    with pytest.raises(ValueError, match="picked up"):
+        jobs.undo(s2["reply_id"])
+    later = datetime.now(timezone.utc) + timedelta(seconds=replies.UNDO_S + 1)
+    s3 = jobs.score("5", 6, 6, played_elsewhere=True)
+    assert next(x for x in jobs.history(now=later)["items"] if x["id"] == s3["reply_id"])["undo_left_s"] == 0
+    # a score saved with a verdict is undone through the verdict
+    from kindling import judgeq
+    judgeq.ready("cand3", "Candidate", "Ingrid", "PASS", task="5",
+                 play=str(dash["game"] / "Builds/cand-playtest/Game.exe").replace("\\", "/"), path=dash["events"])
+    r = jobs.judge_answer("cand3", "Pass", "", fun=7, look=6, played_elsewhere=True)
+    assert next(x for x in jobs.history()["items"] if x["id"] == r["score"]["reply_id"])["undo_left_s"] == 0
+    with pytest.raises(ValueError, match="undo the verdict"):
+        jobs.undo(r["score"]["reply_id"])
 
 
 def test_undo_of_a_scored_verdict_withdraws_its_score_and_the_item_returns(dash):

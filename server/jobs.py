@@ -469,9 +469,13 @@ def decide(key: str, choice: str, note: str = "", view: dict | None = None, unti
 
 def undo(reply_id: str) -> dict:
     """Withdraw a decision Steven just made, while nobody has picked it up. Actions that wrote files are not undone here."""
+    if str(reply_id).startswith("score:"):
+        return _undo_score_event(reply_id[6:])
     r = next((x for x in replies.entries() if x["id"] == reply_id), None)
     if r is None:
         raise ValueError(f"no decision {reply_id!r}")
+    if r.get("kind") == "score":
+        return _undo_score(r)
     if r.get("mechanical") or r.get("kind") != "decision":
         raise ValueError("this decision already did its action (" + (r.get("mechanical") or r.get("kind")) +
                          "), so the page cannot undo it: tell the coordinator")
@@ -482,6 +486,61 @@ def undo(reply_id: str) -> dict:
     gone = _withdraw_scores_of(reply_id)
     dashactions.log("undo", {"reply_id": reply_id, "decides": r.get("decides"), "scores_withdrawn": gone})
     return {"reply_id": reply_id, "withdrawn": True, "key": r.get("decides"), "scores_withdrawn": gone}
+
+
+def _score_undo_left(ts, now: datetime | None = None) -> int:
+    t = _ts(ts)
+    return max(0, int(replies.UNDO_S - ((now or datetime.now(timezone.utc)) - t).total_seconds())) if t else 0
+
+
+def _score_event_of(r: dict) -> dict | None:
+    """The score event a score reply records: by its event_id (saved since 2026-12-23), else the same task, Fun and
+    Look saved within 5 s of the reply (the two are written in one click)."""
+    evs = [e for e in _read_events([]) if e.get("type") == "score"]
+    if r.get("event_id"):
+        return next((e for e in evs if e.get("event_id") == r["event_id"]), None)
+    rt = _ts(r.get("ts"))
+    near = [e for e in evs if str((e.get("payload") or {}).get("task")) == str(r.get("task"))
+            and (e.get("payload") or {}).get("fun") == r.get("fun") and (e.get("payload") or {}).get("look") == r.get("look")
+            and rt and _ts(e.get("ts")) and abs((_ts(e.get("ts")) - rt).total_seconds()) <= 5]
+    return near[0] if len(near) == 1 else None
+
+
+def _undo_score(r: dict) -> dict:
+    """Undo a score as a verdict is undone (Steven 2026-12-23: "I want to undo my score within a few minutes, like the
+    other tasks"): within 5 min, only while nobody has picked it up. A score.withdrawn event and the reply marked
+    withdrawn: the score and its notes no longer count anywhere. Append-only, nothing deleted."""
+    if r.get("with_verdict"):
+        raise ValueError("this score was saved with a verdict: undo the verdict, which withdraws both")
+    if r.get("status") != "open":
+        raise ValueError("already picked up by " + str(r.get("answered_by") or r.get("read_by") or "the coordinator") +
+                         ": tell the coordinator instead")
+    if _score_undo_left(r.get("ts")) <= 0:
+        raise ValueError("the 5 minutes to undo this score are over: tell the coordinator instead")
+    e = _score_event_of(r)
+    if e is None:
+        raise ValueError("the score event for this reply was not found, so it cannot be withdrawn safely: tell the coordinator")
+    events.emit("score.withdrawn", path=_events_path(), game="kindling", project="unspecified", stream="dashboard",
+                payload={"event_id": e["event_id"], "task": str(r.get("task") or ""), "reply_id": r["id"], "by": "steven (dashboard)"})
+    replies._append({"update": r["id"], "ts": replies._now(), "status": "withdrawn", "by": "steven (dashboard)"})
+    dashactions.log("undo", {"reply_id": r["id"], "decides": "score:" + str(r.get("task") or ""), "scores_withdrawn": [e["event_id"]]})
+    return {"reply_id": r["id"], "withdrawn": True, "key": "score:" + str(r.get("task") or ""), "scores_withdrawn": [e["event_id"]]}
+
+
+def _undo_score_event(event_id: str) -> dict:
+    """Undo a score of game main (no reply of its own): within 5 min of saving it."""
+    e = next((x for x in _read_events([]) if x.get("type") == "score" and x.get("event_id") == event_id), None)
+    if e is None:
+        raise ValueError("no such score (withdrawn already?): reload the page")
+    p = e.get("payload") or {}
+    if p.get("with_verdict"):
+        raise ValueError("this score was saved with a verdict: undo the verdict, which withdraws both")
+    if _score_undo_left(e.get("ts")) <= 0:
+        raise ValueError("the 5 minutes to undo this score are over: tell the coordinator instead")
+    events.emit("score.withdrawn", path=_events_path(), game="kindling", project="unspecified", stream="dashboard",
+                payload={"event_id": event_id, "task": str(p.get("task") or ""), "by": "steven (dashboard)"})
+    dashactions.log("undo", {"reply_id": "score:" + event_id, "decides": "score:" + str(p.get("task") or ""), "scores_withdrawn": [event_id]})
+    return {"reply_id": "score:" + event_id, "withdrawn": True, "key": "score:" + str(p.get("task") or ""), "scores_withdrawn": [event_id]}
 
 
 def _withdraw_scores_of(verdict_id: str) -> list[str]:
@@ -1279,7 +1338,7 @@ def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False, 
         payload["with_verdict"] = with_verdict   # Undo of that verdict withdraws this score too
     ev = events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
     rec = replies.add("score", replies.task_target(task), note, task=str(task), title=dashactions.task_title(task),
-                      fun=fun, look=look, with_verdict=with_verdict or None)
+                      fun=fun, look=look, with_verdict=with_verdict or None, event_id=ev["event_id"])
     return {**payload, "reply_id": rec["id"], "event_id": ev["event_id"], "file": str(tf)}
 
 
@@ -2649,14 +2708,16 @@ def history(days: int = 14, now: datetime | None = None) -> dict:
                     "status": r.get("status"), "picked_up_by": r.get("answered_by") or r.get("read_by") or "",
                     "picked_up_at": r.get("answered_at") or r.get("read_at") or "", "answer": r.get("answer") or "",
                     "undo_left_s": max(0, int(replies.UNDO_S - (now - ts).total_seconds()))
-                    if (r.get("status") == "open" and kind == "decision" and not r.get("mechanical")) else 0})
+                    if (r.get("status") == "open" and (kind == "decision" and not r.get("mechanical")
+                                                       or score and not r.get("with_verdict"))) else 0})
     for e in _read_events(sources):
         p = e.get("payload") or {}
         ts = _ts(e.get("ts"))
         if e.get("type") == "score" and str(p.get("task")) == "main" and ts and ts >= since:
             out.append({"id": "score:" + (e.get("event_id") or ""), "ts": e.get("ts"), "kind": "score", "task": "main", "decides": "",
                         "what": f"game main {p.get('commit') or ''}".strip(), "choice": f"Scored {p.get('fun')} · {p.get('look')}",
-                        "text": p.get("note") or "", "status": "saved", "picked_up_by": "", "picked_up_at": "", "answer": "", "undo_left_s": 0})
+                        "text": p.get("note") or "", "status": "saved", "picked_up_by": "", "picked_up_at": "", "answer": "",
+                        "undo_left_s": 0 if p.get("with_verdict") else _score_undo_left(e.get("ts"), now)})
     out.sort(key=lambda x: _ts(x["ts"]) or since, reverse=True)
     return {"items": out, "days": days, "sources": sources}
 
