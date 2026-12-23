@@ -224,6 +224,15 @@ var kmJobs = (function(){
     return '<details class="jc-look" open><summary>Look for <span class="cnt">'+items.length+'</span></summary><ul>'+items.map(function(l,i){
       return '<li><span>'+md(l)+'</span>'+(inputs?'<input name="lf" data-q="'+esc(l)+'" placeholder="What you saw" aria-label="Answer to look for '+(i+1)+'">':'')+'</li>'; }).join('')+'</ul></details>';
   }
+  // The controls table on every Play card (Steven 2026-12-22, playtesting with a controller): served read-only from git
+  function ctrlLine(){
+    var c=data&&data.controls;
+    if(!c) return '';
+    if(c.missing) return '<p class="small jctrl"><b>Controls:</b> '+(/^unreadable/.test(c.missing)?'unreadable just now <span class="small">('+esc(c.missing)+')</span>':'not written yet')+'</p>';
+    // on the server's own base, as every other server URL here: the page may be opened from file:// or :8772
+    return '<p class="small jctrl"><b>Controls:</b> <a href="'+esc(base)+'/doc/controls" target="_blank" rel="noopener">keyboard and gamepad table</a> (in game: H or D-pad down)'+
+      (c.ref!=='main'?' <span class="chip wt" title="'+esc(c.path)+' from '+esc(c.ref)+' '+esc(c.commit)+'">not on main yet</span>':'')+'</p>';
+  }
   function judgeCard(it, g){
     var x=it.review, pb=x.play_build, args=(pb&&pb.args)||[];
     var h='<article class="uq-item jcard2" id="jj-'+esc(x.id)+'"><h3>'+esc(x.title||x.what)+'</h3><div class="nc">'+
@@ -242,7 +251,7 @@ var kmJobs = (function(){
       // One card per build (Steven 2026-12-22): this card also answers the task's playtest ask for the same build
       (x.playtest?'<p class="small"><b>Also answers the T'+esc(x.playtest.task)+' playtest</b> ('+esc(x.playtest.title)+'): your scored Pass or Needs changes closes it.'+(x.playtest.ask?' The ask: '+esc(clip(x.playtest.ask,240)):'')+'</p>':'')+
       // One ask per decision (Steven 2026-12-22 17:02): a session asking about this item says so here, not as a second card
-      (x.sessions&&x.sessions.length?x.sessions.map(function(z){ return '<p class="small"><b>Also asked by the session '+esc(z.name)+'</b>'+(z.since?' (since '+esc(hm(z.since))+')':'')+': “'+esc(clip(z.needs,240))+'”. Your Pass or Needs changes here answers it.</p>'; }).join(''):'')+'</details>';
+      (x.sessions&&x.sessions.length?x.sessions.map(function(z){ return '<p class="small"><b>Also asked by the session '+esc(z.name)+'</b>'+(z.since?' (since '+esc(hm(z.since))+')':'')+': “'+esc(clip(z.needs,240))+'”. Your Pass or Needs changes here answers it.</p>'; }).join(''):'')+(pb?ctrlLine():'')+'</details>';
     if(x.steven_said) h+='<div class="jc-re">You already said “'+esc(x.steven_said)+'” outside the dashboard: write what needs to change, or Pass.</div>';
     if(live){
       var sd=drafts['s:'+it.id]||{};      // Fun / Look / elsewhere survive the 30 s refresh like the note does
@@ -264,7 +273,7 @@ var kmJobs = (function(){
     if(live) h+='<div class="jc-play">'+btn('Play '+esc(b.exe.split(/[\\/]/).slice(-2)[0]),'play',A('task',p.task)+' '+A('title',p.title)+' '+A('exe',b.exe),'go')+'</div>';
     h+='<form class="jscore" data-task="'+esc(p.task)+'">'+(p.look_for.length?lookList(p.look_for, live):'<p class="jc-re"><b>'+esc(p.look_for_missing)+'</b>: this ask says nothing about what to check. Use Reply to ask for its Look for list.</p>');
     h+='<details class="jc-det"><summary>Details</summary><p class="small"><b>Asked:</b> '+esc(p.ask)+'</p><ul class="jbuilds">'+bld(b, p.picked)+'</ul>'+
-      (p.older.length?'<p class="small">Older builds, never launched from here: '+esc(p.older.map(function(o){ return o.exe.split(/[\\/]/).slice(-2)[0]; }).join(', '))+'</p>':'')+'</details>';
+      (p.older.length?'<p class="small">Older builds, never launched from here: '+esc(p.older.map(function(o){ return o.exe.split(/[\\/]/).slice(-2)[0]; }).join(', '))+'</p>':'')+ctrlLine()+'</details>';
     if(live) h+='<input name="note" placeholder="Anything else" aria-label="Score note"><div class="jc-acts"><label class="small">Fun <select name="fun" aria-label="Fun 1 to 10">'+OPTS10.replace('<option value="">–</option>','')+'</select></label><label class="small">Look <select name="look" aria-label="Look 1 to 10">'+OPTS10.replace('<option value="">–</option>','')+'</select></label>'+
       '<label class="small"><input type="checkbox" name="elsewhere"> played outside the dashboard</label><span class="sp"></span>'+btn('Save score','score',A('task',p.task),'go')+
       (p.k==='review'?btn('Accept','accept',A('task',p.task))+btn('Send back','sendback',A('task',p.task)):'')+btn('Reply','reply',A('target','task:'+p.task)+' '+A('label','T'+p.task))+'</div>';
@@ -330,7 +339,7 @@ var kmJobs = (function(){
     h+='<p class="small"><b>Latest playtest of main:</b><br>'+mainLatest(m.latest)+'</p>';
     if(live && b){
       h+=(d.gpu_busy?'<div class="jblocked"><b>'+esc(d.gpu_busy)+'</b> Your Play takes priority: the holder gets 20 s to yield, then its player is stopped and it is told to re-run after you.</div>':'')+
-        '<div class="jbs">'+btn('Play game main '+esc(b.commit),'play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe),'go')+'</div>'+
+        '<div class="jbs">'+btn('Play game main '+esc(b.commit),'play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe),'go')+'</div>'+ctrlLine()+
         '<form class="jscore" data-task="main"><label>Fun <select name="fun" aria-label="Fun 1 to 10">'+opts+'</select></label><label>Look <select name="look" aria-label="Look 1 to 10">'+opts+'</select></label>'+
         '<input name="note" placeholder="Note" aria-label="Score note"><label class="small"><input type="checkbox" name="elsewhere"> I played it outside the dashboard</label>'+btn('Save score','score',A('task','main'))+'</form>';
     }
@@ -378,7 +387,7 @@ var kmJobs = (function(){
         (m.missing?'<span class="chip wt" title="'+esc(m.building||'')+'">'+esc(clip(m.missing,40))+'</span>':'')+
         (t?'<span class="chip">last played '+esc(hm(t.played))+(t.score?', scored '+t.score.fun+' · '+t.score.look:', not scored')+'</span>':'')+
         (nim.length?'<span class="chip wt">not in main yet: '+esc(nim.map(function(x){ return x.adds&&x.adds.length?x.adds.join(', '):x.title; }).join('; '))+'</span>':'')+
-        '</div></div><div class="na">'+(b?btn('Play main','play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe)):'')+'<a class="jb" href="#/playtests">Builds</a></div></li></ul></section>';
+        '</div></div><div class="na">'+(b?btn('Play main','play',A('task','main')+' '+A('title','game main '+b.commit)+' '+A('exe',b.exe)):'')+'<a class="jb" href="#/playtests">Builds</a></div></li></ul>'+ctrlLine()+'</section>';
     }
     return h;
   }

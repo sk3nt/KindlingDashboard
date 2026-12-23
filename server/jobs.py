@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import tomllib
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -1739,6 +1740,35 @@ def _git(repo: Path, *args, timeout: int = 20) -> str:
     r = subprocess.run(["git", "-C", str(repo), "-c", "safe.directory=*", *args], capture_output=True, text=True,
                        timeout=timeout)
     return r.stdout.strip() if r.returncode == 0 else ""
+
+
+# The game's controls table, for every Play card (Steven 2026-12-22, playtesting with a controller). Read-only from git:
+# game main first, the task branch until it is merged; never a checkout, never a write.
+CONTROLS_PATH = "Production/Design/controls.md"
+CONTROLS_REFS = ("main", "refs/heads/task/controls-gamepad")
+
+
+_CTRL_CACHE: dict = {}
+CONTROLS_CACHE_S = 60
+
+
+def controls_doc(text: bool = False) -> dict:
+    """{"ref", "commit"} (and "text" when asked) of the first ref holding the controls table, else {"missing": ...}.
+    An empty file counts as missing on that ref. /api/jobs reads it through a 60 s cache; git gets 5 s a call."""
+    game = Path(dashactions.GAME_ROOT)
+    hit = _CTRL_CACHE.get(str(game))
+    if not text and hit and time.monotonic() - hit[0] < CONTROLS_CACHE_S:
+        return dict(hit[1])
+    for ref in CONTROLS_REFS:
+        body = _git(game, "show", f"{ref}:{CONTROLS_PATH}", timeout=5)
+        if body:
+            out = {"ref": ref.removeprefix("refs/heads/"), "commit": _git(game, "rev-parse", "--short", ref, timeout=5),
+                   "path": CONTROLS_PATH}
+            _CTRL_CACHE[str(game)] = (time.monotonic(), dict(out))
+            return dict(out, text=body) if text else out
+    out = {"missing": f"{CONTROLS_PATH} is on none of: " + ", ".join(r.removeprefix("refs/heads/") for r in CONTROLS_REFS)}
+    _CTRL_CACHE[str(game)] = (time.monotonic(), dict(out))
+    return out
 
 
 def _newest_build(repo: Path) -> tuple[dict | None, int]:
