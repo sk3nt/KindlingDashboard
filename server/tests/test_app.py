@@ -942,10 +942,15 @@ def test_a_status_that_only_reports_a_wait_on_steven_makes_no_session_card(dash,
                          s("Water", "merge word for commits 7f1 and 9c2"),
                          s("Gate", "Waits on Steven: decide whether to merge 108"),               # still asks
                          s("Gym", "Waiting on you: merge 108 now or after the gate run?"),        # still asks
-                         s("Alva", "Steven to confirm the seed picks on the To judge page")],     # a real ask
+                         s("Alva", "Steven to confirm the seed picks on the To judge page"),      # a real ask
+                         s("Spend", "Waiting on Steven to approve the spend"),                    # a wait, then an ask
+                         s("Accept", "Held for you: accept T112"),
+                         s("Lane", "pending your go-ahead to run the gate tonight"),
+                         s("Film", "waiting for you to play the gym build and score it"),
+                         s("Push", "merge word for 108, then I push")],                          # a report only
             "resources": [], "lanes": []}
     sess = sorted(c["session"] for c in jobs.needs(view=view)["cards"] if c["kind"] == "session")
-    assert sess == ["Alva", "Gate", "Gym"]
+    assert sess == ["Accept", "Alva", "Film", "Gate", "Gym", "Lane", "Spend"]
 
 
 def test_a_to_judge_card_with_no_task_plays_scores_and_shows_in_history(dash):

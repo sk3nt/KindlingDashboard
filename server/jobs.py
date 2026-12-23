@@ -271,13 +271,16 @@ _WAIT_REPORT = re.compile(r"\b(?:wait(?:s|ing)?|held|holds?|pending)\s+(?:on|for
                           r"\b(?:steven'?s|your)\s+(?:merge|push|go)[- ]?(?:word|ahead|ok)\b|\b(?:merge|push)\s+word\b", re.I)
 
 
-_STILL_ASKS = re.compile(r"\?|\([a-e]\)|\b(?:decide|choose|pick|which|whether|yes or no)\b", re.I)
+# Every ask word but "merge" (Tor round 1: "Waiting on Steven to approve the spend" lost its card): only a wait on a
+# merge or a push, which the coordinator puts to him in chat, is dropped; a "go-ahead to run the gate" stays a card.
+_STILL_ASKS = re.compile(r"\?|\([a-e]\)|\b(?:decide|choose|pick|confirm|approve|sign[- ]off|ask me to|run the|accept|which|"
+                         r"whether|yes or no|go ahead|ok to|play|score)\b", re.I)
 
 
 def _real_question(q: str) -> bool:
     """A session's needs line is a question Steven can answer from the card: not a bare 'ready for your review', and
-    not a status that only reports something waiting on him (a merge, a push, his word). A wait line that still asks
-    (a "?", written options (a)/(b), or decide / choose / pick / which / whether) stays a question."""
+    not a status that only reports a merge or push waiting on him. A wait line that asks anything else (a "?",
+    options (a)/(b), or any ask word but "merge") stays a question: a hidden ask is worse than a doubled one."""
     q = (q or "").strip()
     if not q or _BARE.match(q) or not _ASKS.search(q):
         return False
