@@ -1352,13 +1352,15 @@ def test_a_score_can_be_undone_like_a_verdict_and_then_counts_nowhere(dash):
         jobs.undo(s["reply_id"])                                                      # once only
     # an older score reply without event_id is matched to its event by task, Fun, Look and time
     s2 = jobs.score("5", 3, 4, played_elsewhere=True)
-    replies._append({"update": s2["reply_id"], "ts": replies._now(), "event_id": None})
     assert jobs._score_event_of({**next(x for x in replies.entries() if x["id"] == s2["reply_id"]), "event_id": None})["event_id"] == s2["event_id"]
     # picked up, or past 5 minutes: no Undo, and the server refuses it
     replies._append({"update": s2["reply_id"], "ts": replies._now(), "status": "answered", "answered_by": "coordinator"})
     assert next(x for x in jobs.history()["items"] if x["id"] == s2["reply_id"])["undo_left_s"] == 0
     with pytest.raises(ValueError, match="picked up"):
         jobs.undo(s2["reply_id"])
+    with pytest.raises(ValueError, match="from its row"):
+        jobs.undo("score:" + s2["event_id"])                                          # not around the pickup check
+    assert any(e.get("event_id") == s2["event_id"] for e in jobs._read_events([]))    # still counts
     later = datetime.now(timezone.utc) + timedelta(seconds=replies.UNDO_S + 1)
     s3 = jobs.score("5", 6, 6, played_elsewhere=True)
     assert next(x for x in jobs.history(now=later)["items"] if x["id"] == s3["reply_id"])["undo_left_s"] == 0

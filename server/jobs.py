@@ -501,6 +501,7 @@ def _score_event_of(r: dict) -> dict | None:
         return next((e for e in evs if e.get("event_id") == r["event_id"]), None)
     rt = _ts(r.get("ts"))
     near = [e for e in evs if str((e.get("payload") or {}).get("task")) == str(r.get("task"))
+            and not (e.get("payload") or {}).get("with_verdict")
             and (e.get("payload") or {}).get("fun") == r.get("fun") and (e.get("payload") or {}).get("look") == r.get("look")
             and rt and _ts(e.get("ts")) and abs((_ts(e.get("ts")) - rt).total_seconds()) <= 5]
     return near[0] if len(near) == 1 else None
@@ -528,11 +529,14 @@ def _undo_score(r: dict) -> dict:
 
 
 def _undo_score_event(event_id: str) -> dict:
-    """Undo a score of game main (no reply of its own): within 5 min of saving it."""
+    """Undo a score of game main, by its event: within 5 min of saving it. Main scores have no reply, so there is no
+    pickup to check; only the window applies. A task's score is undone from its reply, which checks the pickup."""
     e = next((x for x in _read_events([]) if x.get("type") == "score" and x.get("event_id") == event_id), None)
     if e is None:
         raise ValueError("no such score (withdrawn already?): reload the page")
     p = e.get("payload") or {}
+    if str(p.get("task") or "") != "main":
+        raise ValueError("a task's score is undone from its row in History, which checks it was not picked up yet")
     if p.get("with_verdict"):
         raise ValueError("this score was saved with a verdict: undo the verdict, which withdraws both")
     if _score_undo_left(e.get("ts")) <= 0:
