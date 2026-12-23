@@ -265,10 +265,23 @@ _ASKS = re.compile(r"\?|\([a-e]\)|\b(?:decide|choose|pick|confirm|approve|sign[-
                    r"go ahead|ok to|play|score)\b", re.I)
 
 
+# A status that only reports a wait on Steven, not a question (2026-12-23: "Commits 13bab48 and a0e3c04 wait for
+# Steven's merge word" became a Session card while the coordinator was already putting that merge to him in chat)
+_WAIT_REPORT = re.compile(r"\b(?:wait(?:s|ing)?|held|holds?|pending)\s+(?:on|for)\s+(?:steven|you)\b|"
+                          r"\b(?:steven'?s|your)\s+(?:merge|push|go)[- ]?(?:word|ahead|ok)\b|\b(?:merge|push)\s+word\b", re.I)
+
+
+_STILL_ASKS = re.compile(r"\?|\([a-e]\)|\b(?:decide|choose|pick|which|whether|yes or no)\b", re.I)
+
+
 def _real_question(q: str) -> bool:
-    """A session's needs line is a question Steven can answer from the card, not a bare 'ready for your review'."""
+    """A session's needs line is a question Steven can answer from the card: not a bare 'ready for your review', and
+    not a status that only reports something waiting on him (a merge, a push, his word). A wait line that still asks
+    (a "?", written options (a)/(b), or decide / choose / pick / which / whether) stays a question."""
     q = (q or "").strip()
-    return bool(q) and not _BARE.match(q) and bool(_ASKS.search(q))
+    if not q or _BARE.match(q) or not _ASKS.search(q):
+        return False
+    return not (_WAIT_REPORT.search(q) and not _STILL_ASKS.search(q))
 
 
 def _coordinator_ids() -> set:
