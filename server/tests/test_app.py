@@ -931,6 +931,61 @@ def test_a_session_ask_is_never_hidden_by_a_loose_match(dash, monkeypatch):
     assert [c["session"] for c in d["needs"]["cards"] if c["kind"] == "session"] == ["Alva: key hero clips"]
 
 
+def test_a_status_that_only_reports_a_wait_on_steven_makes_no_session_card(dash, monkeypatch):
+    # 2026-12-23: "Commits 13bab48 and a0e3c04 wait for Steven's merge word" (a session's status) became a Session ask
+    # while the coordinator was putting that merge to him in chat: he was asked twice
+    monkeypatch.setenv("KINDLING_SHARED_NOTES", str(dash["root"] / "local_coord123"))
+    def s(name, needs):
+        return {"name": name, "needs": needs, "attention": "needs_you", "host_id": "local_x", "summary": "", "status_since": "2026-12-23T14:00:00+00:00"}
+    view = {"sessions": [s("Task 107: Locks and Jobs view", "Commits 13bab48 and a0e3c04 wait for Steven's merge word"),
+                         s("Rig", "Nothing is pushed; the merge waits on Steven via the coordinator"),
+                         s("Water", "merge word for commits 7f1 and 9c2"),
+                         s("Gate", "Waits on Steven: decide whether to merge 108"),               # still asks
+                         s("Gym", "Waiting on you: merge 108 now or after the gate run?"),        # still asks
+                         s("Alva", "Steven to confirm the seed picks on the To judge page"),      # a real ask
+                         s("Spend", "Waiting on Steven to approve the spend"),                    # a wait, then an ask
+                         s("Accept", "Held for you: accept T112"),
+                         s("Lane", "pending your go-ahead to run the gate tonight"),
+                         s("Film", "waiting for you to play the gym build and score it"),
+                         s("Push", "merge word for 108, then I push")],                          # a report only
+            "resources": [], "lanes": []}
+    sess = sorted(c["session"] for c in jobs.needs(view=view)["cards"] if c["kind"] == "session")
+    assert sess == ["Accept", "Alva", "Film", "Gate", "Gym", "Lane", "Spend"]
+
+
+def test_a_to_judge_card_with_no_task_plays_scores_and_shows_in_history(dash):
+    # 2026-12-23, Steven on the controls-gamepad card: Play said "not a task id: ''" (the card names no task)
+    from server import app as appmod
+    from kindling import judgeq
+    exe = dash["game"] / "Builds/controls-gamepad-3c43c597-playtest/KindlingEpisode01.exe"
+    exe.parent.mkdir(parents=True); exe.write_bytes(b"MZ")
+    other = dash["game"] / "Builds/stray/Other.exe"; other.parent.mkdir(parents=True); other.write_bytes(b"MZ")
+    judgeq.ready("controls-gamepad", "Gamepad controls", "Tor", "PASS", play=str(exe), look_for=["D-pad down shows H"],
+                 path=dash["events"])
+    info = appmod.task_info("", str(exe))
+    assert [b["exe"] for b in info["builds"]] == [str(exe.resolve())] and info["look_for"] == ["D-pad down shows H"]
+    r = jobs.playtest("", str(exe), True)
+    assert r["task"] is None and "--task" not in r["command"]
+    with pytest.raises(PermissionError):
+        jobs.playtest("", str(other), True)                                              # never a stray exe
+    with pytest.raises(ValueError, match="no playthrough"):
+        jobs.judge_answer("controls-gamepad", "Pass", "", fun=7, look=6)                  # not played yet
+    with dash["events"].open("a", encoding="utf-8") as f:                                # as playtest_run logs it
+        f.write(json.dumps({"type": "playtest.launched", "ts": datetime.now(timezone.utc).isoformat(), "stream": "playtest",
+                            "event_id": "pl-1", "payload": {"exe": str(exe), "task": None, "run_id": "pt-1"}}) + "\n")
+    v = jobs.judge_answer("controls-gamepad", "Pass", "sticks feel good", fun=7, look=6)
+    sc = v["score"]
+    assert sc["task"] is None and sc["item"] == "controls-gamepad" and sc["fun"] == 7
+    assert not any(x["id"] == "controls-gamepad" for x in jobs.to_judge()["items"])
+    h = {x["id"]: x for x in jobs.history()["items"]}
+    assert h[v["reply_id"]]["choice"] == "Pass" and h[sc["reply_id"]]["choice"] == "Scored 7 · 6"
+    assert h[sc["reply_id"]]["what"] == "Gamepad controls" and h[v["reply_id"]]["undo_left_s"] > 0
+    assert jobs._task_scores(jobs._read_events([])).get("exe:" + jobs._exe_key(str(exe)))
+    jobs.undo(v["reply_id"])                                                            # the verdict's Undo takes both
+    assert not jobs._task_scores(jobs._read_events([])).get("exe:" + jobs._exe_key(str(exe)))
+    assert any(x["id"] == "controls-gamepad" for x in jobs.to_judge()["items"])
+
+
 def test_a_to_judge_item_offers_its_build_without_a_queue_ask(dash):
     # 2026-12-13, Steven on t114: "this one does not have a build to play" (the item named a build; the queue had no ask)
     from server import app as appmod

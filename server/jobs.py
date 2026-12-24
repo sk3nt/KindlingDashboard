@@ -265,10 +265,26 @@ _ASKS = re.compile(r"\?|\([a-e]\)|\b(?:decide|choose|pick|confirm|approve|sign[-
                    r"go ahead|ok to|play|score)\b", re.I)
 
 
+# A status that only reports a wait on Steven, not a question (2026-12-23: "Commits 13bab48 and a0e3c04 wait for
+# Steven's merge word" became a Session card while the coordinator was already putting that merge to him in chat)
+_WAIT_REPORT = re.compile(r"\b(?:wait(?:s|ing)?|held|holds?|pending)\s+(?:on|for)\s+(?:steven|you)\b|"
+                          r"\b(?:steven'?s|your)\s+(?:merge|push|go)[- ]?(?:word|ahead|ok)\b|\b(?:merge|push)\s+word\b", re.I)
+
+
+# Every ask word but "merge" (Tor round 1: "Waiting on Steven to approve the spend" lost its card): only a wait on a
+# merge or a push, which the coordinator puts to him in chat, is dropped; a "go-ahead to run the gate" stays a card.
+_STILL_ASKS = re.compile(r"\?|\([a-e]\)|\b(?:decide|choose|pick|confirm|approve|sign[- ]off|ask me to|run the|accept|which|"
+                         r"whether|yes or no|go ahead|ok to|play|score)\b", re.I)
+
+
 def _real_question(q: str) -> bool:
-    """A session's needs line is a question Steven can answer from the card, not a bare 'ready for your review'."""
+    """A session's needs line is a question Steven can answer from the card: not a bare 'ready for your review', and
+    not a status that only reports a merge or push waiting on him. A wait line that asks anything else (a "?",
+    options (a)/(b), or any ask word but "merge") stays a question: a hidden ask is worse than a doubled one."""
     q = (q or "").strip()
-    return bool(q) and not _BARE.match(q) and bool(_ASKS.search(q))
+    if not q or _BARE.match(q) or not _ASKS.search(q):
+        return False
+    return not (_WAIT_REPORT.search(q) and not _STILL_ASKS.search(q))
 
 
 def _coordinator_ids() -> set:
@@ -667,6 +683,8 @@ def _task_scores(ev: list) -> dict:
     out = {}
     for e in ev:
         p = e.get("payload") or {}
+        if e.get("type") == "score" and not p.get("task") and p.get("exe"):
+            out["exe:" + _exe_key(p["exe"])] = e          # a taskless card's score: by its build only (2026-12-23)
         if e.get("type") == "score" and p.get("task") and str(p["task"]) != "main":
             out[str(p["task"])] = e
             exe = p.get("exe") or _played_exe(p["task"], ev, e.get("ts"))
@@ -1137,6 +1155,12 @@ def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, cli
             raise PermissionError("that is not game main's newest playtest build; Play never launches an older build")
         return dashactions.launch_checked("main", exe, dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
                                           args=_check_args(exe, args))
+    if not str(task or "").strip():                      # a To judge card with no task: only its own build, task null
+        b = next((x for x in taskless_play_builds() if Path(x["exe"]) == Path(exe)), None)
+        if b is None:
+            raise PermissionError("that build is not on an open To judge card, so Play does not launch it")
+        return dashactions.launch_checked(None, b["exe"], dry_run, confirm_lane=confirm_lane, clicked_at=clicked_at,
+                                          args=_check_args(b["exe"], args, b.get("args")))
     closed = task_closed(task)
     if closed:                                           # only an open To judge card's own build (judge_play_builds)
         b = next((x for x in judge_play_builds(task) if Path(x["exe"]) == Path(exe)), None)
@@ -1470,6 +1494,33 @@ def main_play() -> dict:
             "building": job if not (b and b["current"]) else "",
             "missing": ("" if b and b["current"] else
                         "A fresh main build is being made" if job else "No current main build: ask the coordinator")}
+
+
+def taskless_play_builds() -> list[dict]:
+    """Builds of open To judge items that name no task (2026-12-23: the controls-gamepad card's Play said "not a task
+    id: ''"): only the item's own existing player exe (_own_build), with its flags; never main, never a stray exe."""
+    out = []
+    for it in to_judge().get("items", []):
+        pb = it.get("play_build") or {}
+        if it.get("task") or it.get("play") in (None, "", "main") or not pb.get("exe"):
+            continue
+        b = _own_build(pb["exe"])
+        if b and all(str(Path(o["exe"])).lower() != str(Path(b["exe"])).lower() for o in out):
+            out.append(dict(b, args=list(pb.get("args") or []), report=f'{b["report"]} (To judge: {it["id"]})',
+                            item=it["id"], look_for=list(it.get("look_for") or [])))
+    return out
+
+
+def taskless_task_info(exe: str = "") -> dict:
+    """/api/task/ (no task) for the Play dialog: a taskless To judge card's own build and its look-for list."""
+    jb = taskless_play_builds()
+    free, why = dashactions.bench_check()
+    lane = dashactions.in_lane()
+    b = next((x for x in jb if exe and Path(x["exe"]) == Path(exe)), jb[0] if jb else None)
+    return {"task": None, "builds": jb, "main_build": None, "media": [],
+            "play_note": "" if jb else "No open To judge card without a task has a build to play.",
+            "look_for": (b or {}).get("look_for") or [], "look_for_from": f"To judge: {b['item']}" if b else "",
+            "bench_free": free, "bench_why": why, "late_evening_lane": lane, "lane_warning": dashactions.LANE_WARNING if lane else ""}
 
 
 def main_task_info() -> dict:
@@ -2533,13 +2584,14 @@ def judge_answer(item_id: str, choice: str, note: str = "", fun=None, look=None,
     task = str(it["task"]) if it.get("task") else None
     scored = fun not in (None, "") or look not in (None, "")
     score_task = "main" if it.get("play") == "main" else task
+    own = it.get("play") if it.get("play") not in (None, "", "main") else ""
     if scored:
         if choice == askguard.QUESTION_CHOICE:
             raise ValueError("a question carries no score: clear Fun and Look, or Pass / Needs changes")
-        if not score_task:
-            raise ValueError("this item names no task or game main to score")
+        if not score_task and not own:
+            raise ValueError("this item names no task, build or game main to score")
         play = it.get("play")                  # the card's own build: a Play of that build counts (2026-12-22)
-        _score_check(score_task, fun, look, played_elsewhere,
+        _score_check(score_task or "", fun, look, played_elsewhere,
                      exe=play if score_task != "main" and play and play != "main" else None)
     ask = f"To judge: {it['what']} ({it['judge']} {it['verdict']}" + (f", {it['score']}" if it.get("score") else "") + \
           (f", verdict {it['commit']}" if it.get("commit") else "") + ")"
@@ -2549,8 +2601,22 @@ def judge_answer(item_id: str, choice: str, note: str = "", fun=None, look=None,
     dashactions.log("judge", {"reply_id": rec["id"], "item": item_id, "choice": choice, "task": task, "judge": it["judge"]})
     out = {"reply_id": rec["id"], "item": item_id, "choice": choice, "text": text}
     if scored:
-        out["score"] = score(score_task, fun, look, note, played_elsewhere, with_verdict=rec["id"])
+        out["score"] = (score(score_task, fun, look, note, played_elsewhere, with_verdict=rec["id"]) if score_task else
+                        _score_build(it, own, fun, look, note, played_elsewhere, rec["id"]))
     return out
+
+
+def _score_build(it: dict, exe: str, fun, look, note: str, played_elsewhere: bool, with_verdict: str) -> dict:
+    """A taskless To judge card's Fun and Look (2026-12-23, controls-gamepad): task null, keyed by the card's own
+    build; a score reply for the coordinator, shown in History like any score. _score_check ran first."""
+    fun, look = int(fun), int(look)
+    payload = {"task": None, "item": it["id"], "exe": str(Path(exe)), "fun": fun, "look": look,
+               "note": dashactions._one_line(note or ""), "played": "elsewhere" if played_elsewhere else "dashboard",
+               "by": "steven (dashboard)", "with_verdict": with_verdict}
+    ev = events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
+    rec = replies.add("score", "coordinator", payload["note"], task=None, title=it.get("title") or it.get("what") or "",
+                      fun=fun, look=look, with_verdict=with_verdict, event_id=ev["event_id"], item=it["id"])
+    return {**payload, "reply_id": rec["id"], "event_id": ev["event_id"]}
 
 
 def judge_media_file(item_id: str, n: int) -> Path:
