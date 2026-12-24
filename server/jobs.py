@@ -664,6 +664,50 @@ def _exe_key(exe) -> str:
     return str(exe or "").replace("/", "\\").lower()
 
 
+# A build's identity beyond its path (2026-12-23: t110-fresh-wants-playtest was rebuilt in place, and a Play or a score
+# of the old build counted for the new one). Unity leaves the stub exe as it was on a rebuild, so the id is the size
+# and time of the files a rebuild rewrites: the game code (GameAssembly.dll for IL2CPP, else
+# <name>_Data/Managed/Assembly-CSharp.dll) and <name>_Data/globalgamemanagers; the exe itself when neither exists.
+def _build_files(exe) -> list[Path]:
+    p = Path(str(exe or ""))
+    data = p.with_name(p.stem + "_Data")
+    code = next((f for f in (p.with_name("GameAssembly.dll"), data / "Managed" / "Assembly-CSharp.dll") if f.is_file()), None)
+    fs = [f for f in (code, data / "globalgamemanagers") if f is not None and f.is_file()]
+    return fs or ([p] if p.is_file() else [])
+
+
+def build_id(exe) -> str:
+    """'<file>:<size>:<mtime s>' joined by '|' for the build at this path now; '' when the build is not on disk."""
+    out = []
+    for f in _build_files(exe):
+        st = f.stat()
+        out.append(f"{f.name}:{st.st_size}:{int(st.st_mtime)}")
+    return "|".join(out)
+
+
+def _build_time(exe) -> datetime | None:
+    fs = _build_files(exe)
+    return datetime.fromtimestamp(max(f.stat().st_mtime for f in fs), timezone.utc) if fs else None
+
+
+def _of_this_build(rec_id: str, ts, exe, cur: str | None = None) -> bool:
+    """Whether a Play or a score of this path was of the build there now: by its build id when it has one; an old
+    entry without one counts when it is no older than the build's files (whole seconds). True when the build is gone."""
+    cur = build_id(exe) if cur is None else cur
+    if not cur:
+        return True
+    if rec_id:
+        return rec_id == cur
+    bt, t = _build_time(exe), _ts(ts)
+    return bool(bt and t and t >= bt.replace(microsecond=0))
+
+
+def _play_build_ids(ev: list) -> dict:
+    """run_id -> the build id the dashboard logged at Play (playtest.build)."""
+    return {(e.get("payload") or {}).get("run_id"): (e.get("payload") or {}).get("build_id") or ""
+            for e in ev if e.get("type") == "playtest.build"}
+
+
 def _played_exe(task, ev: list, before=None) -> str:
     """The build he last launched for a task (dashboard Play), before a time if given; '' if none."""
     b, exe = _ts(before) if before else None, ""
@@ -710,8 +754,14 @@ def _score_pickup(sc: dict) -> str:
     return ""
 
 
+def _exe_score(scores: dict, exe) -> dict | None:
+    """The latest score of this build path, only when it was of the build there now (not one since rebuilt)."""
+    sc = scores.get("exe:" + _exe_key(exe)) if exe else None
+    return sc if sc and _of_this_build((sc.get("payload") or {}).get("build_id") or "", sc.get("ts"), exe) else None
+
+
 def _score_for(scores: dict, task, exe) -> dict | None:
-    cands = [scores.get(str(task)) if task else None, scores.get("exe:" + _exe_key(exe)) if exe else None]
+    cands = [scores.get(str(task)) if task else None, _exe_score(scores, exe)]
     cands = [c for c in cands if c]
     return max(cands, key=lambda e: e.get("ts") or "") if cands else None
 
@@ -849,7 +899,7 @@ def playtests(sources: list | None = None) -> list[dict]:
         sc, posted = scores.get(str(t["n"])), _ask_posted(ask, t["n"], ev, cur["exe"])
         if sc and _ts(sc.get("ts")) and (posted is None or _ts(sc["ts"]) >= posted):
             continue                    # scored since the ask was posted: answered until the owner re-posts
-        sc = scores.get("exe:" + _exe_key(cur["exe"]))
+        sc = _exe_score(scores, cur["exe"])
         if sc and _ts(sc.get("ts")) and (posted is None or _ts(sc["ts"]) >= posted):
             continue                    # this very build was scored (filed under another task): answered too
         look_from = "the playtest ask" if look else ""
@@ -1145,6 +1195,16 @@ def _check_args(exe: str, args, report_args=None) -> list[str]:
 
 def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, clicked_at: float | None = None,
              args=None) -> dict:
+    """Play, then the build id of what was launched (playtest.build, by run_id): a Play counts only for that build."""
+    out = _playtest(task, exe, dry_run, confirm_lane, clicked_at, args)
+    if not out.get("dry_run") and out.get("run_id") and out.get("exe"):
+        events.emit("playtest.build", path=_events_path(), game="kindling", project="unspecified", stream="dashboard",
+                    payload={"run_id": out["run_id"], "task": out.get("task"), "exe": out["exe"], "build_id": build_id(out["exe"])})
+    return out
+
+
+def _playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, clicked_at: float | None = None,
+              args=None) -> dict:
     """Launch only the build the task's current ask names; never an older one, never a task that asks nothing.
     Task "main": only game main's newest playtest build (Steven 2026-12-12, main's exception to the asks-only rule)."""
     if task == "main":
@@ -1312,14 +1372,18 @@ def _played(task: str, exe=None) -> bool:
     """A dashboard Play of this task's build is logged: playtest.launched, or a launched dashboard.action playtest.
     Read from the events, not the playtest cards: a Play from a To judge card, or for a task with no open ask, counts
     too (Steven 2026-12-22: "I clicked on the link in this task section, but you think I didn't?"). With exe, only a
-    Play of that very build counts."""
-    for e in _read_events([]):
+    Play of that very build counts: the build there now, by build id, not a build since rebuilt into the same folder."""
+    ev = _read_events([])
+    ids, cur = _play_build_ids(ev), (build_id(exe) if exe is not None else "")
+    for e in ev:
         p = e.get("payload") or {}
         if str(p.get("task") or "") != str(task):
             continue
         if e.get("type") == "playtest.launched" or (e.get("type") == "dashboard.action" and p.get("action") == "playtest"
                                                     and _launched(p.get("result"))):
-            if exe is None or _same_exe(p.get("exe"), exe):
+            if exe is None:
+                return True
+            if _same_exe(p.get("exe"), exe) and _of_this_build(ids.get(p.get("run_id")) or "", e.get("ts"), exe, cur):
                 return True
     return False
 
@@ -1360,8 +1424,11 @@ def score(task: str, fun, look, note: str = "", played_elsewhere: bool = False, 
     payload = {"task": str(task), "fun": fun, "look": look, "note": note,
                "played": "elsewhere" if played_elsewhere else "dashboard", "by": "steven (dashboard)"}
     exe = "" if played_elsewhere else _played_exe(task, _read_events([]))
+    if exe and not _played(task, exe):
+        raise ValueError("this build was rebuilt since your last Play of it; play the new build first (or say you played it elsewhere)")
     if exe:
         payload["exe"] = exe                 # the build scored: it answers every request that plays this build
+        payload["build_id"] = build_id(exe)
     if with_verdict:
         payload["with_verdict"] = with_verdict   # Undo of that verdict withdraws this score too
     ev = events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
@@ -2610,7 +2677,7 @@ def _score_build(it: dict, exe: str, fun, look, note: str, played_elsewhere: boo
     """A taskless To judge card's Fun and Look (2026-12-23, controls-gamepad): task null, keyed by the card's own
     build; a score reply for the coordinator, shown in History like any score. _score_check ran first."""
     fun, look = int(fun), int(look)
-    payload = {"task": None, "item": it["id"], "exe": str(Path(exe)), "fun": fun, "look": look,
+    payload = {"task": None, "item": it["id"], "exe": str(Path(exe)), "build_id": build_id(exe), "fun": fun, "look": look,
                "note": dashactions._one_line(note or ""), "played": "elsewhere" if played_elsewhere else "dashboard",
                "by": "steven (dashboard)", "with_verdict": with_verdict}
     ev = events.emit("score", path=_events_path(), game="kindling", project="unspecified", stream="dashboard", payload=payload)
