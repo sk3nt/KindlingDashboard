@@ -931,6 +931,90 @@ def test_a_session_ask_is_never_hidden_by_a_loose_match(dash, monkeypatch):
     assert [c["session"] for c in d["needs"]["cards"] if c["kind"] == "session"] == ["Alva: key hero clips"]
 
 
+def _mono_build(folder: Path, t: float) -> Path:
+    """A Mono player layout: the stub exe, and the files a rebuild rewrites, all stamped t."""
+    exe = folder / "Game.exe"
+    (folder / "Game_Data" / "Managed").mkdir(parents=True, exist_ok=True)
+    exe.write_bytes(b"MZ")
+    for f, b in ((folder / "Game_Data" / "Managed" / "Assembly-CSharp.dll", b"code-1"), (folder / "Game_Data" / "globalgamemanagers", b"gm"),
+                 (folder / "Game_Data" / "level0", b"scene-1"), (folder / "Game_Data" / "sharedassets0.assets", b"assets-1")):
+        f.write_bytes(b)
+        os.utime(f, (t, t))
+    os.utime(exe, (t, t))
+    return exe
+
+
+def _rebuild(exe: Path, t: float, code: bytes = b"code-2") -> None:
+    """A code rebuild in place, as Unity's incremental build does it: the game code rewritten; the stub exe, the
+    scenes and the settings left as they were (the real 2026-12-23 T110 rebuild)."""
+    f = exe.with_name("Game_Data") / "Managed" / "Assembly-CSharp.dll"
+    f.write_bytes(code)
+    os.utime(f, (t, t))
+
+
+def test_a_play_and_a_score_count_only_for_the_build_now_in_the_folder(dash, monkeypatch):
+    # 2026-12-23: t110-fresh-wants-playtest was rebuilt in place; a Play and a score of the old build counted for the new
+    from kindling import judgeq
+    t0 = datetime.now(timezone.utc).timestamp() - 3600
+    exe = _mono_build(dash["game"] / "Builds" / "t9-fresh-playtest", t0)
+    judgeq.ready("fresh", "Fresh build", "Tor", "PASS", play=str(exe), path=dash["events"])
+    n = {"i": 0}
+    def launch(task, exe, dry_run, **k):                     # as the engine launches: playtest_run logs playtest.launched
+        n["i"] += 1
+        rid = f"pt-{n['i']}"
+        events.emit("playtest.launched", path=dash["events"], game="kindling", project="locks", stream="playtest",
+                    payload={"exe": exe, "task": task, "run_id": rid})
+        return {"task": task, "exe": exe, "dry_run": False, "run_id": rid, "result": "launched"}
+    monkeypatch.setattr(jobs.dashactions, "launch_checked", launch)
+    # a normal Play: logged with its build id, and it counts for that build
+    jobs.playtest("", str(exe), False)
+    pb = [e for e in _events(dash["events"]) if e["type"] == "playtest.build"]
+    assert len(pb) == 1 and pb[0]["payload"]["build_id"] == jobs.build_id(exe) and pb[0]["payload"]["run_id"] == "pt-1"
+    assert jobs._played("", str(exe))
+    # rebuilt into the same folder: the stub exe is unchanged, the id is not, and the old Play no longer counts
+    before = jobs.build_id(exe)
+    _rebuild(exe, t0 + 60)
+    assert jobs.build_id(exe) != before and exe.stat().st_mtime == t0
+    assert not jobs._played("", str(exe))
+    with pytest.raises(ValueError, match="no playthrough"):
+        jobs.judge_answer("fresh", "Pass", "", fun=7, look=6)
+    jobs.playtest("", str(exe), False)                                                 # play the new build: counts
+    assert jobs._played("", str(exe))
+    v = jobs.judge_answer("fresh", "Pass", "", fun=7, look=6)
+    assert v["score"]["build_id"] == jobs.build_id(exe)
+    scores = jobs._task_scores(jobs._read_events([]))
+    assert jobs._exe_score(scores, str(exe))                                           # the score is of this build...
+    _rebuild(exe, t0 + 120, b"code-3")
+    assert jobs._exe_score(scores, str(exe)) is None                                   # ...not of the next one
+    judgeq.ready("fresh-2", "Fresh build, round 2", "Tor", "PASS", play=str(exe), path=dash["events"])  # listed again
+    jobs.playtest("", str(exe), False)
+    assert jobs._played("", str(exe))
+    lv = exe.with_name("Game_Data") / "level0"                                         # a scene-only rebuild: only
+    lv.write_bytes(b"scene-2"); os.utime(lv, (t0 + 180, t0 + 180))                     # level0 changes, not the code
+    assert not jobs._played("", str(exe))
+
+
+def test_old_plays_and_scores_without_a_build_id_still_count_by_time(dash):
+    # entries from before build ids (and Plays launched outside the dashboard) have none: they count when they are no
+    # older than the build's files, so an unchanged build keeps its old Play and score, and a rebuild does not
+    now = datetime.now(timezone.utc)
+    exe = _mono_build(dash["game"] / "Builds" / "t8-old-playtest", (now - timedelta(hours=2)).timestamp())
+    with dash["events"].open("a", encoding="utf-8") as f:
+        for typ, p in (("playtest.launched", {"exe": str(exe), "task": "8", "run_id": "pt-old"}),
+                       ("score", {"exe": str(exe), "task": "8", "fun": 6, "look": 6})):
+            f.write(json.dumps({"type": typ, "ts": (now - timedelta(hours=1)).isoformat(), "event_id": typ, "payload": p}) + "\n")
+    scores = jobs._task_scores(jobs._read_events([]))
+    assert jobs._played("8", str(exe)) and jobs._exe_score(scores, str(exe))           # unchanged since: both count
+    assert jobs._played("8")                                                           # no exe: the task-wide rule
+    assert jobs._task_score(scores, "8", str(exe))                                     # the task's score, this build
+    _rebuild(exe, (now - timedelta(minutes=30)).timestamp())                           # rebuilt after them
+    assert not jobs._played("8", str(exe)) and jobs._exe_score(scores, str(exe)) is None
+    assert jobs._task_score(scores, "8", str(exe)) is None                             # not for the rebuilt build
+    assert jobs._task_score(scores, "8", str(dash["game"] / "Builds" / "other" / "Game.exe"))   # another path: task rule
+    gone = dash["game"] / "Builds" / "deleted" / "Game.exe"                            # a build no longer on disk: as before
+    assert jobs.build_id(gone) == "" and jobs._of_this_build("", now.isoformat(), gone)
+
+
 def test_a_status_that_only_reports_a_wait_on_steven_makes_no_session_card(dash, monkeypatch):
     # 2026-12-23: "Commits 13bab48 and a0e3c04 wait for Steven's merge word" (a session's status) became a Session ask
     # while the coordinator was putting that merge to him in chat: he was asked twice
@@ -1140,7 +1224,7 @@ def test_a_playtest_score_answers_the_play_and_to_judge_cards_as_scored(dash, mo
     # Steven 2026-12-15: "i scored T70 on the playtest dashboard, but the ticket did not remove itself. should it?"
     import time as _t
     from kindling import judgeq
-    monkeypatch.setattr(jobs, "_played", lambda task: True)
+    monkeypatch.setattr(jobs, "_played", lambda task, exe=None: True)
     (dash["root"] / "reports/6-2026-12-11.md").write_text("Player `Builds\\demo-1\\Demo.exe`, smoke: headless lap passed.\n", encoding="utf-8")
     exe = str((dash["game"] / "Builds/demo-1/Demo.exe").resolve())
     judgeq.ready("t6-build", "Built thing", "Astrid", "PASS", task="6", play=exe, look_for=["sand grain"], path=dash["events"])
@@ -1172,7 +1256,7 @@ def test_a_score_closes_every_request_for_its_task_and_for_the_build_it_played(d
     # another task (ingrid's baseline under T110 carried T70's round) closes when that very build is scored.
     import time as _t
     from kindling import judgeq
-    monkeypatch.setattr(jobs, "_played", lambda task: True)
+    monkeypatch.setattr(jobs, "_played", lambda task, exe=None: True)
     (dash["root"] / "reports/6-2026-12-11.md").write_text("Player `Builds\\demo-1\\Demo.exe`, smoke: headless lap passed.\n", encoding="utf-8")
     exe = str((dash["game"] / "Builds/demo-1/Demo.exe").resolve())
     judgeq.ready("t6-own", "Own round", "Astrid", "PASS", task="6", play=exe, path=dash["events"])
