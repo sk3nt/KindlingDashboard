@@ -936,7 +936,8 @@ def _mono_build(folder: Path, t: float) -> Path:
     exe = folder / "Game.exe"
     (folder / "Game_Data" / "Managed").mkdir(parents=True, exist_ok=True)
     exe.write_bytes(b"MZ")
-    for f, b in ((folder / "Game_Data" / "Managed" / "Assembly-CSharp.dll", b"code-1"), (folder / "Game_Data" / "globalgamemanagers", b"gm")):
+    for f, b in ((folder / "Game_Data" / "Managed" / "Assembly-CSharp.dll", b"code-1"), (folder / "Game_Data" / "globalgamemanagers", b"gm"),
+                 (folder / "Game_Data" / "level0", b"scene-1"), (folder / "Game_Data" / "sharedassets0.assets", b"assets-1")):
         f.write_bytes(b)
         os.utime(f, (t, t))
     os.utime(exe, (t, t))
@@ -944,10 +945,11 @@ def _mono_build(folder: Path, t: float) -> Path:
 
 
 def _rebuild(exe: Path, t: float, code: bytes = b"code-2") -> None:
-    """Rebuilt in place: the game code and settings rewritten, the stub exe left as it was (as Unity does)."""
-    for f, b in ((exe.with_name("Game_Data") / "Managed" / "Assembly-CSharp.dll", code), (exe.with_name("Game_Data") / "globalgamemanagers", b"gm")):
-        f.write_bytes(b)
-        os.utime(f, (t, t))
+    """A code rebuild in place, as Unity's incremental build does it: the game code rewritten; the stub exe, the
+    scenes and the settings left as they were (the real 2026-12-23 T110 rebuild)."""
+    f = exe.with_name("Game_Data") / "Managed" / "Assembly-CSharp.dll"
+    f.write_bytes(code)
+    os.utime(f, (t, t))
 
 
 def test_a_play_and_a_score_count_only_for_the_build_now_in_the_folder(dash, monkeypatch):
@@ -984,6 +986,12 @@ def test_a_play_and_a_score_count_only_for_the_build_now_in_the_folder(dash, mon
     assert jobs._exe_score(scores, str(exe))                                           # the score is of this build...
     _rebuild(exe, t0 + 120, b"code-3")
     assert jobs._exe_score(scores, str(exe)) is None                                   # ...not of the next one
+    judgeq.ready("fresh-2", "Fresh build, round 2", "Tor", "PASS", play=str(exe), path=dash["events"])  # listed again
+    jobs.playtest("", str(exe), False)
+    assert jobs._played("", str(exe))
+    lv = exe.with_name("Game_Data") / "level0"                                         # a scene-only rebuild: only
+    lv.write_bytes(b"scene-2"); os.utime(lv, (t0 + 180, t0 + 180))                     # level0 changes, not the code
+    assert not jobs._played("", str(exe))
 
 
 def test_old_plays_and_scores_without_a_build_id_still_count_by_time(dash):
@@ -998,8 +1006,11 @@ def test_old_plays_and_scores_without_a_build_id_still_count_by_time(dash):
     scores = jobs._task_scores(jobs._read_events([]))
     assert jobs._played("8", str(exe)) and jobs._exe_score(scores, str(exe))           # unchanged since: both count
     assert jobs._played("8")                                                           # no exe: the task-wide rule
+    assert jobs._task_score(scores, "8", str(exe))                                     # the task's score, this build
     _rebuild(exe, (now - timedelta(minutes=30)).timestamp())                           # rebuilt after them
     assert not jobs._played("8", str(exe)) and jobs._exe_score(scores, str(exe)) is None
+    assert jobs._task_score(scores, "8", str(exe)) is None                             # not for the rebuilt build
+    assert jobs._task_score(scores, "8", str(dash["game"] / "Builds" / "other" / "Game.exe"))   # another path: task rule
     gone = dash["game"] / "Builds" / "deleted" / "Game.exe"                            # a build no longer on disk: as before
     assert jobs.build_id(gone) == "" and jobs._of_this_build("", now.isoformat(), gone)
 

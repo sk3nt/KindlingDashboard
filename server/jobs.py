@@ -665,40 +665,47 @@ def _exe_key(exe) -> str:
 
 
 # A build's identity beyond its path (2026-12-23: t110-fresh-wants-playtest was rebuilt in place, and a Play or a score
-# of the old build counted for the new one). Unity leaves the stub exe as it was on a rebuild, so the id is the size
-# and time of the files a rebuild rewrites: the game code (GameAssembly.dll for IL2CPP, else
-# <name>_Data/Managed/Assembly-CSharp.dll) and <name>_Data/globalgamemanagers; the exe itself when neither exists.
-def _build_files(exe) -> list[Path]:
+# of the old build counted for the new one). Unity's incremental build leaves the stub exe, and every output file that
+# did not change, as they were (that rebuild rewrote only Managed/Assembly-CSharp.dll and boot.config; level0 and
+# sharedassets0.assets kept 22 Dec). So the id covers what any rebuild rewrites: every top-level file of <name>_Data
+# (scenes, assets, settings) and the game code (GameAssembly.dll for IL2CPP, else Managed/Assembly-CSharp.dll): their
+# count, total size and newest time. The exe alone when there is no _Data folder. One directory read, not recursive.
+def _build_stat(exe) -> tuple[str, datetime | None]:
+    """(id, newest file time UTC) of the build at this path now; ('', None) when it is not on disk."""
     p = Path(str(exe or ""))
     data = p.with_name(p.stem + "_Data")
-    code = next((f for f in (p.with_name("GameAssembly.dll"), data / "Managed" / "Assembly-CSharp.dll") if f.is_file()), None)
-    fs = [f for f in (code, data / "globalgamemanagers") if f is not None and f.is_file()]
-    return fs or ([p] if p.is_file() else [])
+    sts = []
+    try:
+        with os.scandir(data) as it:
+            sts = [e.stat() for e in it if e.is_file()]
+    except OSError:
+        pass
+    for f in (p.with_name("GameAssembly.dll"), data / "Managed" / "Assembly-CSharp.dll"):
+        if f.is_file():
+            sts.append(f.stat())
+            break
+    if not sts and p.is_file():
+        sts = [p.stat()]
+    if not sts:
+        return "", None
+    newest = max(x.st_mtime for x in sts)
+    return f"n{len(sts)}:s{sum(x.st_size for x in sts)}:t{int(newest)}", datetime.fromtimestamp(newest, timezone.utc)
 
 
 def build_id(exe) -> str:
-    """'<file>:<size>:<mtime s>' joined by '|' for the build at this path now; '' when the build is not on disk."""
-    out = []
-    for f in _build_files(exe):
-        st = f.stat()
-        out.append(f"{f.name}:{st.st_size}:{int(st.st_mtime)}")
-    return "|".join(out)
+    return _build_stat(exe)[0]
 
 
-def _build_time(exe) -> datetime | None:
-    fs = _build_files(exe)
-    return datetime.fromtimestamp(max(f.stat().st_mtime for f in fs), timezone.utc) if fs else None
-
-
-def _of_this_build(rec_id: str, ts, exe, cur: str | None = None) -> bool:
+def _of_this_build(rec_id: str, ts, exe, cur: tuple | None = None) -> bool:
     """Whether a Play or a score of this path was of the build there now: by its build id when it has one; an old
-    entry without one counts when it is no older than the build's files (whole seconds). True when the build is gone."""
-    cur = build_id(exe) if cur is None else cur
-    if not cur:
+    entry without one counts when it is no older than the build's newest file (whole seconds). True when the build
+    is gone (as before). cur: _build_stat(exe), read once by a caller checking many entries."""
+    cid, bt = cur if cur is not None else _build_stat(exe)
+    if not cid:
         return True
     if rec_id:
-        return rec_id == cur
-    bt, t = _build_time(exe), _ts(ts)
+        return rec_id == cid
+    t = _ts(ts)
     return bool(bt and t and t >= bt.replace(microsecond=0))
 
 
@@ -754,6 +761,15 @@ def _score_pickup(sc: dict) -> str:
     return ""
 
 
+def _task_score(scores: dict, task, exe) -> dict | None:
+    """The task's latest score, unless it was of an older build at this very path (rebuilt in place since)."""
+    sc = scores.get(str(task)) if task else None
+    if sc and exe and _same_exe((sc.get("payload") or {}).get("exe"), exe) and \
+            not _of_this_build((sc.get("payload") or {}).get("build_id") or "", sc.get("ts"), exe):
+        return None
+    return sc
+
+
 def _exe_score(scores: dict, exe) -> dict | None:
     """The latest score of this build path, only when it was of the build there now (not one since rebuilt)."""
     sc = scores.get("exe:" + _exe_key(exe)) if exe else None
@@ -761,7 +777,7 @@ def _exe_score(scores: dict, exe) -> dict | None:
 
 
 def _score_for(scores: dict, task, exe) -> dict | None:
-    cands = [scores.get(str(task)) if task else None, _exe_score(scores, exe)]
+    cands = [_task_score(scores, task, exe), _exe_score(scores, exe)]
     cands = [c for c in cands if c]
     return max(cands, key=lambda e: e.get("ts") or "") if cands else None
 
@@ -896,7 +912,7 @@ def playtests(sources: list | None = None) -> list[dict]:
             b["smoke"] = _smoke_line(rep / b["report"], b["exe"]) or "no smoke result found in the report"
             b["built"] = datetime.fromtimestamp(b["mtime"]).isoformat(timespec="minutes")
         cur, picked = _ask_build(ask, builds)
-        sc, posted = scores.get(str(t["n"])), _ask_posted(ask, t["n"], ev, cur["exe"])
+        sc, posted = _task_score(scores, t["n"], cur["exe"]), _ask_posted(ask, t["n"], ev, cur["exe"])
         if sc and _ts(sc.get("ts")) and (posted is None or _ts(sc["ts"]) >= posted):
             continue                    # scored since the ask was posted: answered until the owner re-posts
         sc = _exe_score(scores, cur["exe"])
@@ -1196,10 +1212,13 @@ def _check_args(exe: str, args, report_args=None) -> list[str]:
 def playtest(task: str, exe: str, dry_run: bool, confirm_lane: bool = False, clicked_at: float | None = None,
              args=None) -> dict:
     """Play, then the build id of what was launched (playtest.build, by run_id): a Play counts only for that build."""
+    bid = build_id(exe)                                  # read before launch: the build he is about to play
     out = _playtest(task, exe, dry_run, confirm_lane, clicked_at, args)
     if not out.get("dry_run") and out.get("run_id") and out.get("exe"):
+        if not _same_exe(out["exe"], exe):
+            bid = build_id(out["exe"])
         events.emit("playtest.build", path=_events_path(), game="kindling", project="unspecified", stream="dashboard",
-                    payload={"run_id": out["run_id"], "task": out.get("task"), "exe": out["exe"], "build_id": build_id(out["exe"])})
+                    payload={"run_id": out["run_id"], "task": out.get("task"), "exe": out["exe"], "build_id": bid})
     return out
 
 
@@ -1374,7 +1393,7 @@ def _played(task: str, exe=None) -> bool:
     too (Steven 2026-12-22: "I clicked on the link in this task section, but you think I didn't?"). With exe, only a
     Play of that very build counts: the build there now, by build id, not a build since rebuilt into the same folder."""
     ev = _read_events([])
-    ids, cur = _play_build_ids(ev), (build_id(exe) if exe is not None else "")
+    ids, cur = _play_build_ids(ev), (_build_stat(exe) if exe is not None else None)
     for e in ev:
         p = e.get("payload") or {}
         if str(p.get("task") or "") != str(task):
