@@ -836,99 +836,41 @@ def test_unblock_groups_everything_waiting_on_steven_by_task(dash):
     assert jobs.to_judge()["answered"][0]["choice"] == "Merge now"
 
 
-def test_session_cards_only_for_real_questions_never_the_coordinator(dash, monkeypatch):
+def test_a_session_status_is_never_a_card_or_an_ask_on_to_judge(dash, monkeypatch):
+    # Steven 2026-12-29 ("what's the question", "so why am I seeing this "to judge"?"): the 107 session's status
+    # "Steven: run the 'Kindling dashboard 8771' registration command himself" became a To judge ask. Only judge.py
+    # ready items and ask entries reach him; a waiting session shows in the folded sessions-waiting list only.
+    from kindling import judgeq
     monkeypatch.setenv("KINDLING_SHARED_NOTES", str(dash["root"] / "local_coord123"))
+    png = dash["root"] / "grid.png"; png.write_bytes(b"\x89PNG\r\n")
+    judgeq.ready("relax-picks", "Kimodo relaxed start", "Albin", "Both picks pass at 6", by="Albin", media=[str(png)],
+                 title="Relaxed start: Albin's seed picks", path=dash["events"])
     def s(name, needs, host="local_x", summary=""):
-        return {"name": name, "needs": needs, "attention": "needs_you", "host_id": host, "summary": summary, "status_since": "2026-12-13T10:00:00+00:00"}
-    view = {"sessions": [s("Rig: zero allocation", "ready for your review", summary="pick24-gym building"),
-                         s("Kindling engine (fork)", "decide whether to merge 107", host="local_coord123"),
+        return {"name": name, "needs": needs, "attention": "needs_you", "host_id": host, "summary": summary,
+                "status_since": "2026-12-29T17:40:00+00:00"}
+    view = {"sessions": [s("Task 107: Locks and Jobs view", "Steven: run the 'Kindling dashboard 8771' registration command himself"),
                          s("Worldfix task 114", "Confirm which branch to prepare for part B", summary="part B ready on w/114"),
-                         s("VFX sheets", "pick direction (a) soft glow, (b) pin-point core")], "resources": [], "lanes": []}
+                         s("VFX sheets", "pick direction (a) soft glow, (b) pin-point core"),
+                         s("Alva: key hero clips", "Steven to confirm the seed picks on the To judge page"),
+                         s("Rig: zero allocation", "ready for your review"),
+                         s("Kindling engine (fork)", "decide whether to merge 107", host="local_coord123")],
+            "resources": [], "lanes": [], "at": None}
+    monkeypatch.setattr(app.lockview, "payload", lambda: view)
     n = jobs.needs(view=view)
-    sess = [c for c in n["cards"] if c["kind"] == "session"]
-    assert sorted(c["session"] for c in sess) == ["VFX sheets", "Worldfix task 114"]
-    assert [x["name"] for x in n["idle_sessions"]] == ["Rig: zero allocation"]
-    w = next(c for c in sess if c["session"] == "Worldfix task 114")
-    assert w["task"] == 114 and w["context"]["done"] == "part B ready on w/114" and w["context"]["unblocks"].startswith("the session is idle")
-    v = next(c for c in sess if c["session"] == "VFX sheets")
-    assert [o["label"] for o in v["options"]][:2] == ["(a) soft glow", "(b) pin-point core"]
-    acc = next(c for c in n["cards"] if c["kind"] == "accept")
-    assert acc["context"]["task"] == 6 and acc["context"]["task_title"] == "Built thing"
-
-
-def test_a_session_ask_about_a_to_judge_item_folds_into_it_and_its_verdict_answers_both(dash, monkeypatch):
-    # Steven 2026-12-22 17:02: "this "To judge" feels like it's doubling up on something": Alva's session card "Steven
-    # to confirm the seed picks on the To judge page" stood beside the item kimodo-relaxstart1-picks.
-    from kindling import judgeq
-    import time as _t
-    monkeypatch.setenv("KINDLING_SHARED_NOTES", str(dash["root"] / "local_coord123"))
-    def s(name, needs, since=None):
-        return {"name": name, "needs": needs, "attention": "needs_you", "host_id": "local_x", "summary": "", "status_since": since}
-    png = dash["root"] / "grid.png"; png.write_bytes(b"\x89PNG\r\n")
-    judgeq.ready("relax-picks", "Kimodo relaxed start", "Albin", "Both picks pass at 6", by="Albin", media=[str(png)],
-                 title="Relaxed jog start turning 90: Albin's seed picks",                 # as the real item
-                 unblocks="Alva retargets the picks; then gate 1", path=dash["events"])
-    judgeq.ready("other-item", "Water foam", "Astrid", "PASS", task="101", by="Rasmus", media=[str(png)], path=dash["events"])
-    _t.sleep(0.05)
-    since = datetime.now(timezone.utc).isoformat()                                    # the sessions ask after the listing
-    _t.sleep(1.1)                                                                      # replies are stamped to the second
-    s = (lambda f: (lambda name, needs, since=since: f(name, needs, since)))(s)
-    view = {"sessions": [s("Alva: key hero clips", "Steven to confirm the seed picks on the To judge page (before ~17:15)"),
-                         s("Ivar: matcher", "confirm other-item before the gate run"),             # names the id
-                         s("VFX sheets", "pick direction (a) soft glow, (b) pin-point core")],      # not about To judge
-            "resources": [], "lanes": [], "at": None}
-    monkeypatch.setattr(app.lockview, "payload", lambda: view)
+    assert not [c for c in n["cards"] if c["kind"] == "session"]
+    assert next(c for c in n["cards"] if c["kind"] == "accept")["context"]["task"] == 6    # queue asks still show
+    idle = {x["name"]: x for x in n["idle_sessions"]}
+    assert sorted(idle) == ["Alva: key hero clips", "Rig: zero allocation", "Task 107: Locks and Jobs view",
+                            "VFX sheets", "Worldfix task 114"]                              # never the coordinator
+    assert idle["VFX sheets"]["asks"] and not idle["Rig: zero allocation"]["asks"]
+    assert idle["Worldfix task 114"]["summary"] == "part B ready on w/114"
     d = app.jobs_payload()
-    sess = sorted(c["session"] for c in d["needs"]["cards"] if c["kind"] == "session")
-    assert sess == ["VFX sheets"] and d["needs"]["count"] == len(d["needs"]["cards"])
-    items = {x["id"]: x for x in d["to_judge"]["items"]}
-    assert [z["name"] for z in items["relax-picks"]["sessions"]] == ["Alva: key hero clips"]
-    assert [z["name"] for z in items["other-item"]["sessions"]] == ["Ivar: matcher"]
-    ub = [i["id"] for g in d["unblock"]["groups"] for i in g["items"]]
-    assert ub.count("judge:relax-picks") == 1 and not any("Alva" in i for i in ub)    # Now and the badge count it once
-    jobs.judge_answer("relax-picks", "Pass", "")                                       # his verdict answers both
-    d = app.jobs_payload()
-    assert "relax-picks" not in [x["id"] for x in d["to_judge"]["items"]]
-    assert "Alva: key hero clips" not in [c["session"] for c in d["needs"]["cards"] if c["kind"] == "session"]
-    later = (datetime.now(timezone.utc) + timedelta(minutes=1)).isoformat()          # the session asks again later
-    view["sessions"][0] = s("Alva: key hero clips", "Steven to confirm the new picks on the To judge page", since=later)
-    d = app.jobs_payload()
-    assert "Alva: key hero clips" in [c["session"] for c in d["needs"]["cards"] if c["kind"] == "session"]
-
-
-def test_a_session_ask_is_never_hidden_by_a_loose_match(dash, monkeypatch):
-    # Tor round 1 on 794d330 (fail closed: a duplicate beats a hidden question): a verdict on another item tied to the
-    # same owner, a missing time, or "to judge" as a verb never hides a session's ask.
-    from kindling import judgeq
-    monkeypatch.setenv("KINDLING_SHARED_NOTES", str(dash["root"] / "local_coord123"))
-    png = dash["root"] / "grid.png"; png.write_bytes(b"\x89PNG\r\n")
-    judgeq.ready("relax-picks", "Kimodo relaxed start", "Albin", "Both picks pass at 6", by="Albin", media=[str(png)],
-                 title="Relaxed start: Albin's seed picks", unblocks="Alva retargets the picks", path=dash["events"])
-    import time as _t
-    _t.sleep(0.05)
-    before = datetime.now(timezone.utc).isoformat()                                   # asked after the listing...
-    _t.sleep(1.1)
-    jobs.judge_answer("relax-picks", "Pass", "")                                       # ...then his verdict on that item
-    after = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
-    def s(name, needs, since):
-        return {"name": name, "needs": needs, "attention": "needs_you", "host_id": "local_x", "summary": "", "status_since": since}
-    view = {"sessions": [s("Alva: key hero clips", "pick the jump direction (a) or (b) on the To judge page", before),  # other words
-                         s("Alva 2: rig", "confirm the seed picks on the To judge page", None),                  # no time
-                         s("Ivar: matcher", "waiting for Albin to judge gate 1, then pick seed 3 or 7", before)],  # the verb
-            "resources": [], "lanes": [], "at": None}
-    monkeypatch.setattr(app.lockview, "payload", lambda: view)
-    d = app.jobs_payload()
-    shown = sorted(c["session"] for c in d["needs"]["cards"] if c["kind"] == "session")
-    assert shown == ["Alva 2: rig", "Alva: key hero clips", "Ivar: matcher"]
-    assert not any(x["name"] == "session asks answered by To judge verdicts" for x in d["needs"]["sources"])
-    view["sessions"] = [s("Alva: key hero clips", "Steven to confirm the seed picks on the To judge page", before)]
-    d = app.jobs_payload()                                                             # the same words: answered, and said
-    assert not [c for c in d["needs"]["cards"] if c["kind"] == "session"]
-    src = next(x for x in d["needs"]["sources"] if x["name"] == "session asks answered by To judge verdicts")
-    assert "relax-picks" in src["reason"]
-    view["sessions"] = [s("Alva: key hero clips", "Steven to confirm the seed picks on the To judge page", after)]
-    d = app.jobs_payload()                                                             # asked again after the verdict
-    assert [c["session"] for c in d["needs"]["cards"] if c["kind"] == "session"] == ["Alva: key hero clips"]
+    assert not [c for c in d["needs"]["cards"] if c["kind"] == "session"] and d["needs"]["count"] == len(d["needs"]["cards"])
+    ub = [i for g in d["unblock"]["groups"] for i in g["items"]]
+    assert not [i for i in ub if i["kind"] == "session" or "8771" in str(i.get("question"))]
+    assert [i["id"] for i in ub].count("judge:relax-picks") == 1                           # the judge.py item stays
+    assert [x["id"] for x in d["to_judge"]["items"]] == ["relax-picks"] and not d["to_judge"]["items"][0].get("sessions")
+    assert len(d["unblock"]["idle_sessions"]) == 5
 
 
 def _mono_build(folder: Path, t: float) -> Path:
@@ -1013,28 +955,6 @@ def test_old_plays_and_scores_without_a_build_id_still_count_by_time(dash):
     assert jobs._task_score(scores, "8", str(dash["game"] / "Builds" / "other" / "Game.exe"))   # another path: task rule
     gone = dash["game"] / "Builds" / "deleted" / "Game.exe"                            # a build no longer on disk: as before
     assert jobs.build_id(gone) == "" and jobs._of_this_build("", now.isoformat(), gone)
-
-
-def test_a_status_that_only_reports_a_wait_on_steven_makes_no_session_card(dash, monkeypatch):
-    # 2026-12-23: "Commits 13bab48 and a0e3c04 wait for Steven's merge word" (a session's status) became a Session ask
-    # while the coordinator was putting that merge to him in chat: he was asked twice
-    monkeypatch.setenv("KINDLING_SHARED_NOTES", str(dash["root"] / "local_coord123"))
-    def s(name, needs):
-        return {"name": name, "needs": needs, "attention": "needs_you", "host_id": "local_x", "summary": "", "status_since": "2026-12-23T14:00:00+00:00"}
-    view = {"sessions": [s("Task 107: Locks and Jobs view", "Commits 13bab48 and a0e3c04 wait for Steven's merge word"),
-                         s("Rig", "Nothing is pushed; the merge waits on Steven via the coordinator"),
-                         s("Water", "merge word for commits 7f1 and 9c2"),
-                         s("Gate", "Waits on Steven: decide whether to merge 108"),               # still asks
-                         s("Gym", "Waiting on you: merge 108 now or after the gate run?"),        # still asks
-                         s("Alva", "Steven to confirm the seed picks on the To judge page"),      # a real ask
-                         s("Spend", "Waiting on Steven to approve the spend"),                    # a wait, then an ask
-                         s("Accept", "Held for you: accept T112"),
-                         s("Lane", "pending your go-ahead to run the gate tonight"),
-                         s("Film", "waiting for you to play the gym build and score it"),
-                         s("Push", "merge word for 108, then I push")],                          # a report only
-            "resources": [], "lanes": []}
-    sess = sorted(c["session"] for c in jobs.needs(view=view)["cards"] if c["kind"] == "session")
-    assert sess == ["Accept", "Alva", "Film", "Gate", "Gym", "Lane", "Spend"]
 
 
 def test_a_to_judge_card_with_no_task_plays_scores_and_shows_in_history(dash):

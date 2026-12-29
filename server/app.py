@@ -134,13 +134,6 @@ def jobs_payload() -> dict:
         tj = jobs.to_judge()
     except Exception as exc:  # noqa: BLE001 - the page says the list is unreadable, never an empty "nothing to judge"
         tj = {"error": f"{type(exc).__name__}: {exc}"}
-    # One ask per decision (Steven 2026-12-22 17:02): a session's ask about an open To judge item folds into it, before
-    # the queue, the Needs-you groups and the counts are made.
-    try:
-        jobs.fold_sessions(nd, tj)
-    except Exception as exc:  # noqa: BLE001 - unfolded is the safe side: both show, nothing is hidden
-        nd.setdefault("sources", []).append(jobs._src("session asks folded into To judge", "live sessions", False,
-                                                      f"{type(exc).__name__}: {exc}"))
     try:
         pend = jobs.pending(view, needs_cards=nd.get("cards"))
     except Exception as exc:          # the rest of the page still loads; the queue card says why it is missing

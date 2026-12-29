@@ -168,7 +168,7 @@ var kmJobs = (function(){
   function ctxHtml(c){ if(!c) return ''; var l1=(c.task!=null?'<a href="#T'+esc(c.task)+'">T'+esc(c.task)+'</a>'+(c.task_title?' '+esc(clip(c.task_title,90)):'')+(c.done?': ':''):'')+(c.done?esc(clip(c.done,220)):'');
     return '<div class="uq-ctx">'+(l1?'<div>'+l1+'</div>':'<div class="jna">No task or progress line is recorded for this.</div>')+'<div><b>Answering unblocks:</b> '+(c.unblocks?esc(clip(c.unblocks,200)):'<span class="jna">not written in the source</span>')+'</div></div>'; }
   function idleHtml(list){ if(!list||!list.length) return '';
-    return '<details class="uq-idle"><summary class="small">'+list.length+' session'+(list.length>1?'s':'')+' idle with no question for you</summary><ul class="small">'+list.map(function(x){ return '<li><b>'+esc(x.name)+'</b>: “'+esc(clip(x.needs,80))+'”'+(x.summary?' · '+esc(clip(x.summary,140)):'')+'</li>'; }).join('')+'</ul><p class="small jna">They show as a card once the session writes a real question.</p></details>'; }
+    return '<details class="uq-idle"><summary class="small">'+list.length+' session'+(list.length>1?'s':'')+' waiting (shown here only: a session\u2019s status is never an ask to you)</summary><ul class="small">'+list.map(function(x){ return '<li><b>'+esc(x.name)+'</b>: “'+esc(clip(x.needs,80))+'”'+(x.summary?' · '+esc(clip(x.summary,140)):'')+'</li>'; }).join('')+'</ul><p class="small jna">The coordinator puts any real question to you as an ask on To judge.</p></details>'; }
   var LET='abcdefgh';
   function uqItem(it){
     var opts=(it.options||[]).slice().sort(function(a,b){ return (b.rec?1:0)-(a.rec?1:0); }), via=it.answer.via;
