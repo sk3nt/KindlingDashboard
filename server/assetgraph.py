@@ -23,7 +23,7 @@ import re
 import subprocess
 import time
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from server import engine  # noqa: F401  (engine on sys.path)
 
@@ -452,11 +452,12 @@ def prompts_now() -> dict:
     """The report, read at every load; if it can't be read or holds no line-ups, the last good list with a note."""
     pr = read_prompts()
     if not pr.get("error") and pr["lineups"]:
-        _LAST_GOOD.clear(); _LAST_GOOD.update(pr)
+        _LAST_GOOD["pr"] = pr                              # one assignment: safe across the server's threads
         return pr
     why = pr.get("error") or "the prompts report lists no line-ups just now"
-    if _LAST_GOOD:
-        return dict(_LAST_GOOD, error=None, stale=f"{why}; showing the list from the report as saved {_LAST_GOOD.get('saved')}")
+    good = _LAST_GOOD.get("pr")
+    if good:
+        return dict(good, error=None, stale=f"{why}; showing the list from the report as saved {good.get('saved')}")
     return pr
 
 
@@ -599,22 +600,40 @@ def _listed(root: Path) -> set:
             for n in fam["nodes"]:
                 for x in n["takes"] + n["attach"]:
                     if x.get("exists") and x.get("image"):
-                        out.add((root / x["picture"]).resolve())
+                        out.add(x["picture"])           # names as text: compared before any disk access
         _LISTED.update(at=time.time(), key=key, set=out)
     return _LISTED["set"]
 
 
+def _plain(rel: str) -> PurePosixPath | None:
+    """A served picture's name, checked as text before anything touches the disk (Tor 2026-12-30): forward slashes, no
+    drive, root, UNC prefix, colon (drives, NTFS streams), backslash, NUL, empty or ".." part, an image suffix."""
+    if not isinstance(rel, str) or not rel or len(rel) > 400 or any(c in rel for c in ':\\\x00') or rel.startswith("/"):
+        return None
+    pp = PurePosixPath(rel)
+    if pp.is_absolute() or any(part in ("", ".", "..") for part in rel.split("/")) or pp.suffix.lower() not in IMAGE_EXT:
+        return None
+    return pp
+
+
 def picture_file(rel: str) -> Path:
     """A picture the graph lists (a take or a picture to attach), or an image file directly in Props/explored or
-    Structures/explored (the tray); resolved, it must stay inside World (or that folder); PermissionError else."""
+    Structures/explored (the tray). The name is checked as text first (no disk access for anything else), then
+    resolved, and must stay inside World; PermissionError for anything else."""
+    pp = _plain(rel)
+    if pp is None:
+        raise PermissionError("not a picture the asset graph lists")
     root = world()
-    if not rel or "\\" in rel or "\x00" in rel:
-        raise PermissionError("not a picture the asset graph lists")
-    f = (root / rel).resolve()
-    if f.suffix.lower() not in IMAGE_EXT or not f.is_file() or not _inside(f, root):
+    in_tray = str(pp.parent) in NEW_FOLDERS
+    try:
+        if not in_tray and rel not in _listed(root):
+            raise PermissionError("not a picture the asset graph lists")
+        f = (root / rel).resolve()
+        ok = _inside(f, root) and f.is_file() and (not in_tray or any(f.parent == (root / d).resolve() for d in NEW_FOLDERS))
+    except PermissionError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a malformed name or a graph error is a refusal, not a dropped request
+        raise PermissionError("not a picture the asset graph lists") from exc
+    if not ok:
         raise PermissionError("not a picture under Production/World")
-    if any(f.parent == (root / d).resolve() for d in NEW_FOLDERS):
-        return f
-    if f not in _listed(root):
-        raise PermissionError("not a picture the asset graph lists")
     return f

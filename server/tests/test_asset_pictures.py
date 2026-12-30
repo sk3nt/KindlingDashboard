@@ -77,3 +77,20 @@ def test_two_writers_at_once_lose_no_row(world):
     ts = [threading.Thread(target=add, args=(i,)) for i in range(6)]
     [t.start() for t in ts]; [t.join(60) for t in ts]
     assert not errs and sorted(r["take"] for r in _rows(world)["pictures"]) == [10, 11, 12, 13, 14, 15]
+
+
+def test_a_stale_lock_is_broken_and_a_fresh_one_is_waited_for(world, monkeypatch, capsys):
+    import os
+    import time
+    lock = world / "asset-pictures.json.lock"
+    lock.write_text("4242\n"); old = time.time() - 600; os.utime(lock, (old, old))      # a writer that died
+    assert _run(world, "add-picture", "--node", "sheet-log", "--picture", "Props/explored/sheet-log-a.png", "--by", "Theo") == 0
+    assert not lock.exists() and not list(world.glob("*.stale"))
+    lock.write_text("4243\n")                                                               # someone is writing now
+    monkeypatch.setattr(ap, "LOCK_WAIT_S", 0.5)
+    (world / "World" / "Props" / "explored" / "t9.png").write_bytes(JPEG)
+    assert _run(world, "add-picture", "--node", "sheet-log", "--picture", "Props/explored/t9.png", "--by", "Theo") == 2
+    assert lock.read_text() == "4243\n" and len(_rows(world)["pictures"]) == 1             # the fresh lock is left alone
+    lock.unlink()
+    assert _run(world, "add-picture", "--node", "lineup-path", "--picture", "C:/Windows/win.ini", "--by", "Theo") == 2
+    assert "not a picture name" in capsys.readouterr().err

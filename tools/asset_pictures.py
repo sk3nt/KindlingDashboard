@@ -51,14 +51,33 @@ class _Lock:
                 os.write(fd, f"{os.getpid()}\n".encode()); os.close(fd)
                 return self
             except FileExistsError:
-                try:
-                    if time.time() - self.p.stat().st_mtime > LOCK_STALE_S:   # a writer that died
-                        self.p.unlink(); continue
-                except OSError:
-                    pass
+                if self._break_stale():
+                    continue
                 if time.time() > end:
                     raise Refused(f"another writer holds {self.p.name}; try again in a moment")
                 time.sleep(0.1)
+
+    def _break_stale(self) -> bool:
+        """A writer that died left its lock: claim it by renaming (only one waiter's rename succeeds), check the claimed
+        file is still the stale one, and only then remove it; a fresh lock claimed by mistake is put back."""
+        try:
+            if time.time() - self.p.stat().st_mtime <= LOCK_STALE_S:
+                return False
+            claim = self.p.with_name(self.p.name + f".{os.getpid()}.{time.time_ns()}.stale")
+            os.rename(self.p, claim)
+        except OSError:
+            return False
+        try:
+            if time.time() - claim.stat().st_mtime > LOCK_STALE_S:
+                claim.unlink()
+            else:
+                os.rename(claim, self.p)                  # not ours to break; fails if a new lock is there already
+        except OSError:
+            try:
+                claim.unlink()
+            except OSError:
+                pass
+        return True
 
     def __exit__(self, *exc):
         try:
@@ -125,7 +144,9 @@ def add_picture(a, d: dict, g: dict) -> dict:
     if n["kind"] not in MAKE_KINDS:
         raise Refused(f"{a.node} is a {n['step'].lower()}: pictures go on a line-up, sheet, model, clean-up or placement")
     root = assetgraph.world()
-    f = (root / a.picture).resolve()
+    if assetgraph._plain(a.picture.replace("\\", "/")) is None:
+        raise Refused(f"{a.picture!r} is not a picture name under World (forward slashes, an image file, no drive or ..)")
+    f = (root / a.picture.replace("\\", "/")).resolve()
     if not assetgraph._inside(f, root) or not f.is_file():
         raise Refused(f"no file {a.picture!r} under {root}")
     rel = f.relative_to(root.resolve()).as_posix()
@@ -202,9 +223,10 @@ def main(argv=None) -> int:
                     if not a.node or r.get("node") == a.node:
                         print(k[:-1], json.dumps(r, ensure_ascii=False))
             return 0
+        g = _graph(p)                       # the slow part (git, the World scan) before the lock, so the lock is held briefly
         with _Lock(p):
             d = _read(p)
-            row = {"add-picture": add_picture, "pick": pick, "verdict": verdict}[a.cmd](a, d, _graph(p))
+            row = {"add-picture": add_picture, "pick": pick, "verdict": verdict}[a.cmd](a, d, g)
             _write(p, d)
         print("added", json.dumps(row, ensure_ascii=False))
         return 0

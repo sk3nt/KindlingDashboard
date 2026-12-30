@@ -260,3 +260,21 @@ def test_only_pictures_the_graph_lists_are_served(world):
         assert e.value.code == 404
     finally:
         srv.shutdown()
+
+
+def test_anchored_and_odd_names_are_refused_before_any_disk_access(world, monkeypatch):
+    # Tor 2026-12-30: resolving "//host/share/x.png" on Windows opens a network connection (and can leak credentials),
+    # and any web page can ask for it with an <img>; such names are refused as text, before resolve() or is_file()
+    _links(world, _two_takes())
+    from pathlib import Path as P
+
+    def no_disk(*a, **k):
+        raise AssertionError("the disk was touched")
+    monkeypatch.setattr(P, "resolve", no_disk)
+    monkeypatch.setattr(P, "is_file", no_disk)
+    monkeypatch.setattr(assetgraph, "_listed", no_disk)
+    for bad in ("//evil.example/share/x.png", "\\\\evil.example\\share\\x.png", "C:x.png", "C:/Windows/x.png", "/etc/x.png",
+                "Props/explored/a.png:ads.png", "Props\\explored\\a.png", "Props/explored/../../x.png", "Props//explored/x.png",
+                "Props/explored/./x.png", "Props/explored/x.txt", "", "a\x00.png", "x" * 500 + ".png"):
+        with pytest.raises(PermissionError):
+            assetgraph.picture_file(bad)
