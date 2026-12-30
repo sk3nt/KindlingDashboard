@@ -567,6 +567,11 @@ body.wf[data-page=milestones] [data-pg~=milestones]{display:block}
 .ms-err{background:#fde8e8;border:1px solid #e5a3a3;border-left:5px solid #b22;border-radius:8px;padding:12px 14px;font-size:14px}
 .ms-goal{font-size:16px;font-weight:600;margin:0 0 4px}.ms-here{margin:0 0 4px;font-size:15px}.ms-top{margin:0 0 6px}
 .ms-who{background:var(--wf-accent-bg);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:14px}
+.ms-who ul{list-style:none;margin:4px 0 0;padding:0}.ms-who li{padding:2px 0;line-height:1.4}.ms-who li>b{display:inline-block;min-width:9.5em;margin-right:6px}
+@media (max-width:600px){.ms-who li>b{display:block;min-width:0}}
+/* "Loading Jobs..." only where the Jobs data is used (coordinator 2026-12-30: it showed above Milestones) */
+body.wf[data-page=milestones] #kmjobs>.jsnap,body.wf[data-page=builds] #kmjobs>.jsnap,body.wf[data-page=tasks] #kmjobs>.jsnap,
+body.wf[data-page=standards] #kmjobs>.jsnap,body.wf[data-page=archive] #kmjobs>.jsnap,body.wf[data-page=howto] #kmjobs>.jsnap{display:none}
 .ms-prob{margin:8px 0}.ms-prob ul{margin:6px 0 0 18px;padding:0}
 .wf-pill.ms-on{background:var(--wf-accent);color:#fff}
 .ms-ml{display:grid;gap:8px}

@@ -50,7 +50,7 @@ window.kmMilestones = (function(){
     if(D.problems&&D.problems.length) h+='<details class="ms-prob"><summary class="small"><span class="wf-flag">'+D.problems.length+' note'+(D.problems.length>1?'s':'')+' on the file</span> some entries don\'t fit; the rest shows as written</summary><ul class="small">'+
       D.problems.map(function(p){ return '<li>'+esc(p)+'</li>'; }).join('')+'</ul></details>';
     var now=ts.filter(function(t){ return t.status==='now'; });
-    if(now.length) h+='<p class="ms-who"><b>On it now:</b> '+now.map(function(t){ return esc(t.owner||'nobody yet')+' on '+esc(t.title); }).join('; ')+'</p>';
+    if(now.length) h+='<div class="ms-who"><b>On it now</b><ul>'+now.map(function(t){ return '<li><b>'+(t.owner?esc(t.owner):'<span class="jna">nobody yet</span>')+'</b> '+esc(t.title)+'</li>'; }).join('')+'</ul></div>';
     h+='<h3>Milestones <span class="cnt">'+ms.length+'</span></h3><div class="ms-ml">'+ms.map(function(m){ return msHtml(m, D.active); }).join('')+'</div>';
     var open=ts.filter(function(t){ return t.status!=='done'; }), done=ts.filter(function(t){ return t.status==='done'; });
     h+='<h3>To finish the vertical slice, in order <span class="cnt">'+open.length+' open</span></h3>';
