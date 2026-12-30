@@ -13,6 +13,8 @@ Read-only, the dashboard's own origins only (task files, replies, spend):
     /api/thread?target=   Steven's replies on a task or session, with their read state
     /api/task/<id>, /api/taskdetail/<id>, /report/<name>, /media/<path>
     /api/milestones       the Milestones page: the engine's handover/milestones.json, read only
+    /api/assetgraph       the Asset generation page: prompts, picture links, size cards, read only
+    /api/assetpic?p=      a picture the asset graph lists, from the game's Production/World, read only
     /api/token            the per-start request token (CSRF), only to the dashboard's own origins
 Steven-only actions, POST, each needing the per-start token, an allowed Origin and Host, AND Steven's token
 (server/steven_token.py, header X-Kindling-Steven-Token; rule 10):
@@ -321,6 +323,16 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/milestones":  # the Milestones page (Steven 2026-12-30): handover/milestones.json, read only
             from server import milestones
             self._json(200, milestones.read())
+        elif path == "/api/assetgraph":  # the Asset generation page (Steven 2026-12-30): read only, no actions
+            from server import assetgraph
+            self._json(200, assetgraph.graph())
+        elif path == "/api/assetpic":    # only a picture the asset graph lists, under Production/World
+            from server import assetgraph
+            try:
+                f = assetgraph.picture_file((urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("p") or [""])[0])
+            except PermissionError as exc:
+                return self._send(404, str(exc).encode(), "text/plain")
+            self._send_file(f)
         elif path == "/api/playtest/status":
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             try:

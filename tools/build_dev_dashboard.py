@@ -133,6 +133,7 @@ def _ic(d):
 
 SIDE = [("General", [("Now", "#/", _ic('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>'), "dashboard"),
                      ("Milestones", "#/milestones", _ic('<path d="M5 18V3"/><path d="M5 4h10l-2.5 3.5L15 11H5"/>'), "milestones"),
+                     ("Asset generation", "#/assets", _ic('<rect x="2" y="3" width="5" height="4" rx="1"/><rect x="13" y="3" width="5" height="4" rx="1"/><rect x="13" y="13" width="5" height="4" rx="1"/><path d="M7 5h6M15.5 7v6"/>'), "assets"),
                      ("To judge", "#/judge", _ic('<path d="M10 3v14M5 17h10M4 7h12M4 7l-2 5a2.2 2.2 0 0 0 4 0zM16 7l-2 5a2.2 2.2 0 0 0 4 0z"/>'), "judge"),
                      ("Decisions", "#/decisions", _ic('<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>'), "decisions"),
                      ("Builds to play", "#/playtests", _ic('<path d="M6 4.5v11l9-5.5z"/>'), "play")]),
@@ -378,11 +379,13 @@ def main():
                             "done": counts["done"] + counts["review"], "total": total}}
     jobs_html = ('<div id="kmjobs"><p class="jsnap">Loading Jobs...</p></div>'
                  '<section id="kmbuilds" class="wf-card" data-pg="builds"><p class="small">Loading...</p></section>'
-                 '<section id="kmmilestones" class="wf-card ms" data-pg="milestones"><p class="small">Loading...</p></section>')
+                 '<section id="kmmilestones" class="wf-card ms" data-pg="milestones"><p class="small">Loading...</p></section>'
+                 '<section id="kmassets" class="wf-card ag" data-pg="assets"><p class="small">Loading...</p></section>')
     jobs_js = (f'<script src="shared/jobs.js"></script><script>window.kmTitleOwner=true;'
                f'kmJobs.init(document.getElementById("kmjobs"), kmBase, {json.dumps(jobs_snap)}, document.getElementById("kmjobsR"), document.getElementById("kmjobsT"));</script>'
                '<script src="shared/builds.js"></script><script>kmBuilds.init(document.getElementById("kmbuilds"), kmBase);</script>'
-               '<script src="shared/milestones.js"></script><script>kmMilestones.init(document.getElementById("kmmilestones"), kmBase);</script>')
+               '<script src="shared/milestones.js"></script><script>kmMilestones.init(document.getElementById("kmmilestones"), kmBase);</script>'
+               '<script src="shared/assetgraph.js"></script><script>kmAssets.init(document.getElementById("kmassets"), kmBase);</script>')
     centre = f"""<div class="wf-head" id="top"><div><h1>Now</h1><p class="wf-sub">What needs you, one line each.</p></div><div class="wf-status" id="wfstatus"></div></div>
 {jobs_html}
 <section id="alltasks" class="wf-card" data-pg="tasks decisions"><h2>Open tasks <span class="cnt">{len(board_tasks)}</span></h2>
@@ -456,8 +459,8 @@ var saved=null;try{saved=localStorage.kmEpic}catch(e){}
 ep=(saved&&saved!=='Decisions'&&eb.some(function(b){return b.dataset.epic===saved}))?saved:null;draw();
 // Steven 2026-12-12: "sidebar selection has own main page, not a section of the main page." Each sidebar item is a
 // page of its own at #/<page> (linkable, back button works); the top bar and sidebar stay. Dashboard is the overview.
-var PAGES={dashboard:'Now',milestones:'Milestones',tasks:'Open tasks',judge:'To judge',playtests:'Builds to play',branches:'Branches',builds:'Builds',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive',history:'History',howto:'How this works'},
-    SUB={dashboard:'What needs you, one line each.',milestones:'Which milestone we are on, what done means, and the ranked tasks that finish the vertical slice.',tasks:'Every task that is not done, by epic.',
+var PAGES={dashboard:'Now',milestones:'Milestones',assets:'Asset generation',tasks:'Open tasks',judge:'To judge',playtests:'Builds to play',branches:'Branches',builds:'Builds',decisions:'Decisions',queue:'Queued and running',standards:'Standards',archive:'Archive',history:'History',howto:'How this works'},
+    SUB={dashboard:'What needs you, one line each.',milestones:'Which milestone we are on, what done means, and the ranked tasks that finish the vertical slice.',assets:'Where every building, structure and prop is on its way from picture to game.',tasks:'Every task that is not done, by epic.',
       judge:'Play it, then Pass or Needs changes.',playtests:'Game main and every build you can play.',branches:'Work not in game main, per checkout.',builds:'The daily gate on game main, its ledger, and the main build Play opens.',decisions:'Questions for you that are not reviews.',
       queue:'Locks, the job runner, spend and activity.',standards:'Standards from the workflow plan.',archive:'Tasks that are done.',history:'Every answer and score, newest first.',howto:'What each page shows and where it comes from.'},
     keepEp=ep, pending=null;
