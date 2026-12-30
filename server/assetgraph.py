@@ -27,7 +27,7 @@ from pathlib import Path, PurePosixPath
 
 from server import engine  # noqa: F401  (engine on sys.path)
 
-from kindling import jobview  # noqa: E402
+from kindling import jobview, replies  # noqa: E402
 
 # the states a node can be in, in the words the page shows
 STATES = {
@@ -36,6 +36,7 @@ STATES = {
     "making": "Being made",
     "made": "Made, not checked",
     "waiting": "Waiting for you",
+    "recording": "Being recorded",          # you picked a take on the page; the coordinator writes it into the links file
     "checking": "Waiting for a check",     # its input is there and no verdict is recorded (nobody records "checking")
     "passed": "Passed",
     "failed": "Failed",
@@ -56,7 +57,7 @@ CHECK_OWNER = {"size": "Theo", "look": "Astrid"}
 STEP_OWNER = {"lineup": "You", "pick": "You", "sheet": "You", "model": "TRELLIS.2, not set up yet"}
 # the short words a box shows (the panel shows the full state); the page speaks to Steven
 SHORT = {"not-started": "Not started", "ready": "Ready", "making": "Being made", "made": "Made", "waiting": "For you",
-         "checking": "To check", "passed": "Passed", "failed": "Failed", "unknown": "Unknown"}
+         "recording": "Your pick", "checking": "To check", "passed": "Passed", "failed": "Failed", "unknown": "Unknown"}
 NEW_FOLDERS = ("Props/explored", "Structures/explored")   # where Steven saves new pictures (the prompts report)
 
 
@@ -308,12 +309,15 @@ def _winner(rows: list, problems: list, what: str):
     return (his or others or [None])[-1]
 
 
-def _takes(links: dict, node: str, root: Path) -> list:
+def _takes(links: dict, node: str, root: Path, problems: list) -> list:
     out = []
-    for i, r in enumerate(_rows(links["pictures"], node)):
+    for r in _rows(links["pictures"], node):
         t = r.get("take")
         src = r.get("from") if isinstance(r.get("from"), dict) else None
-        out.append(dict(_pic(_t(r.get("picture")), root), take=t if isinstance(t, int) else i + 1,
+        if not isinstance(t, int) or isinstance(t, bool):
+            problems.append(f"{node}: the picture {_t(r.get('picture'))!r} says no take number; it is not counted")
+            continue
+        out.append(dict(_pic(_t(r.get("picture")), root), take=t,
                         by=_t(r.get("by")), date=_t(r.get("date")), note=_t(r.get("note")),
                         made_from={"node": _t(src.get("node")), "take": src.get("take")} if src else None))
     return out
@@ -349,6 +353,9 @@ def _pick_state(node: dict, lineup: dict, links: dict, problems: list) -> None:
     pk = _winner(_rows(links["picks"], lineup["id"]), problems, f"{lineup['id']} pick")
     takes = {t["take"]: t for t in lineup["takes"]}
     node["who"] = "You"
+    node["takes"] = [t for t in lineup["takes"] if t["exists"]]   # every take, each with "Use this one" (2026-12-30)
+    if node["takes"]:
+        node["choose"] = lineup["id"]                              # a pick on the page is recorded on the line-up
     if not pk:
         if any(t["exists"] for t in lineup["takes"]):
             node["state"] = "waiting"
@@ -364,7 +371,7 @@ def _pick_state(node: dict, lineup: dict, links: dict, problems: list) -> None:
         node["notes"].append(f"The pick names take {take}, which is not a picture on disk.")
         problems.append(f"{lineup['id']}: the pick names take {take}, which is not there")
         return
-    node["takes"] = [t]
+    node["picked"] = t
     lineup["current"] = take
     if _is_steven(pk):
         node["state"] = "passed"
@@ -374,9 +381,79 @@ def _pick_state(node: dict, lineup: dict, links: dict, problems: list) -> None:
                              else f"Picked by {by or 'someone'}, not confirmed by you.")
 
 
+ASSET_KEY = "asset:"
+
+
+def asked_picks(problems: list | None = None) -> dict:
+    """The takes you picked on the page ("Use this one"): decision replies for the coordinator keyed asset:<step>. The
+    latest one per step that you haven't undone; the coordinator writes it into the links file with asset_pictures.py."""
+    try:
+        recs = replies.entries()
+    except Exception as exc:  # noqa: BLE001 - the replies are shown as unknown, the graph still shows
+        if problems is not None:
+            problems.append(f"your replies can't be read just now ({exc}), so picks made on this page don't show")
+        return {}
+    out: dict = {}
+    for r in recs:
+        if r.get("kind") == "decision" and str(r.get("decides") or "").startswith(ASSET_KEY) and r.get("status") != "withdrawn":
+            out[r["decides"][len(ASSET_KEY):]] = r          # oldest first, so the latest wins
+    return out
+
+
+def _pending(nodes: list, asked: dict, problems: list) -> None:
+    """A take you picked on the page and nobody has recorded yet: "You picked take 2, being recorded". Done once the
+    links file has your pick of that take, or once the coordinator answers the reply."""
+    now = datetime.now().astimezone()
+    for n in nodes:
+        target = n.get("choose")
+        r = asked.get(target) if target else None
+        if not r or r.get("status") == "answered":
+            continue
+        take = r.get("asset_take")
+        mine = n.get("pick") if (n.get("pick") or {}).get("yours") else None
+        if mine and mine.get("take") == take:
+            continue
+        try:
+            age = (now - datetime.fromisoformat(r["ts"])).total_seconds()
+        except (KeyError, TypeError, ValueError):
+            age = replies.UNDO_S
+        n["pending"] = {"take": take, "reply_id": r["id"], "status": r.get("status"), "ts": r.get("ts"),
+                        "undo_left_s": max(0, int(replies.UNDO_S - age)) if r.get("status") == "open" else 0}
+        n["notes"].insert(0, f"You picked take {take}, being recorded.")
+        if n["kind"] == "pick":
+            n["state"] = "recording"
+            n["notes"][:] = [x for x in n["notes"] if x not in ("Pick one of the takes.",) and "not confirmed by you" not in x]
+
+
+def pick_request(node: str, take, note: str = "") -> dict:
+    """"Use this one" on the page (Steven token, through the dashboard's action route): one decision reply for the
+    coordinator, keyed asset:<step>, that Steven can undo for UNDO_S while nobody has read it. Nothing is written into
+    the links file here: the coordinator records it with tools/asset_pictures.py pick --by Steven --note <his words>."""
+    if not isinstance(take, int) or isinstance(take, bool):
+        raise ValueError("say which take (a number)")
+    note = " ".join(str(note or "").split())[:1000]
+    g = graph()
+    hit = next(((f, n) for f in g["families"] for n in f["nodes"] if n.get("choose") == node), None)
+    if hit is None:
+        raise ValueError(f"{node!r} is not a step with takes to pick from: reload the page")
+    f, n = hit
+    if take not in [t["take"] for t in n["takes"] if t["exists"]]:
+        raise ValueError(f"take {take} is not a picture of this step: reload the page")
+    what = "the line-up" if n["kind"] == "pick" else f"the {n['label']} sheet"
+    text = f"Use take {take} of {what} ({f['name']})" + (f": {note}" if note else "")
+    rec = replies.add("decision", "coordinator", text, decides=ASSET_KEY + node, choice=f"Use take {take}",
+                      ask=f"Asset generation, {f['name']}: which take of {what}?", card_kind="asset-pick",
+                      options=[f"Use take {t['take']}" for t in n["takes"] if t["exists"]], asset_node=node, asset_take=take)
+    from kindling import dashactions
+    dashactions.log("assetpick", {"reply_id": rec["id"], "node": node, "take": take, "chars": len(note)})
+    return {"reply_id": rec["id"], "node": node, "take": take, "text": text, "undo_s": replies.UNDO_S}
+
+
 def _sheet_pick(sheet: dict, links: dict, problems: list) -> None:
     """A sheet with more than one take: a pick on it makes that take the current one (else the latest take)."""
     pk = _winner(_rows(links["picks"], sheet["id"]), problems, f"{sheet['id']} pick")
+    if sum(1 for t in sheet["takes"] if t["exists"]) > 1:
+        sheet["choose"] = sheet["id"]
     if pk and any(t["take"] == pk.get("take") and t["exists"] for t in sheet["takes"]):
         sheet["current"] = pk.get("take")
         sheet["pick"] = {"take": pk.get("take"), "by": _t(pk.get("by")), "date": _t(pk.get("date")),
@@ -395,6 +472,13 @@ def _check_state(node: dict, made: dict, links: dict, check: str, problems: list
     cur = made.get("current")
     v = _winner([r for r in rows if isinstance(r.get("take"), int) and r.get("take") == cur], problems,
                 f"{made['id']} {check} check") if cur is not None else None
+    if v and after is not None and after["state"] == "failed":
+        # the look was judged on a sheet whose size check failed: shown, greyed, but it counts for nothing (2026-12-30)
+        node["verdict"] = {"verdict": _t(v.get("verdict")), "by": _t(v.get("by")), "date": _t(v.get("date")),
+                           "note": _t(v.get("note")), "take": v.get("take"), "void": f"{after['step'].lower()} failed first"}
+        node["state"] = "not-started"
+        node["notes"].append(f"The {after['step'].lower()} failed first; this verdict counts once the size passes.")
+        return
     if v:
         st = VERDICTS.get(_t(v.get("verdict")).lower())
         node["verdict"] = {"verdict": _t(v.get("verdict")), "by": _t(v.get("by")), "date": _t(v.get("date")),
@@ -497,6 +581,7 @@ def graph(pr: dict | None = None, links: dict | None = None) -> dict:
         problems.append(links["error"])
     known_nodes = set()
     families = []
+    asked = asked_picks(problems)
     for fam in _families(pr, links, problems):
         fid, lu = fam["id"], fam["lineup"]
         lrep = pr.get("lineups", {}).get(lu)
@@ -518,7 +603,7 @@ def graph(pr: dict | None = None, links: dict | None = None) -> dict:
             style["state"] = "ready"
         style["who"] = ""
         lineup = _node(lu, "lineup", fid, "Line-up")
-        lineup["takes"] = _takes(links, lu, root)
+        lineup["takes"] = _takes(links, lu, root, problems)
         lineup["prompt"] = style["prompt"]
         lineup["attach"] = style["attach"]
         _make_state(lineup, links)
@@ -529,12 +614,12 @@ def graph(pr: dict | None = None, links: dict | None = None) -> dict:
         for o in fam["objects"]:
             oid, srep = o["id"], pr.get("sheets", {}).get(o["sheet"])
             sheet = _node(o["sheet"], "sheet", fid, o["name"], oid)
-            sheet["takes"] = _takes(links, o["sheet"], root)
+            sheet["takes"] = _takes(links, o["sheet"], root, problems)
             if srep:
                 sheet["prompt"] = (pr.get("sheet_prompt") or "").replace("[OBJECT]", srep["object"])
-                sheet["attach"] = [{"node": lu, "name": "the picked line-up", "picture": (pick["takes"] or [{}])[0].get("picture", ""),
-                                    "exists": bool(pick["takes"] and pick["takes"][0]["exists"]),
-                                    "image": bool(pick["takes"] and pick["takes"][0]["image"])}]
+                pt = pick.get("picked") or {}
+                sheet["attach"] = [{"node": lu, "name": "the picked line-up", "picture": pt.get("picture", ""),
+                                    "exists": bool(pt.get("exists")), "image": bool(pt.get("image"))}]
                 for n in srep["attach"][1:]:
                     f = _find(n, root, cache)
                     sheet["attach"].append(dict(_pic(_rel(f, root, n), root), asked=n))
@@ -550,11 +635,11 @@ def graph(pr: dict | None = None, links: dict | None = None) -> dict:
             look = _node(f"look-{oid}", "look", fid, "Look check", oid)
             _check_state(look, sheet, links, "look", problems, after=size)
             model = _node(f"model-{oid}", "model", fid, "3D model", oid)
-            model["takes"] = _takes(links, f"model-{oid}", root); _make_state(model, links); _from_state(model, sheet)
+            model["takes"] = _takes(links, f"model-{oid}", root, problems); _make_state(model, links); _from_state(model, sheet)
             clean = _node(f"clean-{oid}", "clean", fid, "Clean-up, textures, collider", oid)
-            clean["takes"] = _takes(links, f"clean-{oid}", root); _make_state(clean, links); _from_state(clean, model)
+            clean["takes"] = _takes(links, f"clean-{oid}", root, problems); _make_state(clean, links); _from_state(clean, model)
             placed = _node(f"placed-{oid}", "placed", fid, "Placed in the world", oid)
-            placed["takes"] = _takes(links, f"placed-{oid}", root); _make_state(placed, links); _from_state(placed, clean)
+            placed["takes"] = _takes(links, f"placed-{oid}", root, problems); _make_state(placed, links); _from_state(placed, clean)
             if placed["state"] == "not-started" and clean["state"] not in ("not-started",):
                 placed["state"] = "unknown"; placed["notes"].append("The dashboard doesn't read the game's scenes yet.")
             elif placed["state"] == "made":
@@ -566,9 +651,11 @@ def graph(pr: dict | None = None, links: dict | None = None) -> dict:
                       (size["id"], look["id"]), (look["id"], model["id"]), (model["id"], clean["id"]),
                       (clean["id"], placed["id"])]
         known_nodes |= {n["id"] for n in nodes}
+        _pending(nodes, asked, problems)
         for n in nodes:
             n["state_label"] = STATES[n["state"]]
-            n["short"] = "Your pick" if n["kind"] == "pick" and n["state"] == "waiting" else SHORT[n["state"]]
+            # the pick box: "Pick one" while it waits for you, "Your pick" once you have picked (coordinator 2026-12-30)
+            n["short"] = ({"waiting": "Pick one", "passed": "Your pick"}.get(n["state"]) if n["kind"] == "pick" else None) or SHORT[n["state"]]
         counts = {}
         for n in nodes:
             counts[n["state"]] = counts.get(n["state"], 0) + 1

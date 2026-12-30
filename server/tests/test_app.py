@@ -115,12 +115,13 @@ def test_steven_token_gates_every_action(dash, srv):
     for path, body in [("/api/action/reply", {"target": "task:5", "text": "x"}), ("/api/action/accept", {"task": "6"}),
                        ("/api/action/score", {"task": "5", "fun": 5, "look": 5}), ("/api/action/approve", {"estimate_id": "x"}),
                        ("/api/action/guidance", {"task": "5", "text": "x"}),
+                       ("/api/action/assetpick", {"node": "lineup-path", "take": 1}),
                        ("/api/action/playtest", {"task": "5", "exe": "x", "dry_run": True})]:
         assert _req(base, path, "POST", origin=GOOD, token=tok, body=body)[0] == 401, path              # no Steven token
         assert _req(base, path, "POST", origin=GOOD, token=tok, body=body, steven="wrong")[0] == 401, path
     assert not replies.path().exists() or not replies.entries()
     refused = [e for e in _events(dash["events"]) if e["type"] == "dashboard.action"]
-    assert len(refused) == 12 and all(e["payload"]["action"] == "refused" for e in refused)
+    assert len(refused) == 14 and all(e["payload"]["action"] == "refused" for e in refused)
     assert all(dash["steven"] not in json.dumps(e) for e in refused)               # never logged
     c, _, b = _req(base, "/api/steven/check", "POST", origin=GOOD, token=tok, body={}, steven=dash["steven"])
     assert c == 200 and json.loads(b)["ok"] is True

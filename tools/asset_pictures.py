@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import sys
 import time
 from datetime import date
@@ -40,15 +41,18 @@ def _path(a) -> Path:
 
 
 class _Lock:
+    """One writer at a time. The lock file holds this writer's own token (pid and a random part); only the holder of
+    that token removes it, and a stale lock is broken only if it still holds the token read before (Tor 2026-12-30)."""
     def __init__(self, p: Path):
         self.p = p.with_name(p.name + ".lock")
+        self.token = f"{os.getpid()} {secrets.token_hex(8)}"
 
     def __enter__(self):
         end = time.time() + LOCK_WAIT_S
         while True:
             try:
                 fd = os.open(self.p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.write(fd, f"{os.getpid()}\n".encode()); os.close(fd)
+                os.write(fd, (self.token + "\n").encode()); os.close(fd)
                 return self
             except FileExistsError:
                 if self._break_stale():
@@ -57,33 +61,41 @@ class _Lock:
                     raise Refused(f"another writer holds {self.p.name}; try again in a moment")
                 time.sleep(0.1)
 
+    @staticmethod
+    def _held(f: Path) -> str | None:
+        try:
+            return f.read_text(encoding="utf-8").strip()
+        except OSError:
+            return None
+
     def _break_stale(self) -> bool:
-        """A writer that died left its lock: claim it by renaming (only one waiter's rename succeeds), check the claimed
-        file is still the stale one, and only then remove it; a fresh lock claimed by mistake is put back."""
+        """A writer that died left its lock. Read its token, claim the file by renaming it (only one waiter's rename
+        succeeds), and remove it only if the claimed file still holds that token and is still old. Anything else is a
+        fresh lock claimed by mistake: put it back, and if that fails leave the claimed file where it is (never delete
+        another writer's lock)."""
         try:
             if time.time() - self.p.stat().st_mtime <= LOCK_STALE_S:
                 return False
+            seen = self._held(self.p)
             claim = self.p.with_name(self.p.name + f".{os.getpid()}.{time.time_ns()}.stale")
             os.rename(self.p, claim)
         except OSError:
             return False
         try:
-            if time.time() - claim.stat().st_mtime > LOCK_STALE_S:
+            if seen is not None and self._held(claim) == seen and time.time() - claim.stat().st_mtime > LOCK_STALE_S:
                 claim.unlink()
             else:
-                os.rename(claim, self.p)                  # not ours to break; fails if a new lock is there already
+                os.rename(claim, self.p)
         except OSError:
-            try:
-                claim.unlink()
-            except OSError:
-                pass
+            pass                                          # a claimed fresh lock that can't go back stays as .stale
         return True
 
     def __exit__(self, *exc):
-        try:
-            self.p.unlink()
-        except OSError:
-            pass
+        if self._held(self.p) == self.token:              # never remove a lock that isn't ours
+            try:
+                self.p.unlink()
+            except OSError:
+                pass
 
 
 def _read(p: Path) -> dict:

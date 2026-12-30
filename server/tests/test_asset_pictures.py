@@ -94,3 +94,11 @@ def test_a_stale_lock_is_broken_and_a_fresh_one_is_waited_for(world, monkeypatch
     lock.unlink()
     assert _run(world, "add-picture", "--node", "lineup-path", "--picture", "C:/Windows/win.ini", "--by", "Theo") == 2
     assert "not a picture name" in capsys.readouterr().err
+
+
+def test_a_writer_never_removes_a_lock_that_is_not_its_own(world):
+    lk = ap._Lock(world / "asset-pictures.json")
+    with lk:
+        lk.p.write_text("someone else\n")                                               # broken and retaken meanwhile
+    assert lk.p.read_text() == "someone else\n"
+    lk.p.unlink()

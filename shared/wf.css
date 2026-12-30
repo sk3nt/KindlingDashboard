@@ -648,3 +648,11 @@ body.wf[data-page=assets] #kmjobs>.jsnap{display:none}
 .ag-ns{font-size:11.5px;color:var(--wf-soft)}
 .ag-left .ag-th{width:40px;height:40px}
 .ag-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 8px}.ag-bar .ag-how{margin:0}
+
+/* "Use this one" (2026-12-30) */
+#kmassets .ag-take .ag-use{margin-top:6px;min-height:36px}
+#kmassets .ag-pick.ag-rec{background:var(--ember-50,#fff1e8)}
+#kmassets .ag-pending{margin:8px 0;padding:8px 10px;border:1px solid #e8b48f;border-radius:8px;background:#fff7f1}
+#kmassets .ag-pending .kbtn{margin-left:6px}
+#kmassets .ag-words input{width:100%;max-width:420px;min-height:36px;font:inherit;margin-top:4px}
+#kmassets .ag-void{opacity:.55}

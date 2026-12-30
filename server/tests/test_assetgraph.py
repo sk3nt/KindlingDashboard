@@ -54,6 +54,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("KINDLING_ASSET_PICTURES", str(tmp_path / "asset-pictures.json"))
     monkeypatch.setenv("KINDLING_ASSET_CARD_REPO", str(tmp_path / "no-repo"))
     monkeypatch.setenv("KINDLING_ASSET_NEW_SINCE", "2099-01-01T00:00:00")
+    monkeypatch.setenv("KINDLING_REPLIES", str(tmp_path / "steven-replies.jsonl"))
+    monkeypatch.setenv("KINDLING_EVENTS", str(tmp_path / "events.jsonl"))
     assetgraph._LAST_GOOD.clear(); assetgraph._LISTED.update(at=0.0, key=None, set=set())
     return tmp_path
 
@@ -100,19 +102,20 @@ def test_two_takes_are_made_and_only_the_pick_waits_for_steven(world):
     g = assetgraph.graph()
     lu, pk = _n(g, "lineup-path"), _n(g, "pick-path")
     assert [t["take"] for t in lu["takes"]] == [1, 2] and all(t["exists"] for t in lu["takes"])
-    assert lu["state"] == "made" and pk["state"] == "waiting" and pk["pick"] is None and pk["short"] == "Your pick"
+    assert lu["state"] == "made" and pk["state"] == "waiting" and pk["pick"] is None and pk["short"] == "Pick one"
+    assert [t["take"] for t in pk["takes"]] == [1, 2] and pk["choose"] == "lineup-path"           # each take can be picked
     assert _fam(g)["for_you"] == 1                                                     # one decision, counted once
     _links(world, _two_takes(picks=[{"node": "lineup-path", "take": 2, "by": "coordinator", "date": "2026-12-30"}]))
     g = assetgraph.graph()
     pk = _n(g, "pick-path")
     assert pk["state"] == "waiting" and pk["pick"]["by"] == "coordinator" and not pk["pick"]["yours"]
-    assert [t["take"] for t in pk["takes"]] == [2] and "Picked by the coordinator, not confirmed by you." in pk["notes"]
+    assert pk["picked"]["take"] == 2 and pk["short"] == "Pick one" and "Picked by the coordinator, not confirmed by you." in pk["notes"]
     assert _n(g, "sheet-log")["attach"][0]["picture"] == "Props/explored/Gemini_Generated_Image (1).jpeg"
     # Steven's own pick (with his words) beats anyone else's, even an older row against a newer one
     _links(world, _two_takes(picks=[{"node": "lineup-path", "take": 1, "by": "Steven", "note": "the first one"},
                                     {"node": "lineup-path", "take": 2, "by": "coordinator"}]))
     g = assetgraph.graph()
-    assert _n(g, "pick-path")["state"] == "passed" and [t["take"] for t in _n(g, "pick-path")["takes"]] == [1]
+    assert _n(g, "pick-path")["state"] == "passed" and _n(g, "pick-path")["picked"]["take"] == 1 and _n(g, "pick-path")["short"] == "Your pick"
     assert _fam(g)["for_you"] == 0
     # "Steven" without his words is not counted as his
     _links(world, _two_takes(picks=[{"node": "lineup-path", "take": 1, "by": "Steven"}]))
@@ -278,3 +281,55 @@ def test_anchored_and_odd_names_are_refused_before_any_disk_access(world, monkey
                 "Props/explored/./x.png", "Props/explored/x.txt", "", "a\x00.png", "x" * 500 + ".png"):
         with pytest.raises(PermissionError):
             assetgraph.picture_file(bad)
+
+
+def test_use_this_one_records_a_decision_shows_being_recorded_and_can_be_undone(world):
+    from kindling import replies
+    from server import jobs
+    _links(world, _two_takes(picks=[{"node": "lineup-path", "take": 2, "by": "coordinator"}]))
+    for node, take in (("lineup-path", 3), ("lineup-path", True), ("lineup-path", "2"), ("pick-path", 2), ("size-log", 1)):
+        with pytest.raises(ValueError):
+            assetgraph.pick_request(node, take)
+    assert not replies.path().exists()
+    out = assetgraph.pick_request("lineup-path", 1, "  the  barricade reads better ")
+    ev = [json.loads(x) for x in (world / "events.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert any(e["payload"].get("action") == "assetpick" and e["payload"].get("take") == 1 for e in ev)
+    r = next(x for x in replies.entries() if x["id"] == out["reply_id"])
+    assert r["kind"] == "decision" and r["target"] == "coordinator" and r["decides"] == "asset:lineup-path" and r["asset_take"] == 1
+    assert r["text"] == "Use take 1 of the line-up (Beach and path): the barricade reads better"
+    g = assetgraph.graph()
+    pk = _n(g, "pick-path")
+    assert pk["state"] == "recording" and pk["short"] == "Your pick" and pk["pending"]["take"] == 1
+    assert 290 <= pk["pending"]["undo_left_s"] <= 300 and pk["notes"][0] == "You picked take 1, being recorded."
+    assert not any("not confirmed" in x for x in pk["notes"]) and _fam(g)["for_you"] == 0
+    jobs.undo(out["reply_id"])                                                        # Undo within the window
+    pk = _n(assetgraph.graph(), "pick-path")
+    assert pk["state"] == "waiting" and "pending" not in pk
+    out = assetgraph.pick_request("lineup-path", 1, "the barricade reads better")
+    # the coordinator records it with his words: the pick passes and "being recorded" goes
+    _links(world, _two_takes(picks=[{"node": "lineup-path", "take": 2, "by": "coordinator"},
+                                    {"node": "lineup-path", "take": 1, "by": "Steven", "note": "the barricade reads better"}]))
+    pk = _n(assetgraph.graph(), "pick-path")
+    assert pk["state"] == "passed" and pk["short"] == "Your pick" and "pending" not in pk
+    # a sheet with two takes can be picked too; the sheet stays "made", its panel says being recorded
+    (world / "World" / "Props" / "explored" / "sheet-log-b.png").write_bytes(JPEG)
+    _links(world, {"pictures": [SHEET1, {"node": "sheet-log", "picture": "Props/explored/sheet-log-b.png", "take": 2}]})
+    assert _n(assetgraph.graph(), "sheet-log")["choose"] == "sheet-log"
+    assetgraph.pick_request("sheet-log", 1)
+    sh = _n(assetgraph.graph(), "sheet-log")
+    assert sh["state"] == "made" and sh["pending"]["take"] == 1
+
+
+def test_a_look_verdict_after_a_failed_size_is_shown_greyed(world):
+    _links(world, {"pictures": [SHEET1], "verdicts": [
+        {"node": "sheet-log", "check": "size", "take": 1, "verdict": "fail", "by": "Theo"},
+        {"node": "sheet-log", "check": "look", "take": 1, "verdict": "pass", "by": "Astrid"}]})
+    look = _n(assetgraph.graph(), "look-log")
+    assert look["state"] == "not-started" and look["verdict"]["void"] == "size check failed first"
+    assert any("failed first" in x for x in look["notes"])
+
+
+def test_a_take_without_a_number_is_not_guessed(world):
+    _links(world, {"pictures": [{"node": "sheet-log", "picture": "Props/explored/sheet-log-a.png"}]})
+    g = assetgraph.graph()
+    assert _n(g, "sheet-log")["takes"] == [] and any("no take number" in p for p in g["problems"])

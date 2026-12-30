@@ -19,7 +19,7 @@ Read-only, the dashboard's own origins only (task files, replies, spend):
 Steven-only actions, POST, each needing the per-start token, an allowed Origin and Host, AND Steven's token
 (server/steven_token.py, header X-Kindling-Steven-Token; rule 10):
     /api/action/playtest {task, exe, dry_run, confirm_lane}   /api/action/score {task, fun, look, note, played_elsewhere}
-    /api/action/accept {task}       /api/action/sendback {task, reason}       /api/action/reply {target, text}
+    /api/action/accept {task}       /api/action/sendback {task, reason}       /api/action/reply {target, text}   /api/action/assetpick {node, take, note}
     /api/action/guidance {task, text}   /api/action/review {task, file, verdict, note}   /api/action/approve {estimate_id}
     /api/steven/check   says whether the pasted token is right (no value is ever returned)
 Nothing here deletes, pushes, merges, changes a lock's order or the queue order, or edits rules, profiles or budgets.
@@ -37,7 +37,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from server import engine
-from server import jobs, steven_token
+from server import assetgraph, jobs, steven_token
 
 from kindling import dashactions, events, lockview  # noqa: E402
 
@@ -65,6 +65,7 @@ ACTIONS = {
     "/api/action/decide": lambda b: jobs.decide(str(b.get("key") or ""), str(b.get("choice") or ""), str(b.get("note") or ""),
                                                 until=str(b.get("until") or "")),
     "/api/action/undo": lambda b: jobs.undo(str(b.get("reply_id") or "")),
+    "/api/action/assetpick": lambda b: assetgraph.pick_request(str(b.get("node") or ""), b.get("take"), str(b.get("note") or "")),
     "/api/action/ask": lambda b: jobs.ask_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or "")),
     "/api/action/judge": lambda b: jobs.judge_answer(str(b.get("id") or ""), str(b.get("choice") or ""), str(b.get("note") or ""),
                                                      b.get("fun"), b.get("look"), b.get("played_elsewhere") is True),
@@ -323,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/milestones":  # the Milestones page (Steven 2026-12-30): handover/milestones.json, read only
             from server import milestones
             self._json(200, milestones.read())
-        elif path == "/api/assetgraph":  # the Asset generation page (Steven 2026-12-30): read only, no actions
+        elif path == "/api/assetgraph":  # the Asset generation page (Steven 2026-12-30); picks go through /api/action/assetpick
             from server import assetgraph
             try:
                 self._json(200, assetgraph.graph())

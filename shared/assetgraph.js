@@ -4,23 +4,25 @@
    placed in the world. Each box shows its step, state, a thumbnail and who has it; a click opens the side panel with
    the full pictures, every take, the exact prompt (with a copy button), the pictures to attach, the size and the
    verdict. Drag to pan, wheel or the buttons to zoom. No run buttons, no outside calls: nothing here makes anything.
+   The one action: "Use this one" under a take (with Steven's token) records a decision for the coordinator, keyed
+   asset:<step>, that Steven can undo for 5 minutes; the coordinator writes it into the picture links file.
    States come from files (a picture is "made", a pass needs a recorded verdict); refreshes every 60 s. */
 window.kmAssets = (function(){
-  var el=null, base='', D=null, fam=null, sel=null, view=null, busy=false, at=0;
+  var el=null, base='', D=null, fam=null, sel=null, view=null, busy=false, at=0, err='';
   // Compact (coordinator 2026-12-30: one family from style pictures to placed, readable without panning in about
   // 1200 px of window): the style pictures, line-up and picked line-up stacked on the left, so the dashed lines leave
   // the style pictures and never pass behind the line-up; one row per object: its sheet, then small step boxes.
   var PAD=10, LW=134, LH=70, SX=162, SW=166, SH=64, RH=76, BX=346, BW=86, BG=6, BH=50;
   var SMALL={size:'Size', look:'Look', model:'3D model', clean:'Clean-up', placed:'Placed'}, ORDER=['size','look','model','clean','placed'];
   var INK={'not-started':['ink-slate',''], ready:['ink-steel','sh-ring'], making:['ink-amber','sh-dashed'], made:['ink-steel','sh-half'],
-           waiting:['ink-ember','sh-half'], checking:['ink-amber','sh-ring'], passed:['ink-moss','sh-solid'], failed:['ink-rust','sh-cross'],
+           waiting:['ink-ember','sh-half'], recording:['ink-ember','sh-ring'], checking:['ink-amber','sh-ring'], passed:['ink-moss','sh-solid'], failed:['ink-rust','sh-cross'],
            unknown:['ink-slate','sh-dashed']};
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}); }
   function when(iso){ if(!iso) return ''; var d=new Date(iso); return isNaN(d)?esc(iso):esc(d.toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})); }
   function pic(p){ return base+'/api/assetpic?p='+encodeURIComponent(p); }
   function chip(n){ var k=INK[n.state]||INK.unknown; return '<span class="st '+k[0]+' '+k[1]+'">'+esc(n.state_label||n.state)+'</span>'; }
   function mini(n){ var k=INK[n.state]||INK.unknown; return '<span class="st '+k[0]+' '+k[1]+'">'+esc(n.short||n.state_label)+'</span>'; }
-  function thumbOf(n){ var t=(n.takes||[]).filter(function(x){return x.exists&&x.image;}); if(n.kind==='style') t=(n.attach||[]).filter(function(x){return x.exists&&x.image;}); return t[t.length-1]; }
+  function thumbOf(n){ if(n.kind==='pick') return n.picked&&n.picked.exists&&n.picked.image?n.picked:null; var t=(n.takes||[]).filter(function(x){return x.exists&&x.image;}); if(n.kind==='style') t=(n.attach||[]).filter(function(x){return x.exists&&x.image;}); return t[t.length-1]; }
   function title(n){ return n.kind==='sheet'?n.label.replace(/^the /,''):n.kind==='style'?'Style pictures':n.step; }
   function layout(f){
     var objs=[], pos={};
@@ -57,21 +59,30 @@ window.kmAssets = (function(){
     return {html:'<div class="ag-plane" style="width:'+L.w+'px;height:'+L.h+'px"><svg class="ag-lines" width="'+L.w+'" height="'+L.h+'" aria-hidden="true">'+lines+'</svg>'+boxes+'</div>', w:L.w, h:L.h};
   }
   function takeHtml(t, n){
-    var pk=(n.kind==='pick'||n.kind==='sheet')?n.pick:null, cap='Take '+esc(t.take)+(t.by?' · '+(t.by.toLowerCase()==='steven'?'saved by you':'added by '+esc(t.by)):'')+(t.date?' · '+esc(t.date):'');
+    var pk=(n.kind==='pick'||n.kind==='sheet')?n.pick:null, pe=n.pending, cap='Take '+esc(t.take)+(t.by?' · '+(t.by.toLowerCase()==='steven'?'saved by you':'added by '+esc(t.by)):'')+(t.date?' · '+esc(t.date):'');
     if(!t.exists) return '<li class="ag-take ag-miss"><span class="ag-missbox">file missing</span><span class="small">'+cap+'<br><code>'+esc(t.picture)+'</code></span></li>';
-    return '<li class="ag-take"><a href="'+pic(t.picture)+'" target="_blank" rel="noopener">'+(t.image?'<img loading="lazy" alt="'+esc(t.name)+'" src="'+pic(t.picture)+'">':esc(t.name))+'</a><span class="small">'+cap+'</span>'+
-      (pk&&pk.take===t.take?'<span class="ag-pick">'+(pk.yours?'Your pick':'Picked by '+(pk.by.toLowerCase()==='coordinator'?'the coordinator':esc(pk.by))+', not confirmed by you')+'</span>':'')+'</li>';
+    var badge=pe&&pe.take===t.take?'<span class="ag-pick ag-rec">Your pick, being recorded</span>':
+      pk&&pk.take===t.take&&!(pe&&pk.yours)?'<span class="ag-pick">'+(pk.yours?'Your pick':'Picked by '+(pk.by.toLowerCase()==='coordinator'?'the coordinator':esc(pk.by))+', not confirmed by you')+'</span>':'';
+    var mine=pe?pe.take===t.take:(pk&&pk.yours&&pk.take===t.take);
+    var use=n.choose&&!mine&&!(pe&&pe.sending)?'<button type="button" class="kbtn go ag-use" data-take="'+esc(t.take)+'">Use this one</button>':'';
+    return '<li class="ag-take"><a href="'+pic(t.picture)+'" target="_blank" rel="noopener">'+(t.image?'<img loading="lazy" alt="'+esc(t.name)+'" src="'+pic(t.picture)+'">':esc(t.name))+'</a><span class="small">'+cap+'</span>'+badge+use+'</li>';
   }
+  function pendingHtml(n){ var pe=n.pending; if(!pe) return '';
+    return '<p class="ag-pending"><b>You picked take '+esc(pe.take)+', being recorded.</b> '+(pe.sending?'<span class="small">Sending...</span>':
+      pe.undo_left_s>0?'<button type="button" class="kbtn ag-undo" data-reply="'+esc(pe.reply_id)+'">Undo ('+Math.ceil(pe.undo_left_s/60)+' min left)</button>':'<span class="small">The coordinator writes it into the picture links.</span>')+'</p>'; }
   function panelHtml(n){
     if(!n) return '<p class="small ag-hint">Click a box to see its pictures, prompt, size and verdict.</p>';
     var sub=[n.step!==title(n)?n.step:'', n.object_name&&n.kind!=='sheet'?n.object_name:''].filter(Boolean).join(' · ');
     var h='<div class="ag-ph">'+(sub?'<p class="small">'+esc(sub)+'</p>':'')+'<h3>'+esc(title(n))+'</h3>'+chip(n)+(n.who?' <span class="small">'+esc(n.who)+'</span>':'')+
       '<button type="button" class="ag-x" aria-label="Close">&times;</button></div>';
-    if(n.notes&&n.notes.length) h+='<ul class="ag-notes">'+n.notes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>';
-    if(n.kind==='pick'&&n.pick&&n.pick.yours) h+='<p class="small">You picked take '+esc(n.pick.take)+(n.pick.date?' on '+esc(n.pick.date):'')+'.</p>';
+    h+=pendingHtml(n)+(err?'<p class="ms-err small">'+esc(err)+'</p>':'');
+    var notes=(n.notes||[]).filter(function(x){ return !(n.pending&&/being recorded\.$/.test(x)); });
+    if(notes.length) h+='<ul class="ag-notes">'+notes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>';
+    if(n.kind==='pick'&&n.pick&&n.pick.yours&&!n.pending) h+='<p class="small">You picked take '+esc(n.pick.take)+(n.pick.date?' on '+esc(n.pick.date):'')+'.</p>';
     var takes=n.kind==='style'?[]:(n.takes||[]);
-    if(n.kind!=='style'&&n.kind!=='size'&&n.kind!=='look') h+='<h4>'+(n.kind==='pick'?'The picked take':'Takes <span class="cnt">'+takes.length+'</span>')+'</h4>'+(takes.length?'<ul class="ag-takes">'+takes.map(function(t){return takeHtml(t,n);}).join('')+'</ul>':'<p class="small jna">None yet.</p>');
-    if(n.verdict) h+='<h4>Verdict</h4><p><b>'+esc(n.verdict.verdict)+'</b> on take '+esc(n.verdict.take)+(n.verdict.by?' by '+esc(n.verdict.by):'')+(n.verdict.date?', '+esc(n.verdict.date):'')+'</p>'+(n.verdict.note?'<p class="small">'+esc(n.verdict.note)+'</p>':'');
+    if(n.kind!=='style'&&n.kind!=='size'&&n.kind!=='look') h+='<h4>'+(n.kind==='pick'?'Takes of the line-up':'Takes')+' <span class="cnt">'+takes.length+'</span></h4>'+(n.choose?'<p class="small ag-words"><label>Your words with the pick (optional) <input type="text" maxlength="300" class="ag-wordsin"></label></p>':'')+(takes.length?'<ul class="ag-takes">'+takes.map(function(t){return takeHtml(t,n);}).join('')+'</ul>':'<p class="small jna">None yet.</p>');
+    if(n.verdict&&n.verdict.void) h+='<h4>Verdict</h4><p class="ag-void"><b>'+esc(n.verdict.verdict)+'</b> on take '+esc(n.verdict.take)+(n.verdict.by?' by '+esc(n.verdict.by):'')+' <span class="st ink-slate">'+esc(n.verdict.void)+'</span></p>';
+    else if(n.verdict) h+='<h4>Verdict</h4><p><b>'+esc(n.verdict.verdict)+'</b> on take '+esc(n.verdict.take)+(n.verdict.by?' by '+esc(n.verdict.by):'')+(n.verdict.date?', '+esc(n.verdict.date):'')+'</p>'+(n.verdict.note?'<p class="small">'+esc(n.verdict.note)+'</p>':'');
     else if(n.kind==='size'||n.kind==='look') h+='<h4>Verdict</h4><p class="small jna">No verdict recorded.</p>';
     if(n.card){
       var c=n.card;
@@ -112,12 +123,14 @@ window.kmAssets = (function(){
     var fs=D.families||[];
     if(!fs.length){ el.innerHTML='<div class="ms-err"><b>No families to show.</b> Neither the prompts report nor the picture links list a line-up.</div>'+problems(); return; }
     if(!cur()) fam=fs[0].id;
+    var wi=el.querySelector('.ag-wordsin'), words=wi?wi.value:'';   // a refresh keeps what you were typing
     var f=cur(), g=graphHtml(f), s=D.sources||{};
     el.innerHTML='<div class="filters ag-fams" role="group" aria-label="Families">'+fs.map(famBtn).join('')+'</div>'+
       '<p class="small ag-src">From the prompts report (saved '+when(s.prompts&&s.prompts.saved)+') and '+(s.links&&s.links.missing?'<b>no picture links file yet</b>: takes, picks and verdicts are not recorded, so the steps show as not started':'the picture links (saved '+when(s.links&&s.links.saved)+')')+'. A picture is "made"; a pass needs a recorded verdict or your own pick.</p>'+
       trayHtml()+'<div class="ag-bar"><p class="small ag-how">Drag to move, Ctrl + wheel to zoom, click a box for its pictures and prompt.</p><div class="ag-tools"><button type="button" class="kbtn" data-z="out" aria-label="Zoom out">&minus;</button><span class="ag-zoom small"></span><button type="button" class="kbtn" data-z="in" aria-label="Zoom in">+</button><button type="button" class="kbtn" data-z="fit">Fit</button></div></div><div class="ag-wrap"><div class="ag-vp" tabindex="0" aria-label="'+esc(f.name)+' graph: drag or arrow keys to move, Ctrl and the wheel or + and - to zoom">'+g.html+
       '</div>'+
       '<aside class="ag-panel" aria-live="polite">'+panelHtml(sel&&node(sel))+'</aside></div>'+legend()+problems();
+    if(words){ var wn=el.querySelector('.ag-wordsin'); if(wn) wn.value=words; }
     if(keep&&view){ var vp=el.querySelector('.ag-vp'); if(vp&&view.h) vp.style.height=view.h; apply(); } else start();
     var v=el.querySelector('.ag-vp'); if(v&&view) view.h=v.style.height;
   }
@@ -125,8 +138,24 @@ window.kmAssets = (function(){
   function load(force){
     if(busy) return; if(!force&&Date.now()-at<55000) return; busy=true;
     fetch(base+'/api/assetgraph',{cache:'no-store'}).then(function(r){ return r.ok?r.json():r.text().then(function(t){ return {error:'the dashboard answered '+r.status+': '+t.slice(0,200)}; }); })
-      .then(function(d){ var first=!D; D=d; at=Date.now(); busy=false; render(!first); })
+      .then(function(d){ var first=!D; D=d; at=Date.now(); busy=false; render(!first); }, function(e){ throw e; })
       .catch(function(e){ busy=false; at=Date.now(); if(!D){ D={error:'the dashboard did not answer ('+e+')'}; render(); } });
+  }
+  // "Use this one": shown at once as "You picked take N, being recorded" (coordinator 2026-12-30), then sent as a
+  // decision through the dashboard's token-checked action route; the next load shows what the server recorded.
+  function use(id, take){
+    var n=node(id); if(!n||!n.choose) return;
+    if(!window.kmAct){ err='The page cannot send actions here.'; render(true); return; }
+    if(!kmAct.hasToken()){ kmAct.askToken(function(){ use(id, take); }); return; }
+    var w=el.querySelector('.ag-wordsin'), words=w?w.value.trim():'';
+    err=''; n.pending={take:take, sending:true}; if(n.kind==='pick'){ n.state='recording'; n.state_label=(D.states||{}).recording||'Being recorded'; n.short='Your pick'; }
+    render(true);
+    kmAct.post('/api/action/assetpick', {node:n.choose, take:take, note:words})
+      .then(function(){ load(true); }, function(e){ err='Not recorded: '+e.message; load(true); });
+  }
+  function undo(rid){
+    if(!window.kmAct||!rid) return;
+    kmAct.post('/api/action/undo', {reply_id:rid}).then(function(){ err=''; load(true); }, function(e){ err='Not undone: '+e.message; render(true); });
   }
   function init(node_, base_){
     el=node_; base=base_||''; var drag=null;
@@ -136,6 +165,8 @@ window.kmAssets = (function(){
       if(e.target.closest('.ag-x')){ sel=null; render(true); return; }
       var c=e.target.closest('.ag-copy'); if(c){ var t=c.parentNode.querySelector('p').textContent, m=c.parentNode.querySelector('.ag-copied');
         (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ m.textContent='Copied.'; }, function(){ var r=document.createRange(); r.selectNodeContents(c.parentNode.querySelector('p')); var s=getSelection(); s.removeAllRanges(); s.addRange(r); m.textContent='Selected: press Ctrl+C.'; }); return; }
+      var u=e.target.closest('.ag-use'); if(u){ use(sel, +u.dataset.take); return; }
+      var ud=e.target.closest('.ag-undo'); if(ud){ undo(ud.dataset.reply); return; }
       var n=e.target.closest('.ag-n'); if(n&&!(drag&&drag.moved)){ sel=n.dataset.id; render(true); var p=el.querySelector('.ag-panel'); if(p&&p.getBoundingClientRect().top>innerHeight) p.scrollIntoView({block:'start'}); }
     });
     el.addEventListener('pointerdown', function(e){ var vp=e.target.closest('.ag-vp'); if(!vp||e.target.closest('.ag-tools')||e.button!==0) return; drag={x:e.clientX, y:e.clientY, vx:view.x, vy:view.y, moved:false}; });
