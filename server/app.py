@@ -12,6 +12,7 @@ Read-only, the dashboard's own origins only (task files, replies, spend):
     /api/jobs             the Jobs section: Needs you, playtests, lanes, cost per run, the token state
     /api/thread?target=   Steven's replies on a task or session, with their read state
     /api/task/<id>, /api/taskdetail/<id>, /report/<name>, /media/<path>
+    /api/milestones       the Milestones page: the engine's handover/milestones.json, read only
     /api/token            the per-start request token (CSRF), only to the dashboard's own origins
 Steven-only actions, POST, each needing the per-start token, an allowed Origin and Host, AND Steven's token
 (server/steven_token.py, header X-Kindling-Steven-Token; rule 10):
@@ -317,6 +318,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/builds":      # the Builds page (engine task 99): the gate, its ledger, Play main's build
             from server import builds
             self._json(200, builds.builds(force=bool(q.get("fresh"))))
+        elif path == "/api/milestones":  # the Milestones page (Steven 2026-12-30): handover/milestones.json, read only
+            from server import milestones
+            self._json(200, milestones.read())
         elif path == "/api/playtest/status":
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             try:

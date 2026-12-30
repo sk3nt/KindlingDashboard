@@ -559,3 +559,29 @@ table.jhist td{vertical-align:top;padding:7px 6px;border-top:1px solid var(--wf-
 body.wf.nodec[data-page=decisions] #alltasks,body.wf[data-page=decisions] .propnote{display:none}
 body.wf:not(.nodec) #jnodec{display:none!important}
 table.jhist td .small{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;max-width:620px}
+
+/* The Milestones page (Steven 2026-12-30): shared/milestones.js, from handover/milestones.json */
+body.wf[data-page=milestones] [data-pg~=milestones]{display:block}
+.ms h3{margin:18px 0 8px;font-size:15px}.ms h3:first-child{margin-top:0}
+.ms-sample{background:#eaf1fd;border:1px dashed #1f5fc9;color:#174a9c;border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:13.5px}
+.ms-err{background:#fde8e8;border:1px solid #e5a3a3;border-left:5px solid #b22;border-radius:8px;padding:12px 14px;font-size:14px}
+.ms-goal{font-size:16px;font-weight:600;margin:0 0 4px}.ms-here{margin:0 0 4px;font-size:15px}.ms-top{margin:0 0 6px}
+.ms-who{background:var(--wf-accent-bg);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:14px}
+.ms-prob{margin:8px 0}.ms-prob ul{margin:6px 0 0 18px;padding:0}
+.wf-pill.ms-on{background:var(--wf-accent);color:#fff}
+.ms-ml{display:grid;gap:8px}
+.ms-m{border:1px solid var(--wf-line);border-radius:10px;padding:0 12px}.ms-m>summary{cursor:pointer;padding:10px 0;list-style-position:outside;line-height:1.7}
+.ms-m.ms-cur{border-color:var(--wf-accent);box-shadow:inset 4px 0 0 var(--wf-accent)}
+.ms-mn{font-weight:700;font-size:14.5px;margin-right:4px}.ms-mc{font-size:13.5px;white-space:nowrap}
+.ms-pips{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}.ms-pips i{width:10px;height:10px;border-radius:3px;background:#e6e8ec}.ms-pips i.on{background:var(--wf-accent)}
+.ms-dwh{margin:0 0 4px}.ms-dw{list-style:none;margin:0 0 12px;padding:0}.ms-dw li{display:flex;gap:8px;align-items:flex-start;padding:3px 0;font-size:14px}
+.ms-ck{flex:none;width:18px;height:18px;border:1.5px solid #b9bfc6;border-radius:5px;font-size:13px;line-height:15px;text-align:center;color:#fff}
+.ms-dw li.y .ms-ck{background:var(--wf-accent);border-color:var(--wf-accent)}.ms-dw li.y{color:var(--wf-soft)}
+.ms .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ms-tl{list-style:none;margin:0;padding:0}.ms-t{display:flex;gap:12px;padding:10px 8px;border-top:1px solid var(--wf-line)}
+.ms-t.ms-now{background:var(--wf-accent-bg);border-radius:10px;border-top-color:transparent;box-shadow:inset 4px 0 0 var(--wf-accent)}
+.ms-rk{flex:none;width:30px;height:30px;border-radius:999px;background:#f1f2f4;font:700 14px/30px "Archivo",system-ui,sans-serif;text-align:center}
+.ms-t.ms-now .ms-rk{background:var(--wf-accent);color:#fff}.ms-tb{min-width:0;flex:1}
+.ms-tt{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14.5px}.ms-why{margin:3px 0 2px;font-size:14px}.ms-meta{margin:2px 0 0}
+.ms-t.ms-now+.ms-t.ms-now{margin-top:6px}.ms-src{margin:14px 0 0;overflow-wrap:anywhere}.ms-t.ms-done{opacity:.75}.ms-ev{margin-top:2px}.ms-ev p{overflow-wrap:anywhere;margin:2px 0}.ms-done{margin-top:8px}
+@media (max-width:600px){.ms-t{gap:8px;padding:10px 4px}.ms-rk{width:26px;height:26px;line-height:26px;font-size:13px}.ms-mc{white-space:normal}}

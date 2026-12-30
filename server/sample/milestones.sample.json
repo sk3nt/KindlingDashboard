@@ -1,0 +1,37 @@
+{
+  "sample": true,
+  "updated": "2026-12-30T09:00:00+01:00",
+  "goal": "SAMPLE: a vertical slice of Episode 01 that a new player finishes in about 20 minutes",
+  "milestones": [
+    {"id": "m1", "order": 1, "name": "SAMPLE Hero moves well", "status": "done",
+     "done_when": [{"text": "Walk, jog, run and downhill pass gate 1", "done": true},
+                   {"text": "Jump, land and stop pass in the gym", "done": true}]},
+    {"id": "m2", "order": 2, "name": "SAMPLE One playable valley", "status": "active",
+     "done_when": [{"text": "Route from camp to the ridge with no falls through the ground", "done": true},
+                   {"text": "Ledges match the grab window", "done": true},
+                   {"text": "Campfire, eat and journal on the action wheel", "done": true},
+                   {"text": "Water and sand look final at 60 fps on the mid-range PC", "done": false},
+                   {"text": "Ambience and footstep sound in", "done": false},
+                   {"text": "Steven plays it end to end and scores fun 6 or more", "done": false},
+                   {"text": "No pops or slides in a full run filmed from behind", "done": false}]},
+    {"id": "m3", "order": 3, "name": "SAMPLE Story beat and ending", "status": "next",
+     "done_when": [{"text": "Opening beat at camp", "done": false},
+                   {"text": "Ending at the ridge, then credits", "done": false}]},
+    {"id": "m4", "order": 4, "name": "SAMPLE Polish and test round", "status": "later",
+     "done_when": [{"text": "Three outside playtests, notes triaged", "done": false}]}
+  ],
+  "tasks": [
+    {"rank": 1, "id": "T125", "title": "SAMPLE Ledges match the grab window", "why": "Players miss grabs on two ledges",
+     "milestone": "m2", "owner": "Ivar", "status": "now", "effort": "M", "depends_on": [], "evidence": "gym film ledge-grab-r3"},
+    {"rank": 2, "id": "T130", "title": "SAMPLE Water at 60 fps", "why": "Water costs 4 ms on the mid-range PC",
+     "milestone": "m2", "owner": "Rasmus", "status": "now", "effort": "L", "depends_on": [], "evidence": ""},
+    {"rank": 3, "id": "T131", "title": "SAMPLE Footsteps and ambience", "why": "The valley is silent",
+     "milestone": "m2", "owner": "", "status": "next", "effort": "S", "depends_on": [], "evidence": ""},
+    {"rank": 4, "id": "T132", "title": "SAMPLE Full-run film from behind", "why": "Shows pops and slides before Steven plays",
+     "milestone": "m2", "owner": "Albin", "status": "blocked", "effort": "S", "depends_on": ["T125", "T130"], "evidence": ""},
+    {"rank": 5, "id": "T133", "title": "SAMPLE Opening beat at camp", "why": "The slice needs a start",
+     "milestone": "m3", "owner": "Greta", "status": "next", "effort": "M", "depends_on": ["T132"], "evidence": ""},
+    {"rank": 6, "id": "T120", "title": "SAMPLE Action wheel for pad", "why": "Eat, campfire and journal on the pad",
+     "milestone": "m2", "owner": "Tor", "status": "done", "effort": "S", "depends_on": [], "evidence": "merged 2026-12-24"}
+  ]
+}
