@@ -325,7 +325,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, milestones.read())
         elif path == "/api/assetgraph":  # the Asset generation page (Steven 2026-12-30): read only, no actions
             from server import assetgraph
-            self._json(200, assetgraph.graph())
+            try:
+                self._json(200, assetgraph.graph())
+            except Exception as exc:  # noqa: BLE001 - the page says so instead of a dropped connection
+                self._json(200, {"error": f"the asset graph could not be built: {type(exc).__name__}: {exc}"})
         elif path == "/api/assetpic":    # only a picture the asset graph lists, under Production/World
             from server import assetgraph
             try:

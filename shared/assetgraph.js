@@ -7,8 +7,11 @@
    States come from files (a picture is "made", a pass needs a recorded verdict); refreshes every 60 s. */
 window.kmAssets = (function(){
   var el=null, base='', D=null, fam=null, sel=null, view=null, busy=false, at=0;
-  var NW=176, NH=78, CW=212, RH=96, PAD=24;
-  var COL={style:0, lineup:1, pick:2, sheet:3, size:4, look:5, model:6, clean:7, placed:8};
+  // Compact (coordinator 2026-12-30: one family from style pictures to placed, readable without panning in about
+  // 1200 px of window): the style pictures, line-up and picked line-up stacked on the left, so the dashed lines leave
+  // the style pictures and never pass behind the line-up; one row per object: its sheet, then small step boxes.
+  var PAD=10, LW=134, LH=70, SX=162, SW=166, SH=64, RH=76, BX=346, BW=86, BG=6, BH=50;
+  var SMALL={size:'Size', look:'Look', model:'3D model', clean:'Clean-up', placed:'Placed'}, ORDER=['size','look','model','clean','placed'];
   var INK={'not-started':['ink-slate',''], ready:['ink-steel','sh-ring'], making:['ink-amber','sh-dashed'], made:['ink-steel','sh-half'],
            waiting:['ink-ember','sh-half'], checking:['ink-amber','sh-ring'], passed:['ink-moss','sh-solid'], failed:['ink-rust','sh-cross'],
            unknown:['ink-slate','sh-dashed']};
@@ -16,39 +19,48 @@ window.kmAssets = (function(){
   function when(iso){ if(!iso) return ''; var d=new Date(iso); return isNaN(d)?esc(iso):esc(d.toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})); }
   function pic(p){ return base+'/api/assetpic?p='+encodeURIComponent(p); }
   function chip(n){ var k=INK[n.state]||INK.unknown; return '<span class="st '+k[0]+' '+k[1]+'">'+esc(n.state_label||n.state)+'</span>'; }
+  function mini(n){ var k=INK[n.state]||INK.unknown; return '<span class="st '+k[0]+' '+k[1]+'">'+esc(n.short||n.state_label)+'</span>'; }
   function thumbOf(n){ var t=(n.takes||[]).filter(function(x){return x.exists&&x.image;}); if(n.kind==='style') t=(n.attach||[]).filter(function(x){return x.exists&&x.image;}); return t[t.length-1]; }
-  function title(n){ return n.kind==='sheet'?n.label.replace(/^the /,''):n.step; }
+  function title(n){ return n.kind==='sheet'?n.label.replace(/^the /,''):n.kind==='style'?'Style pictures':n.step; }
   function layout(f){
-    var rows=Math.max(1,f.objects), pos={}, mid=(rows-1)/2;
+    var objs=[], pos={};
+    f.nodes.forEach(function(m){ if(m.kind==='sheet') objs.push(m.object); });
+    var rows=Math.max(1,objs.length), H=Math.max(rows*RH-(RH-SH), 3*LH+2*26), top=PAD+(H-(rows*RH-(RH-SH)))/2;
     f.nodes.forEach(function(n){
-      var c=COL[n.kind]||0, r=n.object==null?mid:0;
-      if(n.object!=null){ var objs=[]; f.nodes.forEach(function(m){ if(m.kind==='sheet') objs.push(m.object); }); r=objs.indexOf(n.object); }
-      pos[n.id]={x:PAD+c*CW, y:PAD+r*RH};
+      if(n.kind==='style') pos[n.id]={x:PAD, y:PAD, w:LW, h:LH};
+      else if(n.kind==='lineup') pos[n.id]={x:PAD, y:PAD+(H-LH)/2, w:LW, h:LH};
+      else if(n.kind==='pick') pos[n.id]={x:PAD, y:PAD+H-LH, w:LW, h:LH};
+      else { var r=objs.indexOf(n.object), y=top+r*RH;
+        if(n.kind==='sheet') pos[n.id]={x:PAD+SX, y:y, w:SW, h:SH};
+        else { var i=ORDER.indexOf(n.kind); pos[n.id]={x:PAD+BX+i*(BW+BG), y:y+(SH-BH)/2, w:BW, h:BH}; } }
     });
-    return {pos:pos, w:PAD*2+8*CW+NW, h:PAD*2+(rows-1)*RH+NH};
+    return {pos:pos, w:PAD*2+BX+5*BW+4*BG, h:PAD*2+H};
   }
   function graphHtml(f){
     var L=layout(f), byId={};
     f.nodes.forEach(function(n){ byId[n.id]=n; });
     var lines=f.edges.map(function(e){
-      var a=L.pos[e.from], b=L.pos[e.to]; if(!a||!b) return '';
-      var x1=a.x+NW, y1=a.y+NH/2, x2=b.x, y2=b.y+NH/2, dx=Math.max(40,(x2-x1)/2), side=byId[e.from].kind==='style'&&byId[e.to].kind==='sheet';
-      return '<path class="ag-e'+(side?' ag-side':'')+'" d="M'+x1+' '+y1+' C'+(x1+dx)+' '+y1+' '+(x2-dx)+' '+y2+' '+x2+' '+y2+'"/>';
+      var a=L.pos[e.from], b=L.pos[e.to], ka=byId[e.from].kind, kb=byId[e.to].kind; if(!a||!b) return '';
+      if(ka==='style'&&kb==='lineup'||ka==='lineup'&&kb==='pick'){ var x=a.x+a.w/2; return '<path class="ag-e" d="M'+x+' '+(a.y+a.h)+' L'+x+' '+b.y+'"/>'; }
+      var x1=a.x+a.w, y1=a.y+a.h/2, x2=b.x, y2=b.y+b.h/2, dx=Math.max(14,(x2-x1)/2);
+      return '<path class="ag-e'+(ka==='style'?' ag-side':'')+'" d="M'+x1+' '+y1+' C'+(x1+dx)+' '+y1+' '+(x2-dx)+' '+y2+' '+x2+' '+y2+'"/>';
     }).join('');
     var boxes=f.nodes.map(function(n){
-      var p=L.pos[n.id], t=thumbOf(n), k=INK[n.state]||INK.unknown;
-      return '<button type="button" class="ag-n ag-'+esc(n.state)+(sel===n.id?' ag-sel':'')+'" data-id="'+esc(n.id)+'" style="left:'+p.x+'px;top:'+p.y+'px" aria-label="'+esc(title(n)+(n.object_name&&n.kind!=='sheet'?', '+n.object_name:'')+': '+n.state_label)+'">'+
-        (t?'<img class="ag-th" loading="lazy" alt="" src="'+pic(t.picture)+'">':'<span class="ag-th ag-none" aria-hidden="true"></span>')+
-        '<span class="ag-tx"><b>'+esc(title(n))+'</b>'+(n.object_name&&n.kind!=='sheet'?'<span class="ag-ob">'+esc(n.object_name)+'</span>':'')+
-        '<span class="st '+k[0]+' '+k[1]+'">'+esc(n.state_label)+'</span>'+(n.who?'<span class="ag-who">'+esc(n.who)+'</span>':'')+'</span></button>';
+      var p=L.pos[n.id], t=thumbOf(n), small=!!SMALL[n.kind], cls='ag-n ag-'+esc(n.state)+(small?' ag-sm':n.kind==='sheet'?' ag-sheet':' ag-left')+(sel===n.id?' ag-sel':'')+(n.stale?' ag-stale':'');
+      var lab=esc(title(n)+(n.object_name&&n.kind!=='sheet'?', '+n.object_name:'')+': '+n.state_label);
+      var st='left:'+p.x+'px;top:'+p.y+'px;width:'+p.w+'px;height:'+p.h+'px';
+      if(small) return '<button type="button" class="'+cls+'" data-id="'+esc(n.id)+'" style="'+st+'" aria-label="'+lab+'"><b>'+esc(SMALL[n.kind])+'</b>'+(n.state==='not-started'?'<span class="ag-ns">Not started</span>':mini(n))+'</button>';
+      return '<button type="button" class="'+cls+'" data-id="'+esc(n.id)+'" style="'+st+'" aria-label="'+lab+'">'+
+        (t?'<img class="ag-th" loading="lazy" alt="" src="'+pic(t.picture)+'">':n.kind==='sheet'?'':'<span class="ag-th ag-none" aria-hidden="true"></span>')+
+        '<span class="ag-tx"><b>'+esc(title(n))+'</b>'+(n.state==='not-started'&&n.kind!=='sheet'?'<span class="ag-ns">Not started</span>':mini(n))+'</span></button>';
     }).join('');
     return {html:'<div class="ag-plane" style="width:'+L.w+'px;height:'+L.h+'px"><svg class="ag-lines" width="'+L.w+'" height="'+L.h+'" aria-hidden="true">'+lines+'</svg>'+boxes+'</div>', w:L.w, h:L.h};
   }
   function takeHtml(t, n){
-    var pk=n.kind==='pick'?n.pick:null, cap='Take '+esc(t.take)+(t.by?' · '+esc(t.by):'')+(t.date?' · '+esc(t.date):'');
+    var pk=(n.kind==='pick'||n.kind==='sheet')?n.pick:null, cap='Take '+esc(t.take)+(t.by?' · '+(t.by.toLowerCase()==='steven'?'saved by you':'added by '+esc(t.by)):'')+(t.date?' · '+esc(t.date):'');
     if(!t.exists) return '<li class="ag-take ag-miss"><span class="ag-missbox">file missing</span><span class="small">'+cap+'<br><code>'+esc(t.picture)+'</code></span></li>';
     return '<li class="ag-take"><a href="'+pic(t.picture)+'" target="_blank" rel="noopener">'+(t.image?'<img loading="lazy" alt="'+esc(t.name)+'" src="'+pic(t.picture)+'">':esc(t.name))+'</a><span class="small">'+cap+'</span>'+
-      (pk&&pk.take===t.take?'<span class="ag-pick">'+esc(pk.by.toLowerCase()==='steven'?"Steven's pick":pk.by+"'s pick")+'</span>':'')+'</li>';
+      (pk&&pk.take===t.take?'<span class="ag-pick">'+(pk.yours?'Your pick':'Picked by '+(pk.by.toLowerCase()==='coordinator'?'the coordinator':esc(pk.by))+', not confirmed by you')+'</span>':'')+'</li>';
   }
   function panelHtml(n){
     if(!n) return '<p class="small ag-hint">Click a box to see its pictures, prompt, size and verdict.</p>';
@@ -56,10 +68,10 @@ window.kmAssets = (function(){
     var h='<div class="ag-ph">'+(sub?'<p class="small">'+esc(sub)+'</p>':'')+'<h3>'+esc(title(n))+'</h3>'+chip(n)+(n.who?' <span class="small">'+esc(n.who)+'</span>':'')+
       '<button type="button" class="ag-x" aria-label="Close">&times;</button></div>';
     if(n.notes&&n.notes.length) h+='<ul class="ag-notes">'+n.notes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>';
-    if(n.kind==='pick'&&n.pick) h+='<p class="small">Take '+esc(n.pick.take)+' of the line-up, picked by '+esc(n.pick.by)+(n.pick.date?' on '+esc(n.pick.date):'')+'.</p>';
+    if(n.kind==='pick'&&n.pick&&n.pick.yours) h+='<p class="small">You picked take '+esc(n.pick.take)+(n.pick.date?' on '+esc(n.pick.date):'')+'.</p>';
     var takes=n.kind==='style'?[]:(n.takes||[]);
     if(n.kind!=='style'&&n.kind!=='size'&&n.kind!=='look') h+='<h4>'+(n.kind==='pick'?'The picked take':'Takes <span class="cnt">'+takes.length+'</span>')+'</h4>'+(takes.length?'<ul class="ag-takes">'+takes.map(function(t){return takeHtml(t,n);}).join('')+'</ul>':'<p class="small jna">None yet.</p>');
-    if(n.verdict) h+='<h4>Verdict</h4><p><b>'+esc(n.verdict.verdict)+'</b>'+(n.verdict.by?' by '+esc(n.verdict.by):'')+(n.verdict.date?', '+esc(n.verdict.date):'')+'</p>'+(n.verdict.note?'<p class="small">'+esc(n.verdict.note)+'</p>':'');
+    if(n.verdict) h+='<h4>Verdict</h4><p><b>'+esc(n.verdict.verdict)+'</b> on take '+esc(n.verdict.take)+(n.verdict.by?' by '+esc(n.verdict.by):'')+(n.verdict.date?', '+esc(n.verdict.date):'')+'</p>'+(n.verdict.note?'<p class="small">'+esc(n.verdict.note)+'</p>':'');
     else if(n.kind==='size'||n.kind==='look') h+='<h4>Verdict</h4><p class="small jna">No verdict recorded.</p>';
     if(n.card){
       var c=n.card;
@@ -76,17 +88,19 @@ window.kmAssets = (function(){
     return h+'<div class="ag-later" data-later="make-takes"></div>';
   }
   function famBtn(f){
-    var c=f.counts||{}, passed=c.passed||0, wait=c.waiting||0;
-    return '<button type="button" data-fam="'+esc(f.id)+'" aria-pressed="'+(f.id===fam)+'">'+esc(f.name)+' <span class="cnt">'+f.nodes.length+'</span>'+(wait?' <span class="st ink-ember sh-half">'+wait+' waiting for Steven</span>':'')+'</button>';
+    return '<button type="button" data-fam="'+esc(f.id)+'" aria-pressed="'+(f.id===fam)+'">'+esc(f.name)+' <span class="ag-ig">'+f.in_game+' of '+f.objects+' in the game</span>'+(f.for_you?' <span class="st ink-ember sh-half">'+f.for_you+' for you</span>':'')+'</button>';
   }
+  function trayHtml(){ var nw=(D&&D.new)||[]; if(!nw.length) return '';
+    return '<div class="ag-tray"><p class="small"><b>New, not sorted yet</b> <span class="cnt">'+nw.length+'</span></p><ul>'+nw.map(function(x){
+      return '<li><a href="'+pic(x.picture)+'" target="_blank" rel="noopener"><img loading="lazy" alt="'+esc(x.name)+'" src="'+pic(x.picture)+'"></a><span class="small">'+esc(x.name)+'</span></li>'; }).join('')+'</ul></div>'; }
   function legend(){ return '<p class="ag-legend small">'+Object.keys(INK).map(function(s){ var k=INK[s]; return '<span class="st '+k[0]+' '+k[1]+'">'+esc((D.states||{})[s]||s)+'</span>'; }).join(' ')+'</p>'; }
   function cur(){ var f=null; (D.families||[]).forEach(function(x){ if(x.id===fam) f=x; }); return f; }
   function node(id){ var f=cur(), n=null; if(f) f.nodes.forEach(function(x){ if(x.id===id) n=x; }); return n; }
   function apply(){ var p=el.querySelector('.ag-plane'); if(p&&view) p.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.k+')'; var z=el.querySelector('.ag-zoom'); if(z&&view) z.textContent=Math.round(view.k*100)+'%'; }
   // first view: readable (never below 65%), from the left, the viewport as tall as the graph needs; "Fit": all of it
   function start(){ var vp=el.querySelector('.ag-vp'), p=el.querySelector('.ag-plane'); if(!vp||!p) return; var w=vp.clientWidth, pw=p.offsetWidth, ph=p.offsetHeight;
-    var k=Math.max(.65, Math.min(1, w/pw)); vp.style.height=Math.max(260, Math.min(innerHeight*.72, ph*k+56))+'px';
-    var h=vp.clientHeight; view={k:k, x:pw*k<w?(w-pw*k)/2:4, y:Math.max(4,(h-ph*k)/2)}; apply(); }
+    var k=Math.max(.6, Math.min(1, w/pw)); vp.style.height=Math.max(240, Math.min(innerHeight*.78, ph*k+16))+'px';
+    var h=vp.clientHeight; view={k:k, x:pw*k<w?(w-pw*k)/2:2, y:Math.max(2,(h-ph*k)/2)}; apply(); }
   function fit(){ var vp=el.querySelector('.ag-vp'), p=el.querySelector('.ag-plane'); if(!vp||!p) return; var w=vp.clientWidth, h=vp.clientHeight, pw=p.offsetWidth, ph=p.offsetHeight;
     var k=Math.min(1, w/pw, h/ph); view={k:k, x:Math.max(0,(w-pw*k)/2), y:Math.max(0,(h-ph*k)/2)}; apply(); }
   function zoom(f, cx, cy){ var vp=el.querySelector('.ag-vp'); if(!vp||!view) return; var r=vp.getBoundingClientRect(); cx=cx==null?r.width/2:cx; cy=cy==null?r.height/2:cy;
@@ -100,9 +114,9 @@ window.kmAssets = (function(){
     if(!cur()) fam=fs[0].id;
     var f=cur(), g=graphHtml(f), s=D.sources||{};
     el.innerHTML='<div class="filters ag-fams" role="group" aria-label="Families">'+fs.map(famBtn).join('')+'</div>'+
-      '<p class="small ag-src">From the prompts report (saved '+when(s.prompts&&s.prompts.saved)+') and '+(s.links&&s.links.missing?'<b>no picture links file yet</b>: takes, picks and verdicts are not recorded, so the steps show as not started':'the picture links (saved '+when(s.links&&s.links.saved)+')')+'. A picture is "made"; a pass needs a recorded verdict.</p>'+
-      '<p class="small ag-how">Drag to move, Ctrl + wheel to zoom, click a box for its pictures and prompt.</p><div class="ag-wrap"><div class="ag-vp" tabindex="0" aria-label="'+esc(f.name)+' graph: drag or arrow keys to move, Ctrl and the wheel or + and - to zoom">'+g.html+
-      '<div class="ag-tools"><button type="button" class="kbtn" data-z="out" aria-label="Zoom out">&minus;</button><span class="ag-zoom small"></span><button type="button" class="kbtn" data-z="in" aria-label="Zoom in">+</button><button type="button" class="kbtn" data-z="fit">Fit</button></div></div>'+
+      '<p class="small ag-src">From the prompts report (saved '+when(s.prompts&&s.prompts.saved)+') and '+(s.links&&s.links.missing?'<b>no picture links file yet</b>: takes, picks and verdicts are not recorded, so the steps show as not started':'the picture links (saved '+when(s.links&&s.links.saved)+')')+'. A picture is "made"; a pass needs a recorded verdict or your own pick.</p>'+
+      trayHtml()+'<div class="ag-bar"><p class="small ag-how">Drag to move, Ctrl + wheel to zoom, click a box for its pictures and prompt.</p><div class="ag-tools"><button type="button" class="kbtn" data-z="out" aria-label="Zoom out">&minus;</button><span class="ag-zoom small"></span><button type="button" class="kbtn" data-z="in" aria-label="Zoom in">+</button><button type="button" class="kbtn" data-z="fit">Fit</button></div></div><div class="ag-wrap"><div class="ag-vp" tabindex="0" aria-label="'+esc(f.name)+' graph: drag or arrow keys to move, Ctrl and the wheel or + and - to zoom">'+g.html+
+      '</div>'+
       '<aside class="ag-panel" aria-live="polite">'+panelHtml(sel&&node(sel))+'</aside></div>'+legend()+problems();
     if(keep&&view){ var vp=el.querySelector('.ag-vp'); if(vp&&view.h) vp.style.height=view.h; apply(); } else start();
     var v=el.querySelector('.ag-vp'); if(v&&view) view.h=v.style.height;

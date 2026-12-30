@@ -21,6 +21,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -34,8 +35,8 @@ STATES = {
     "ready": "Ready",                       # style pictures: every picture to attach is there (an input, not a check)
     "making": "Being made",
     "made": "Made, not checked",
-    "waiting": "Waiting for Steven",
-    "checking": "Being checked",
+    "waiting": "Waiting for you",
+    "checking": "Waiting for a check",     # its input is there and no verdict is recorded (nobody records "checking")
     "passed": "Passed",
     "failed": "Failed",
     "unknown": "Unknown",
@@ -52,7 +53,21 @@ STEPS = [  # column, kind, label
     ("placed", "Placed in the world"),
 ]
 CHECK_OWNER = {"size": "Theo", "look": "Astrid"}
-STEP_OWNER = {"lineup": "Steven", "pick": "Steven", "sheet": "Steven", "model": "TRELLIS.2, not set up yet"}
+STEP_OWNER = {"lineup": "You", "pick": "You", "sheet": "You", "model": "TRELLIS.2, not set up yet"}
+# the short words a box shows (the panel shows the full state); the page speaks to Steven
+SHORT = {"not-started": "Not started", "ready": "Ready", "making": "Being made", "made": "Made", "waiting": "For you",
+         "checking": "To check", "passed": "Passed", "failed": "Failed", "unknown": "Unknown"}
+NEW_FOLDERS = ("Props/explored", "Structures/explored")   # where Steven saves new pictures (the prompts report)
+
+
+def new_since() -> float:
+    """New, not sorted yet: pictures saved after this time (coordinator 2026-12-30: 16:00 that day)."""
+    env = os.environ.get("KINDLING_ASSET_NEW_SINCE") or "2026-12-30T16:00:00"
+    try:
+        d = datetime.fromisoformat(env)
+        return (d if d.tzinfo else d.astimezone()).timestamp()
+    except ValueError:
+        return 0.0
 VERDICTS = {"pass": "passed", "passed": "passed", "fail": "failed", "failed": "failed"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 FAMILY_NAMES = {"path": "Beach and path", "houses": "Houses", "house-parts": "House parts", "square": "Square",
@@ -151,10 +166,21 @@ def _find(name: str, root: Path, cache: dict) -> Path | None:
 
 
 def _pic(rel: str, root: Path) -> dict:
-    f = (root / rel).resolve() if rel else None
-    ok = bool(f) and f.is_file() and _inside(f, root)
+    try:
+        f = (root / rel).resolve() if rel else None
+        ok = bool(f) and _inside(f, root) and f.is_file()
+    except (OSError, ValueError):
+        f, ok = None, False
     return {"picture": rel, "exists": ok, "image": ok and f.suffix.lower() in IMAGE_EXT,
             "name": Path(rel).name if rel else ""}
+
+
+def _rel(f: Path | None, root: Path, asked: str) -> str:
+    """A found picture as a path under World; a name that resolves outside World is not a picture of ours."""
+    try:
+        return f.resolve().relative_to(root.resolve()).as_posix() if f else asked
+    except ValueError:
+        return asked
 
 
 def _inside(f: Path, root: Path) -> bool:
@@ -178,6 +204,8 @@ def read_card(rel: str) -> dict:
     """A size card: from the game checkout if it is there, else from git at card_ref(), read only."""
     if not rel:
         return {"error": "no size card named"}
+    if ".." in Path(rel).parts or Path(rel).is_absolute() or not rel.endswith(".sheet.json"):
+        return {"error": f"not a size card path ({rel})"}
     f = GAME / rel
     src, text = None, None
     try:
@@ -240,14 +268,17 @@ def _families(pr: dict, links: dict, problems: list) -> list:
             if not fid:
                 problems.append("a family in the picture links has no id; left out"); continue
             objs = []
-            for o in f.get("objects") or []:
+            if not isinstance(f.get("objects") or [], list):
+                problems.append(f"{fid}: \"objects\" is not a list; no objects shown")
+            for o in (f.get("objects") if isinstance(f.get("objects"), list) else []):
                 if not isinstance(o, dict) or not _t(o.get("id")):
                     problems.append(f"{fid}: an object with no id; left out"); continue
                 oid = _t(o["id"])
                 objs.append({"id": oid, "name": _t(o.get("name")) or oid, "sheet": _t(o.get("sheet")) or f"sheet-{oid}",
                              "card": _t(o.get("card"))})
             fams.append({"id": fid, "name": _t(f.get("name")) or FAMILY_NAMES.get(fid, fid), "lineup": lineup,
-                         "style": [_t(x) for x in f.get("style") or [] if _t(x)] or None, "objects": objs})
+                         "style": [_t(x) for x in (f["style"] if isinstance(f.get("style"), list) else [f.get("style")]) if _t(x)] or None,
+                         "objects": objs})
         return fams
     for lineup in pr.get("lineups", {}):
         fid = lineup[len("lineup-"):] if lineup.startswith("lineup-") else lineup
@@ -262,12 +293,29 @@ def _rows(rows: list, node: str) -> list:
     return [r for r in rows if _t(r.get("node")) == node]
 
 
+def _is_steven(r: dict) -> bool:
+    return _t(r.get("by")).lower() == "steven"
+
+
+def _winner(rows: list, problems: list, what: str):
+    """The row that counts: Steven's latest (only with his own words in "note") beats anyone else's; else the latest
+    row. A row that says Steven without his words is not counted as his (coordinator 2026-12-30)."""
+    for r in rows:
+        if _is_steven(r) and not _t(r.get("note")):
+            problems.append(f"{what}: a row says Steven but has none of his words in \"note\"; not counted")
+    his = [r for r in rows if _is_steven(r) and _t(r.get("note"))]
+    others = [r for r in rows if not _is_steven(r)]
+    return (his or others or [None])[-1]
+
+
 def _takes(links: dict, node: str, root: Path) -> list:
     out = []
     for i, r in enumerate(_rows(links["pictures"], node)):
         t = r.get("take")
+        src = r.get("from") if isinstance(r.get("from"), dict) else None
         out.append(dict(_pic(_t(r.get("picture")), root), take=t if isinstance(t, int) else i + 1,
-                        by=_t(r.get("by")), date=_t(r.get("date")), note=_t(r.get("note"))))
+                        by=_t(r.get("by")), date=_t(r.get("date")), note=_t(r.get("note")),
+                        made_from={"node": _t(src.get("node")), "take": src.get("take")} if src else None))
     return out
 
 
@@ -276,9 +324,11 @@ def _latest(rows: list):
 
 
 def _make_state(node: dict, links: dict) -> None:
-    """A make step (line-up, sheet, model, clean-up): its takes decide; a picture is "made", never a pass."""
+    """A make step (line-up, sheet, model, clean-up, placed): its takes decide; a picture is "made", never a pass.
+    The current take is the latest one there (a pick on the step, where there is one, is applied later)."""
     takes = node["takes"]
     there = [t for t in takes if t["exists"]]
+    node["current"] = there[-1]["take"] if there else None
     if takes and not there:
         node["state"] = "unknown"
         node["notes"].append("every picture listed for this step is missing on disk")
@@ -294,55 +344,99 @@ def _make_state(node: dict, links: dict) -> None:
 
 
 def _pick_state(node: dict, lineup: dict, links: dict, problems: list) -> None:
-    pk = _latest(_rows(links["picks"], lineup["id"]))
+    """The picked line-up: only Steven's own pick is a pick; anyone else's is a suggestion waiting for him. The line-up
+    itself stays "made": one decision, counted once (coordinator 2026-12-30)."""
+    pk = _winner(_rows(links["picks"], lineup["id"]), problems, f"{lineup['id']} pick")
     takes = {t["take"]: t for t in lineup["takes"]}
+    node["who"] = "You"
     if not pk:
-        node["state"] = "waiting" if any(t["exists"] for t in lineup["takes"]) else "not-started"
-        if node["state"] == "waiting":
-            node["notes"].append("no take picked yet")
-            lineup["state"], lineup["who"] = "waiting", "Steven"
-            lineup["notes"].append("Steven picks one of the takes")
+        if any(t["exists"] for t in lineup["takes"]):
+            node["state"] = "waiting"
+            node["notes"].append("Pick one of the takes.")
+        else:
+            node["state"] = "not-started"
         return
     take, by = pk.get("take"), _t(pk.get("by"))
     t = takes.get(take)
-    node["pick"] = {"take": take, "by": by, "date": _t(pk.get("date")), "note": _t(pk.get("note"))}
+    node["pick"] = {"take": take, "by": by, "date": _t(pk.get("date")), "note": _t(pk.get("note")), "yours": _is_steven(pk)}
     if t is None or not t["exists"]:
         node["state"] = "unknown"
-        node["notes"].append(f"the pick names take {take}, which is not a picture on disk")
+        node["notes"].append(f"The pick names take {take}, which is not a picture on disk.")
         problems.append(f"{lineup['id']}: the pick names take {take}, which is not there")
         return
     node["takes"] = [t]
-    if by.lower() == "steven":
-        node["state"], node["who"] = "passed", "Steven"
+    lineup["current"] = take
+    if _is_steven(pk):
+        node["state"] = "passed"
     else:
-        node["state"], node["who"] = "waiting", "Steven"
-        node["notes"].append(f"{by or 'someone'}'s pick; Steven hasn't confirmed it")
-    lineup_state = node["state"]
-    if lineup["state"] == "made":
-        lineup["state"] = "passed" if lineup_state == "passed" else "waiting"
+        node["state"] = "waiting"
+        node["notes"].append(f"Picked by the {by or 'someone'}, not confirmed by you." if by.lower() == "coordinator"
+                             else f"Picked by {by or 'someone'}, not confirmed by you.")
 
 
-def _check_state(node: dict, made: dict, links: dict, check: str, problems: list) -> None:
+def _sheet_pick(sheet: dict, links: dict, problems: list) -> None:
+    """A sheet with more than one take: a pick on it makes that take the current one (else the latest take)."""
+    pk = _winner(_rows(links["picks"], sheet["id"]), problems, f"{sheet['id']} pick")
+    if pk and any(t["take"] == pk.get("take") and t["exists"] for t in sheet["takes"]):
+        sheet["current"] = pk.get("take")
+        sheet["pick"] = {"take": pk.get("take"), "by": _t(pk.get("by")), "date": _t(pk.get("date")),
+                         "note": _t(pk.get("note")), "yours": _is_steven(pk)}
+    elif pk:
+        problems.append(f"{sheet['id']}: the pick names take {pk.get('take')}, which is not there")
+
+
+def _check_state(node: dict, made: dict, links: dict, check: str, problems: list, after: dict | None = None) -> None:
+    """A check (size by Theo, look by Astrid): only a verdict row on the sheet's CURRENT take counts. A verdict on an
+    older take does not pass a new one; a verdict that names no take is unknown (coordinator 2026-12-30)."""
     rows = [r for r in _rows(links["verdicts"], made["id"]) if _t(r.get("check")).lower() == check]
-    v = _latest(rows)
+    untaken = [r for r in rows if not isinstance(r.get("take"), int)]
+    for _ in untaken:
+        problems.append(f"{made['id']} {check} check: a verdict names no take; it counts for none")
+    cur = made.get("current")
+    v = _winner([r for r in rows if isinstance(r.get("take"), int) and r.get("take") == cur], problems,
+                f"{made['id']} {check} check") if cur is not None else None
     if v:
         st = VERDICTS.get(_t(v.get("verdict")).lower())
         node["verdict"] = {"verdict": _t(v.get("verdict")), "by": _t(v.get("by")), "date": _t(v.get("date")),
-                           "note": _t(v.get("note"))}
-        node["who"] = _t(v.get("by")) or node["who"]
+                           "note": _t(v.get("note")), "take": v.get("take")}
+        node["who"] = "You" if _is_steven(v) else (_t(v.get("by")) or node["who"])
         if st:
             node["state"] = st
         else:
             node["state"] = "unknown"
-            node["notes"].append(f"the verdict \"{_t(v.get('verdict'))}\" is neither pass nor fail")
+            node["notes"].append(f"The verdict \"{_t(v.get('verdict'))}\" is neither pass nor fail.")
             problems.append(f"{made['id']} {check} check: verdict \"{_t(v.get('verdict'))}\" is neither pass nor fail")
-    elif made["state"] in ("made",):
+        return
+    older = sorted({r["take"] for r in rows if isinstance(r.get("take"), int) and r["take"] != cur})
+    if untaken and not older:
+        node["state"] = "unknown"
+        node["notes"].append("A verdict is recorded without saying which take it is for.")
+    elif made["state"] == "made" and after is not None and after["state"] != "passed":
+        node["state"] = "not-started"
+        node["notes"].append(f"Comes after the {after['step'].lower()}, which hasn't passed yet.")
+    elif made["state"] == "made":
         node["state"] = "checking"
+        if older:
+            node["notes"].append(f"Verdicts are recorded for take {', '.join(map(str, older))} only; the current take is {cur}.")
     elif made["state"] == "unknown":
         node["state"] = "unknown"
-        node["notes"].append("what it would check is unknown")
+        node["notes"].append("What it would check is unknown.")
     else:
         node["state"] = "not-started"
+
+
+def _from_state(node: dict, source: dict) -> None:
+    """A 3D model, clean-up or placement names what it was made from (step and take): a newer source marks it."""
+    cur = node.get("current")
+    t = next((x for x in node["takes"] if x["take"] == cur), None)
+    if not t:
+        return
+    mf = t.get("made_from")
+    if not mf:
+        node["notes"].append(f"It doesn't say which {source['step'].lower()} it was made from.")
+    elif mf["node"] != source["id"] or mf["take"] != source.get("current"):
+        node["stale"] = True
+        node["notes"].append(f"Made from an older {source['step'].lower()} (take {mf['take']}; it is now take {source.get('current')}).")
 
 
 def _node(nid: str, kind: str, family: str, label: str, obj: str | None = None) -> dict:
@@ -351,13 +445,53 @@ def _node(nid: str, kind: str, family: str, label: str, obj: str | None = None) 
             "attach": [], "prompt": "", "card": None, "verdict": None, "pick": None}
 
 
+_LAST_GOOD: dict = {}
+
+
+def prompts_now() -> dict:
+    """The report, read at every load; if it can't be read or holds no line-ups, the last good list with a note."""
+    pr = read_prompts()
+    if not pr.get("error") and pr["lineups"]:
+        _LAST_GOOD.clear(); _LAST_GOOD.update(pr)
+        return pr
+    why = pr.get("error") or "the prompts report lists no line-ups just now"
+    if _LAST_GOOD:
+        return dict(_LAST_GOOD, error=None, stale=f"{why}; showing the list from the report as saved {_LAST_GOOD.get('saved')}")
+    return pr
+
+
+def tray(links: dict, root: Path) -> list:
+    """Pictures in Props/explored and Structures/explored that no row names and that are newer than new_since():
+    Steven saves them under Gemini's names and expects to see them (coordinator 2026-12-30)."""
+    named = {_t(r.get("picture")) for k in ("pictures",) for r in links.get(k, [])}
+    since, out = new_since(), []
+    for d in NEW_FOLDERS:
+        folder = root / d
+        try:
+            files = [f for f in folder.iterdir() if f.is_file() and f.suffix.lower() in IMAGE_EXT]
+        except OSError:
+            continue
+        for f in files:
+            rel = f"{d}/{f.name}"
+            try:
+                mt = f.stat().st_mtime
+            except OSError:
+                continue
+            if rel not in named and mt > since:
+                out.append({"picture": rel, "name": f.name, "saved": datetime.fromtimestamp(mt).astimezone().isoformat(timespec="seconds"), "_t": mt})
+    out.sort(key=lambda x: -x.pop("_t"))
+    return out
+
+
 def graph(pr: dict | None = None, links: dict | None = None) -> dict:
-    pr = pr if pr is not None else read_prompts()
+    pr = pr if pr is not None else prompts_now()
     links = links if links is not None else read_links()
     root = world()
     problems, cache = [], {}
     if pr.get("error"):
         problems.append(pr["error"])
+    if pr.get("stale"):
+        problems.append(pr["stale"])
     if links.get("error"):
         problems.append(links["error"])
     known_nodes = set()
@@ -370,11 +504,10 @@ def graph(pr: dict | None = None, links: dict | None = None) -> dict:
         names = fam["style"] or (lrep or {}).get("attach") or []
         for n in names:
             f = _find(n, root, cache)
-            rel = f.resolve().relative_to(root.resolve()).as_posix() if f else n
-            style["attach"].append(dict(_pic(rel, root), asked=n))
+            style["attach"].append(dict(_pic(_rel(f, root, n), root), asked=n))
         style["prompt"] = (pr.get("lineup_prompt") or "").replace("[FAMILY]", (lrep or {}).get("family_text") or "[FAMILY]")
         if not lrep:
-            style["notes"].append(f"{lu} is not in the prompts report")
+            style["notes"].append(f"{lu} is not in the prompts report.")
         miss = [a["asked"] for a in style["attach"] if not a["exists"]]
         if not style["attach"]:
             style["state"] = "unknown"; style["notes"].append("no pictures to attach are named")
@@ -403,26 +536,28 @@ def graph(pr: dict | None = None, links: dict | None = None) -> dict:
                                     "image": bool(pick["takes"] and pick["takes"][0]["image"])}]
                 for n in srep["attach"][1:]:
                     f = _find(n, root, cache)
-                    rel = f.resolve().relative_to(root.resolve()).as_posix() if f else n
-                    sheet["attach"].append(dict(_pic(rel, root), asked=n))
+                    sheet["attach"].append(dict(_pic(_rel(f, root, n), root), asked=n))
             else:
                 sheet["notes"].append("no sheet prompt in the report yet")
             _make_state(sheet, links)
+            _sheet_pick(sheet, links, problems)
             if o["card"]:
                 sheet["card"] = read_card(o["card"])
             size = _node(f"size-{oid}", "size", fid, "Size check", oid)
             size["card"] = sheet["card"]
             _check_state(size, sheet, links, "size", problems)
             look = _node(f"look-{oid}", "look", fid, "Look check", oid)
-            _check_state(look, sheet, links, "look", problems)
+            _check_state(look, sheet, links, "look", problems, after=size)
             model = _node(f"model-{oid}", "model", fid, "3D model", oid)
-            model["takes"] = _takes(links, f"model-{oid}", root); _make_state(model, links)
+            model["takes"] = _takes(links, f"model-{oid}", root); _make_state(model, links); _from_state(model, sheet)
             clean = _node(f"clean-{oid}", "clean", fid, "Clean-up, textures, collider", oid)
-            clean["takes"] = _takes(links, f"clean-{oid}", root); _make_state(clean, links)
+            clean["takes"] = _takes(links, f"clean-{oid}", root); _make_state(clean, links); _from_state(clean, model)
             placed = _node(f"placed-{oid}", "placed", fid, "Placed in the world", oid)
-            placed["takes"] = _takes(links, f"placed-{oid}", root); _make_state(placed, links)
+            placed["takes"] = _takes(links, f"placed-{oid}", root); _make_state(placed, links); _from_state(placed, clean)
             if placed["state"] == "not-started" and clean["state"] not in ("not-started",):
-                placed["state"] = "unknown"; placed["notes"].append("the dashboard doesn't read the game's scenes yet")
+                placed["state"] = "unknown"; placed["notes"].append("The dashboard doesn't read the game's scenes yet.")
+            elif placed["state"] == "made":
+                placed["state"] = "passed"                     # a recorded placement is the object in the game
             for n in (sheet, size, look, model, clean, placed):
                 n["object_name"] = o["name"]
             nodes += [sheet, size, look, model, clean, placed]
@@ -432,36 +567,54 @@ def graph(pr: dict | None = None, links: dict | None = None) -> dict:
         known_nodes |= {n["id"] for n in nodes}
         for n in nodes:
             n["state_label"] = STATES[n["state"]]
+            n["short"] = "Your pick" if n["kind"] == "pick" and n["state"] == "waiting" else SHORT[n["state"]]
         counts = {}
         for n in nodes:
             counts[n["state"]] = counts.get(n["state"], 0) + 1
         families.append({"id": fid, "name": fam["name"], "lineup": lu, "objects": len(fam["objects"]), "nodes": nodes,
-                         "edges": [{"from": a, "to": b} for a, b in edges], "counts": counts})
+                         "edges": [{"from": a, "to": b} for a, b in edges], "counts": counts,
+                         "for_you": counts.get("waiting", 0),
+                         "in_game": sum(1 for n in nodes if n["kind"] == "placed" and n["state"] == "passed")})
     for k in ("pictures", "picks", "verdicts", "making"):
         for r in links.get(k, []):
             node = _t(r.get("node"))
             if node and node not in known_nodes:
                 problems.append(f"the picture links name a step that isn't in any graph: \"{node}\" ({k})")
-    return {"ok": True, "families": families, "states": STATES, "steps": [{"kind": k, "label": l} for k, l in STEPS],
+    return {"ok": True, "families": families, "states": STATES, "new": tray(links, root), "steps": [{"kind": k, "label": l} for k, l in STEPS],
             "problems": problems, "world": str(root),
             "sources": {"prompts": {"path": pr.get("path"), "saved": pr.get("saved")},
                         "links": {"path": links.get("path"), "saved": links.get("saved"), "missing": bool(links.get("missing"))},
                         "cards": {"repo": str(card_repo()), "ref": card_ref()}}}
 
 
+_LISTED: dict = {"at": 0.0, "key": None, "set": set()}
+
+
+def _listed(root: Path) -> set:
+    """The pictures the graph lists, kept 10 s (each request used to rebuild the whole graph: Tor 2026-12-30)."""
+    key = (str(root), _saved(links_path()), _saved(prompts_path()))
+    if _LISTED["key"] != key or time.time() - _LISTED["at"] > 10:
+        out = set()
+        for fam in graph()["families"]:
+            for n in fam["nodes"]:
+                for x in n["takes"] + n["attach"]:
+                    if x.get("exists") and x.get("image"):
+                        out.add((root / x["picture"]).resolve())
+        _LISTED.update(at=time.time(), key=key, set=out)
+    return _LISTED["set"]
+
+
 def picture_file(rel: str) -> Path:
-    """Only a picture the graph lists (a take or a picture to attach), under World, an image; PermissionError else."""
+    """A picture the graph lists (a take or a picture to attach), or an image file directly in Props/explored or
+    Structures/explored (the tray); resolved, it must stay inside World (or that folder); PermissionError else."""
     root = world()
-    g = graph()
-    listed = set()
-    for fam in g["families"]:
-        for n in fam["nodes"]:
-            for x in n["takes"] + n["attach"]:
-                if x.get("exists") and x.get("image"):
-                    listed.add(x["picture"])
-    if rel not in listed:
+    if not rel or "\\" in rel or "\x00" in rel:
         raise PermissionError("not a picture the asset graph lists")
     f = (root / rel).resolve()
-    if not _inside(f, root) or f.suffix.lower() not in IMAGE_EXT or not f.is_file():
+    if f.suffix.lower() not in IMAGE_EXT or not f.is_file() or not _inside(f, root):
         raise PermissionError("not a picture under Production/World")
+    if any(f.parent == (root / d).resolve() for d in NEW_FOLDERS):
+        return f
+    if f not in _listed(root):
+        raise PermissionError("not a picture the asset graph lists")
     return f

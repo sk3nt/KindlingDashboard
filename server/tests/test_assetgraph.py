@@ -53,6 +53,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("KINDLING_ASSET_PROMPTS", str(rep))
     monkeypatch.setenv("KINDLING_ASSET_PICTURES", str(tmp_path / "asset-pictures.json"))
     monkeypatch.setenv("KINDLING_ASSET_CARD_REPO", str(tmp_path / "no-repo"))
+    monkeypatch.setenv("KINDLING_ASSET_NEW_SINCE", "2099-01-01T00:00:00")
+    assetgraph._LAST_GOOD.clear(); assetgraph._LISTED.update(at=0.0, key=None, set=set())
     return tmp_path
 
 
@@ -93,29 +95,36 @@ def test_without_a_links_file_the_report_gives_the_graphs_and_nothing_is_started
     assert "two things on a path" in _n(g, "style-path")["prompt"]
 
 
-def test_two_takes_wait_for_steven_until_he_picks_and_another_pick_is_only_a_pick(world):
+def test_two_takes_are_made_and_only_the_pick_waits_for_steven(world):
     _links(world, _two_takes())
     g = assetgraph.graph()
     lu, pk = _n(g, "lineup-path"), _n(g, "pick-path")
     assert [t["take"] for t in lu["takes"]] == [1, 2] and all(t["exists"] for t in lu["takes"])
-    assert lu["state"] == "waiting" and pk["state"] == "waiting" and pk["pick"] is None
+    assert lu["state"] == "made" and pk["state"] == "waiting" and pk["pick"] is None and pk["short"] == "Your pick"
+    assert _fam(g)["for_you"] == 1                                                     # one decision, counted once
     _links(world, _two_takes(picks=[{"node": "lineup-path", "take": 2, "by": "coordinator", "date": "2026-12-30"}]))
     g = assetgraph.graph()
     pk = _n(g, "pick-path")
-    assert pk["state"] == "waiting" and pk["pick"]["by"] == "coordinator" and [t["take"] for t in pk["takes"]] == [2]
-    assert any("coordinator's pick" in x for x in pk["notes"])
+    assert pk["state"] == "waiting" and pk["pick"]["by"] == "coordinator" and not pk["pick"]["yours"]
+    assert [t["take"] for t in pk["takes"]] == [2] and "Picked by the coordinator, not confirmed by you." in pk["notes"]
     assert _n(g, "sheet-log")["attach"][0]["picture"] == "Props/explored/Gemini_Generated_Image (1).jpeg"
-    _links(world, _two_takes(picks=[{"node": "lineup-path", "take": 2, "by": "coordinator"}, {"node": "lineup-path", "take": 1, "by": "Steven"}]))
+    # Steven's own pick (with his words) beats anyone else's, even an older row against a newer one
+    _links(world, _two_takes(picks=[{"node": "lineup-path", "take": 1, "by": "Steven", "note": "the first one"},
+                                    {"node": "lineup-path", "take": 2, "by": "coordinator"}]))
     g = assetgraph.graph()
-    assert _n(g, "pick-path")["state"] == "passed" and _n(g, "lineup-path")["state"] == "passed"
-    assert [t["take"] for t in _n(g, "pick-path")["takes"]] == [1]                     # the latest row wins
+    assert _n(g, "pick-path")["state"] == "passed" and [t["take"] for t in _n(g, "pick-path")["takes"]] == [1]
+    assert _fam(g)["for_you"] == 0
+    # "Steven" without his words is not counted as his
+    _links(world, _two_takes(picks=[{"node": "lineup-path", "take": 1, "by": "Steven"}]))
+    g = assetgraph.graph()
+    assert _n(g, "pick-path")["state"] == "waiting" and any("none of his words" in p for p in g["problems"])
 
 
 def test_a_missing_picture_is_never_made_and_all_missing_is_unknown(world):
     _links(world, {"pictures": [{"node": "lineup-path", "picture": "Props/explored/gone.jpeg", "take": 1},
                                 {"node": "lineup-path", "picture": "Props/explored/Gemini_Generated_Image.jpeg", "take": 2},
                                 {"node": "sheet-log", "picture": "Props/explored/also-gone.png", "take": 1}],
-                   "picks": [{"node": "lineup-path", "take": 1, "by": "Steven"}]})
+                   "picks": [{"node": "lineup-path", "take": 1, "by": "Steven", "note": "this one"}]})
     g = assetgraph.graph()
     lu = _n(g, "lineup-path")
     assert [t["exists"] for t in lu["takes"]] == [False, True] and any("1 of 2" in x for x in lu["notes"])
@@ -127,36 +136,96 @@ def test_a_missing_picture_is_never_made_and_all_missing_is_unknown(world):
     assert _n(g, "style-path")["state"] == "unknown" and any("gate.jpg" in x for x in _n(g, "style-path")["notes"])
 
 
+SHEET1 = {"node": "sheet-log", "picture": "Props/explored/sheet-log-a.png", "take": 1}
+
+
 def test_a_sheet_is_made_not_passed_until_a_verdict_and_an_odd_verdict_is_unknown(world):
-    _links(world, _two_takes(pictures=_two_takes()["pictures"] + [{"node": "sheet-log", "picture": "Props/explored/sheet-log-a.png", "take": 1}]))
+    _links(world, _two_takes(pictures=_two_takes()["pictures"] + [SHEET1]))
     g = assetgraph.graph()
     assert _n(g, "sheet-log")["state"] == "made" and _n(g, "size-log")["state"] == "checking"
+    assert _n(g, "look-log")["state"] == "not-started"                                 # the look check comes after size
     assert _n(g, "size-log")["who"] == "Theo" and _n(g, "look-log")["who"] == "Astrid"
     assert _n(g, "size-log")["card"] is None                                           # no card named: no size shown
-    d = _two_takes(pictures=_two_takes()["pictures"] + [{"node": "sheet-log", "picture": "Props/explored/sheet-log-a.png"}],
-                   verdicts=[{"node": "sheet-log", "check": "size", "verdict": "maybe", "by": "Theo"},
-                             {"node": "sheet-nothing", "check": "size", "verdict": "pass"}])
-    _links(world, d)
+    _links(world, _two_takes(pictures=_two_takes()["pictures"] + [SHEET1],
+                             verdicts=[{"node": "sheet-log", "check": "size", "take": 1, "verdict": "maybe", "by": "Theo"},
+                                       {"node": "sheet-nothing", "check": "size", "take": 1, "verdict": "pass"}]))
     g = assetgraph.graph()
     assert _n(g, "size-log")["state"] == "unknown" and _n(g, "size-log")["state_label"] == "Unknown"
     assert any("maybe" in p for p in g["problems"]) and any("sheet-nothing" in p for p in g["problems"])
 
 
+def test_a_verdict_counts_only_for_its_take_and_one_without_a_take_is_unknown(world):
+    sheet2 = {"node": "sheet-log", "picture": "Props/explored/sheet-log-b.png", "take": 2}
+    (world / "World" / "Props" / "explored" / "sheet-log-b.png").write_bytes(JPEG)
+    _links(world, {"pictures": [SHEET1], "verdicts": [{"node": "sheet-log", "check": "size", "verdict": "pass", "by": "Theo"}]})
+    g = assetgraph.graph()
+    assert _n(g, "size-log")["state"] == "unknown" and any("names no take" in p for p in g["problems"])
+    _links(world, {"pictures": [SHEET1, sheet2], "verdicts": [{"node": "sheet-log", "check": "size", "take": 1, "verdict": "pass", "by": "Theo"}]})
+    g = assetgraph.graph()
+    assert _n(g, "sheet-log")["current"] == 2
+    assert _n(g, "size-log")["state"] == "checking" and any("take 1 only" in x for x in _n(g, "size-log")["notes"])
+    # a pick on the sheet makes take 1 current again, and its pass counts
+    _links(world, {"pictures": [SHEET1, sheet2], "picks": [{"node": "sheet-log", "take": 1, "by": "Theo"}],
+                   "verdicts": [{"node": "sheet-log", "check": "size", "take": 1, "verdict": "pass", "by": "Theo"}]})
+    g = assetgraph.graph()
+    assert _n(g, "size-log")["state"] == "passed" and _n(g, "look-log")["state"] == "checking"
+
+
+def test_a_model_from_an_older_sheet_says_so(world):
+    (world / "World" / "Props" / "explored" / "sheet-log-b.png").write_bytes(JPEG)
+    (world / "World" / "Props" / "explored" / "model-log.png").write_bytes(JPEG)
+    model = {"node": "model-log", "picture": "Props/explored/model-log.png", "take": 1, "from": {"node": "sheet-log", "take": 1}}
+    _links(world, {"pictures": [SHEET1, model]})
+    g = assetgraph.graph()
+    assert _n(g, "model-log")["state"] == "made" and not _n(g, "model-log").get("stale")
+    _links(world, {"pictures": [SHEET1, {"node": "sheet-log", "picture": "Props/explored/sheet-log-b.png", "take": 2}, model]})
+    g = assetgraph.graph()
+    assert _n(g, "model-log")["stale"] and any("older sheet" in x for x in _n(g, "model-log")["notes"])
+
+
 def test_a_changed_links_file_shows_at_once_and_a_broken_one_is_said(world):
-    p = _links(world, _two_takes(pictures=_two_takes()["pictures"] + [{"node": "sheet-log", "picture": "Props/explored/sheet-log-a.png"}]))
+    p = _links(world, _two_takes(pictures=_two_takes()["pictures"] + [SHEET1]))
     assert _n(assetgraph.graph(), "size-log")["state"] == "checking"
     d = json.loads(p.read_text(encoding="utf-8"))
-    d["verdicts"] = [{"node": "sheet-log", "check": "size", "verdict": "pass", "by": "Theo", "date": "2026-12-31"}]
+    d["verdicts"] = [{"node": "sheet-log", "check": "size", "take": 1, "verdict": "pass", "by": "Theo", "date": "2026-12-31"}]
     p.write_text(json.dumps(d), encoding="utf-8")
     g = assetgraph.graph()
     assert _n(g, "size-log")["state"] == "passed" and _n(g, "size-log")["verdict"]["by"] == "Theo"
     assert _n(g, "look-log")["state"] == "checking"
-    d["verdicts"].append({"node": "sheet-log", "check": "size", "verdict": "fail", "by": "Theo", "note": "too short"})
+    d["verdicts"].append({"node": "sheet-log", "check": "size", "take": 1, "verdict": "fail", "by": "Theo", "note": "too short"})
     p.write_text(json.dumps(d), encoding="utf-8")
-    assert _n(assetgraph.graph(), "size-log")["state"] == "failed"
+    g = assetgraph.graph()
+    assert _n(g, "size-log")["state"] == "failed" and _n(g, "look-log")["state"] == "not-started"
     p.write_text("{not json", encoding="utf-8")
     g = assetgraph.graph()
     assert any("not valid JSON" in x for x in g["problems"]) and g["families"]       # the report's graphs still show
+
+
+def test_a_broken_prompts_report_keeps_the_last_good_list(world):
+    assert [f["id"] for f in assetgraph.graph()["families"]] == ["path", "houses"]
+    (world / "prompts.md").write_text("# being edited\n", encoding="utf-8")
+    g = assetgraph.graph()
+    assert [f["id"] for f in g["families"]] == ["path", "houses"] and any("last" in p or "as saved" in p for p in g["problems"])
+    (world / "prompts.md").write_text(REPORT.replace("| 2 | lineup-houses | three houses | `square.jpg` |\n", ""), encoding="utf-8")
+    assert [f["id"] for f in assetgraph.graph()["families"]] == ["path"]                # an edit shows at the next load
+
+
+def test_new_pictures_nobody_sorted_show_in_the_tray(world, monkeypatch):
+    import os
+    monkeypatch.setenv("KINDLING_ASSET_NEW_SINCE", "2026-12-30T16:00:00")
+    old = world / "World" / "Structures" / "explored" / "old.jpg"; old.parent.mkdir(parents=True, exist_ok=True); old.write_bytes(JPEG)
+    os.utime(old, (1767000000, 1767000000))                                              # 2025: not new
+    (world / "World" / "Structures" / "explored" / "Gemini_Generated_Image (2).jpeg").write_bytes(JPEG)
+    deeper = world / "World" / "Structures" / "explored" / "sub"; deeper.mkdir(); (deeper / "deep.jpg").write_bytes(JPEG)
+    _links(world, _two_takes())
+    names = [x["name"] for x in assetgraph.graph()["new"]]
+    assert "Gemini_Generated_Image (2).jpeg" in names and "sheet-log-a.png" in names
+    assert "old.jpg" not in names and "deep.jpg" not in names and "Gemini_Generated_Image.jpeg" not in names
+    assert assetgraph.picture_file("Structures/explored/Gemini_Generated_Image (2).jpeg").read_bytes() == JPEG
+    (world / "World" / "Path" / "explored" / "secret.jpg").write_bytes(JPEG)          # there, but listed nowhere
+    for bad in ("Path/explored/secret.jpg", "Structures/explored/sub/deep.jpg", "Structures/explored/../../prompts.md", "Path/explored/../explored/beach.jpg/../../../prompts.md"):
+        with pytest.raises(PermissionError):
+            assetgraph.picture_file(bad)
 
 
 def test_families_and_size_cards_from_the_links_file(world):
@@ -175,7 +244,7 @@ def test_only_pictures_the_graph_lists_are_served(world):
     _links(world, _two_takes())
     f = assetgraph.picture_file("Props/explored/Gemini_Generated_Image (1).jpeg")
     assert f.read_bytes() == JPEG
-    for bad in ("Props/explored/sheet-log-a.png", "../prompts.md", "Props/explored/../../prompts.md", ""):
+    for bad in ("Path/explored/nope.jpg", "../prompts.md", "Props/explored/../../prompts.md", ""):
         with pytest.raises(PermissionError):
             assetgraph.picture_file(bad)
     srv = app.make_server(0, stream_every=0.2)
