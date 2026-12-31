@@ -35,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from server import engine
-from server import jobs, steven_token
+from server import jobs, lanes, milestones, steven_token
 
 from kindling import dashactions, events, lockview  # noqa: E402
 
@@ -156,13 +156,19 @@ def jobs_payload() -> dict:
         ub = jobs.unblock(nd, tj if "error" not in tj else {})
     except Exception as exc:  # noqa: BLE001 - said on the page, never an empty "nothing blocks"
         ub = {"error": f"{type(exc).__name__}: {exc}"}
-    return {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "history": hist, "playtests": pts,
+    out = {"to_judge": tj, "unblock": ub, "at": view.get("at"), "live": True, "needs": nd, "pending": pend, "main_play": pmain, "history": hist, "playtests": pts,
             "controls": _controls(),
             "gpu_busy": jobs.gpu_busy(), "lanes": view.get("lanes", []), "resources": view.get("resources", []),
             "blocked": view.get("blocked", []), "cost": c, "feed": jobs.feed(), "metrics": jobs.metrics(view), "forecast": jobs.forecast(view), "completed": jobs.completed(),
             "steven_token": {"on": tok["on"], "reason": tok["reason"], "path": tok["path"]},
             "replies_note": "Replies are saved to logs/steven-replies.jsonl. Claude Code sessions read them at their "
                             "next step boundary and mark them read; nothing is typed live into a session."}
+    try:                                    # task 128: every job named "Task name (Agent)" from one table
+        ms = milestones.read()
+        lanes.apply(out, ms.get("tasks") if "error" not in ms else [], jobs.queue([])[1])
+    except Exception as exc:  # noqa: BLE001 - the timeline falls back to the --by names and says why
+        out["forecast"]["lanes_error"] = f"{type(exc).__name__}: {exc}"
+    return out
 
 
 class Handler(BaseHTTPRequestHandler):
