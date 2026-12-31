@@ -7,7 +7,7 @@ names (agents, a branch, sessions, a sha). Now:
   (holder plus its why text, named by the coordinator on 2026-12-31 from that day's jobs), then from a "task NNN"
   written in its why. Nothing else: a job no rule places sits under "No task yet (Agent)", and unplaced() lists it.
 - task names come from the milestones' tasks (handover/milestones.json), with the queue's own tasks as the fallback
-  (those carry their number: "Task 118: ...").
+  (their number shows on hover and in the detail, not in the name, so every lane reads alike).
 - the agent is the person, never a branch or session: AGENTS turns a --by into a name.
 A lane is one task; its label lists every agent who ran a job in it: "The new jump in the gym, ready for Steven
 (Ivar, Alva)". One agent on two tasks gets two lanes."""
@@ -29,22 +29,30 @@ AGENTS = {
 }
 
 # (holder, why, task): holder is a regex on the --by, why a regex on the reason (case ignored). First match wins.
-# Task is a milestone task id ("jump-gym") or a queue number ("118"). Named by the coordinator, 2026-12-31.
+# Task is a milestone task id ("jump-gym") or a queue number ("118"). Named by the coordinator on 2026-12-31 from
+# that day's jobs. Each rule names the jobs it was given, by their own words or capture names, never a whole family:
+# a job name nobody has listed stays "No task yet" and never falls through to a neighbouring task.
+_ALVA_JUMP = ("jump-stand-air|jump-stand-land-run|jump-stand-land-walk|jump-leap-air|jump-leap-land-run|jump-leap-land-walk|"
+              "jump-leap-land-stand|jump-land-high|jump-block-B|jump-block-today|tr-jump-mantle-run|tr-jump-mantle-walk|"
+              "tr-jump-mantle-stand|wall-settle-step")
+_ALVA_118 = ("tr-vault|tr-idle-run-rt|tr-idle-walk-h01rt|tr-sprint-idle-s01|tr-run-idle-s02|tr-run-idle-s02r|turn-180-L|"
+             "turn-180-jog-L|tr-idle-jog-launch")
 RULES = [
-    (r"^(design-110|task-110|task-107)$", r"run.end|rehearsal", "run-end"),
-    (r"^daniel$", r"route player line on task 110", "run-end"),
-    (r"^theo$", r"\btask 70\b|ground|path", "ground-textures"),
-    (r"^clean-start$", r"timescale ControlsTest", "green-tests"),
-    (r"^clean-start$", r"fullscreen-native", None),                     # a small fix with no task yet
-    (r"^clean-start$", r"clean-start|first.picture|stills|compile check", "clean-start"),
-    (r"^bengt\b", r"build health|TimingTest", "health-check"),
-    (r"^ivar$", r"\bij\d|instant.jump|gym|take-off|old.jump|\bjump\b|walk-00 feet film", "jump-gym"),
-    (r"^alva$", r"alva-wu-|wake-up", "wake-up"),
-    (r"^alva$", r"vault|alva-start-|tr-idle-(run|walk)|alva-stop-|tr-(sprint|run)-idle|turn-180|alva-[jt]180|launch", "118"),
-    (r"^alva$", r"jump-(stand|leap|land|block|mantle)|land-high|landhigh|alva-climb|alva-stand-|alva-jump-|settle", "jump-gym"),
-    (r"^daniel$", r"daniel-(turn|timing|small)|gym timing baseline", "steer-out"),
-    (r"^daniel$", r"gymfilm|\bwell\b|parapet|\bwall\b|FarmTest", "stuck-bot"),
-    (r"^tilda$", r"Kimodo walk-180", "118"),
+    (r"^(design-110|task-110|task-107)$", r"run-end rehearsal|rehearsal rebuild|windowed run-end", "run-end"),
+    (r"^daniel$", r"^route player line on task 110 build", "run-end"),
+    (r"^theo$", r"^task 70:", "ground-textures"),
+    (r"^clean-start$", r"^timescale ControlsTest build", "green-tests"),
+    (r"^clean-start$", r"^fullscreen-native (build|proof)", "129"),
+    (r"^clean-start$", r"^(clean-start|compile check task/clean-start|batch HUD probe)", "clean-start"),
+    (r"^bengt\b", r"^build health:|^TimingTest repeats", "health-check"),
+    (r"^ivar$", r"\bij\d+[a-z]?\b|^gym/instant-jump|^gym step 1 proof|^take-off|^old-jump baselines|^walk-00 feet film|^instant jump (first film|take-off gate|gate on)", "jump-gym"),
+    (r"^alva$", r"^Blender chain capture alva-wu-\S+ (wake-up|wake-up-b)$", "wake-up"),
+    (r"^alva$", r"^Blender chain capture \S+ (" + _ALVA_118 + r")$", "118"),
+    (r"^alva$", r"^Blender chain capture \S+ (" + _ALVA_JUMP + r")$", "jump-gym"),
+    (r"^alva$", r"^Blender chain capture alva-settle-\S+ idle$", "jump-gym"),
+    (r"^daniel$", r"^build daniel-(turn|timing|small)-|^build \w+ \(gym timing baseline\)", "steer-out"),
+    (r"^daniel$", r"^build daniel-(wellsw|gymfilm)-|^FarmTest well|^well suspects|^parapet film|^wall proof|^route plain line, old wall slide", "stuck-bot"),
+    (r"^tilda$", r"^Kimodo walk-180 seeds", "118"),
 ]
 NO_TASK = "No task yet"
 JOB_SOURCES = ("the shared locks", "tools/job.py", "the job runner")   # pending items that are jobs, not tasks
@@ -86,9 +94,12 @@ class Table:
             return None
         if key in self.names:
             return self.names[key]
-        if key in self.queue:
-            return f"Task {key}: {self.queue[key]}"
+        if key in self.queue:                     # the number is not part of the name (coordinator 2026-12-31):
+            return self.queue[key]                # every lane reads alike; the number shows on hover and in the detail
         return None
+
+    def number(self, key: str | None) -> str | None:
+        return key if key in self.queue else None
 
     def place(self, by: str | None, why: str | None, task=None) -> dict:
         """{key, task, agent, why_placed}: key is the lane's key, task its name (None: no task yet)."""
@@ -107,8 +118,8 @@ class Table:
                     key, how = m.group(1), "task number in the why"
         name = self.name(key)
         if name is None:
-            return {"key": "none:" + who, "task": None, "agent": who, "how": ""}
-        return {"key": "task:" + key, "task": name, "agent": who, "how": how}
+            return {"key": "none:" + who, "task": None, "agent": who, "how": "", "num": None}
+        return {"key": "task:" + key, "task": name, "agent": who, "how": how, "num": self.number(key)}
 
 
 def label(task: str | None, agents, first: str | None = None) -> str:
@@ -127,7 +138,7 @@ def annotate(table: Table, rows: list, by_key: str = "by", why_key: str = "what"
     """Add lane_key, lane_task and lane_agent to each row (dicts made by this server for this load)."""
     for r in rows:
         p = table.place(r.get(by_key), r.get(why_key), r.get(task_key))
-        r["lane_key"], r["lane_task"], r["lane_agent"] = p["key"], p["task"], p["agent"]
+        r["lane_key"], r["lane_task"], r["lane_agent"], r["lane_num"] = p["key"], p["task"], p["agent"], p["num"]
 
 
 def lanes(rows_lists, owners: dict | None = None) -> dict:
@@ -168,7 +179,7 @@ def apply(payload: dict, milestone_tasks: list | None, queue_tasks: list | None)
     for r in payload.get("resources") or []:
         if r.get("held"):
             p = t.place(r.get("by"), r.get("why"), r.get("task"))
-            r["lane_key"], r["lane_task"], r["lane_agent"] = p["key"], p["task"], p["agent"]
+            r["lane_key"], r["lane_task"], r["lane_agent"], r["lane_num"] = p["key"], p["task"], p["agent"], p["num"]
         annotate(t, r.get("queue") or r.get("waiters") or [], why_key="why")
     comp = (payload.get("completed") or {}).get("items") or []
     annotate(t, comp); lists.append(comp)
@@ -176,7 +187,7 @@ def apply(payload: dict, milestone_tasks: list | None, queue_tasks: list | None)
     pend = [x for x in pall if x.get("state") == "scheduled" or x.get("source") in JOB_SOURCES]
     for x in pend:                                   # a job's task number came from its why: the rules come first
         p = t.place(x.get("owner"), x.get("what"), None if x.get("source") in JOB_SOURCES else x.get("task"))
-        x["lane_key"], x["lane_task"], x["lane_agent"] = p["key"], p["task"], p["agent"]
+        x["lane_key"], x["lane_task"], x["lane_agent"], x["lane_num"] = p["key"], p["task"], p["agent"], p["num"]
     lists.append(pend)
     for x in pall:
         if "lane_key" not in x:                      # a queue task: its own card names the task; the owner, as a name
@@ -194,4 +205,5 @@ def apply(payload: dict, milestone_tasks: list | None, queue_tasks: list | None)
             w["lane"] = labels[w["lane_key"]]
     if isinstance(f, dict):
         f["lanes"] = labels
+        f["lane_nums"] = {labels[k]: k[5:] for k in labels if k.startswith("task:") and k[5:] in t.queue}
         f["unplaced"] = unplaced([f.get("items") or [], f.get("past") or []])

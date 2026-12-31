@@ -735,6 +735,7 @@ var kmJobs = (function(){
     var de=tOf(F.day_end), hs=tOf(F.hard_stop);
     [de,hs].forEach(function(b){ if(b && b>now && b.getTime()-t1<20*M && b.getTime()-t1>0) t1=b.getTime()+15*M; });   // a boundary just past the forecast is brought in
     var span=t1-t0, X=function(t){ return Math.max(0,Math.min(100,(t-t0)/span*100)); };
+    var LN=F.lane_nums||{}, tnum=function(x){ return x.lane_num?'\nTask '+x.lane_num:''; };
     var lanes={}, order=[]; function lane(n){ if(!lanes[n]){ lanes[n]=[]; order.push(n); } return lanes[n]; }
     it.filter(function(x){ return x.state==='running'; }).forEach(function(x){ lane(x.lane||x.agent); });
     it.forEach(function(x){ var e=tOf(x.end), s=tOf(x.start), q=tOf(x.enqueued);
@@ -745,7 +746,7 @@ var kmJobs = (function(){
     sch.forEach(function(x){ var s=tOf(x.start).getTime(); lane(x.lane||x.owner||'owner not recorded').push({s:x, a:s, z:s+x.est_min*M}); });
     function tip(x){ var s=tOf(x.start), e=tOf(x.end);
       return (plain(x.what)||'no reason given')+'\n'+x.resource+' · '+(x.state==='running'?'running':'queued, #'+x.place+' in line')+'\nEstimate: '+(x.est_min!=null?x.est_min+' min':'unknown')+
-        '\nStart: '+(s?(x.earliest?'no earlier than ':'')+hmS(s)+(x.state==='running'?'':' (predicted)'):'unknown')+'\nDone: '+(x.over_min?'unknown, '+x.over_min+' min past its estimate':e?(x.earliest?'no earlier than ':'')+hmS(e)+' (predicted)':'unknown')+(x.earliest?'\nThe run ahead is over its estimate, so these times are the earliest possible':'')+(x.past_stop?'\nCrosses the 22:00 hard stop':''); }
+        tnum(x)+'\nStart: '+(s?(x.earliest?'no earlier than ':'')+hmS(s)+(x.state==='running'?'':' (predicted)'):'unknown')+'\nDone: '+(x.over_min?'unknown, '+x.over_min+' min past its estimate':e?(x.earliest?'no earlier than ':'')+hmS(e)+' (predicted)':'unknown')+(x.earliest?'\nThe run ahead is over its estimate, so these times are the earliest possible':'')+(x.past_stop?'\nCrosses the 22:00 hard stop':''); }
     var RL={today:'Today', '3d':'3 days', '7d':'7 days'};
     var h='<section class="wf-card" id="jtl" data-pg="queue"><h3>Timeline and forecast</h3><div class="wf-chips wf-tlr">'+['today','3d','7d'].map(function(r){ return '<button class="wf-chip'+(tlRange===r?' on':'')+'" data-j="tlr" data-r="'+r+'">'+RL[r]+'</button>'; }).join('')+'<span class="small">back in time; the forecast stays to the right of now</span></div>';
     h+='<div class="wf-tl-scroll"><div class="wf-tl" style="min-width:'+Math.round(270+span/H*TL_PPH[tlRange])+'px">';
@@ -764,7 +765,7 @@ var kmJobs = (function(){
       var bars='';
       lanes[n].forEach(function(b){ var top='top:'+(6+b.r*30)+'px';
         if(b.s){ var q=b.s; bars+='<span class="bar fc sch" style="'+top+';left:'+X(b.a)+'%;width:'+Math.max(.6,X(b.z)-X(b.a))+'%;--c:#7a5bc7" data-tip="'+esc('Scheduled: '+q.what+'\n'+(q.task?'Task '+q.task+' · ':'')+q.detail+'\nEstimate: about '+q.est_min+' min (from: '+q.source+')\nStart: no earlier than '+hmS(new Date(b.a))+'; the order within the lane is not recorded')+'"><em'+((X(b.z)-X(b.a))*7<14?' class="out"':'')+'>scheduled · ~'+Math.round(q.est_min)+' min</em></span>'; return; }
-        if(b.p){ var p=b.p; bars+='<span class="bar pastrun'+(p.ok?'':' fail')+'" style="'+top+';left:'+X(b.a)+'%;width:'+Math.max(.4,X(b.z)-X(b.a))+'%" data-tip="'+esc(p.what+'\n'+p.resource+' · '+(p.outcome||(p.ok?'finished ok':'failed'))+'\n'+hmS(tOf(p.start))+' to '+hmS(tOf(p.end)))+'"></span>'; return; }
+        if(b.p){ var p=b.p; bars+='<span class="bar pastrun'+(p.ok?'':' fail')+'" style="'+top+';left:'+X(b.a)+'%;width:'+Math.max(.4,X(b.z)-X(b.a))+'%" data-tip="'+esc(p.what+tnum(p)+'\n'+p.resource+' · '+(p.outcome||(p.ok?'finished ok':'failed'))+'\n'+hmS(tOf(p.start))+' to '+hmS(tOf(p.end)))+'"></span>'; return; }
         var x=b.x, c=resC(x.resource), s=tOf(x.start), e=tOf(x.end), ee=tOf(x.est_end), q=tOf(x.enqueued), T=esc(tip(x)), nx=(F.next!=null&&F.items[F.next]===x);
         if(x.state==='queued'){ var ws=(q||now).getTime(), we=s?s.getTime():t1;
           bars+='<span class="bar wait" style="'+top+';left:'+X(ws)+'%;width:'+Math.max(.3,X(we)-X(ws))+'%;--c:'+c+'" data-tip="'+esc('Waiting for '+x.resource+(s?' until about '+hmS(s):', start unknown')+'\n'+(plain(x.what)||''))+'">'+(s?'':'<em>start unknown</em>')+'</span>'; }
@@ -778,7 +779,7 @@ var kmJobs = (function(){
       });
       (ptl[n]||[]).forEach(function(p){ var t=tOf(p.at); bars+='<i class="pt k-'+esc(p.kind)+'" style="top:'+(rows.length?6+rows.length*30:8)+'px;left:'+X(t)+'%" data-tip="'+esc(p.what+'\n'+hm(p.at))+'"></i>'; });
       var ph=(ptl[n]&&ptl[n].length)?22:0;
-      h+='<div class="wf-tl-row" style="min-height:'+(rows.length*30+10+ph)+'px"><div class="ln'+(/^No task yet /.test(n)?' none':'')+'" title="'+esc(n)+'">'+lnHtml(n)+'</div><div class="tr">'+bars+'</div></div>';
+      h+='<div class="wf-tl-row" style="min-height:'+(rows.length*30+10+ph)+'px"><div class="ln'+(/^No task yet /.test(n)?' none':'')+'" title="'+esc(n+(LN[n]?' · task '+LN[n]:''))+'">'+lnHtml(n)+'</div><div class="tr">'+bars+'</div></div>';
     });
     h+='<div class="wf-tl-marks"><div class="ln"></div><div class="tr">'+marks+'</div></div></div></div>';
     var used={}; it.forEach(function(x){ used[x.resource]=1; });
