@@ -102,3 +102,22 @@ def test_a_writer_never_removes_a_lock_that_is_not_its_own(world):
         lk.p.write_text("someone else\n")                                               # broken and retaken meanwhile
     assert lk.p.read_text() == "someone else\n"
     lk.p.unlink()
+
+
+def test_the_in_game_checks_are_recorded_on_the_clean_up(world, capsys):
+    ex = world / "World" / "Props" / "explored"
+    for f in ("model-log.png", "clean-log.png"):
+        (ex / f).write_bytes(JPEG)
+    assert _run(world, "add-picture", "--node", "sheet-log", "--picture", "Props/explored/sheet-log-a.png", "--by", "Theo") == 0
+    assert _run(world, "add-picture", "--node", "model-log", "--picture", "Props/explored/model-log.png", "--by", "Theo",
+                "--from-node", "sheet-log", "--from-take", "1") == 0
+    assert _run(world, "add-picture", "--node", "clean-log", "--picture", "Props/explored/clean-log.png", "--by", "Theo",
+                "--from-node", "model-log", "--from-take", "1") == 0
+    assert _run(world, "verdict", "--node", "sheet-log", "--take", "1", "--check", "game-size", "--verdict", "pass", "--by", "Theo") == 2
+    assert _run(world, "verdict", "--node", "clean-log", "--take", "1", "--check", "size", "--verdict", "pass", "--by", "Theo") == 2
+    assert _run(world, "verdict", "--node", "ingame-log", "--take", "1", "--check", "game-size", "--verdict", "pass", "--by", "Theo") == 2
+    assert _run(world, "verdict", "--node", "clean-log", "--take", "1", "--check", "game-size", "--verdict", "pass", "--by", "Theo") == 0
+    assert _run(world, "verdict", "--node", "clean-log", "--take", "1", "--check", "game-look", "--verdict", "pass", "--by", "Astrid") == 0
+    g = assetgraph.graph(links=assetgraph.read_links(world / "asset-pictures.json"))
+    ig = next(n for f in g["families"] for n in f["nodes"] if n["id"] == "ingame-log")
+    assert ig["state"] == "passed"

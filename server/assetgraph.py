@@ -3,7 +3,9 @@ dashboard", "create a section"). Read-only: no run buttons, no outside calls, no
 
 Where every building, structure and prop is on its way from picture to game, one graph per family, left to right:
   style pictures + prompt -> line-up -> picked line-up -> one sheet per object -> size check (Theo) -> look check (Astrid)
-  -> 3D model -> clean-up, textures and collider -> placed in the world
+  -> 3D model -> clean-up, textures and collider -> size and look in the game (Theo, Astrid) -> placed in the world
+The in-game check repeats both checks on the finished mesh, because a model can still drift from its sheet
+(coordinator 2026-12-31): verdicts game-size and game-look on the clean-up's current take.
 The picked line-up AND the style pictures feed every sheet; a sheet never feeds another sheet.
 
 State comes from files, never from hand-typed status (coordinator 2026-12-30):
@@ -51,9 +53,11 @@ STEPS = [  # column, kind, label
     ("look", "Look check"),
     ("model", "3D model"),
     ("clean", "Clean-up, textures, collider"),
+    ("ingame", "Size and look in the game"),
     ("placed", "Placed in the world"),
 ]
-CHECK_OWNER = {"size": "Theo", "look": "Astrid"}
+CHECK_OWNER = {"size": "Theo", "look": "Astrid", "ingame": "Theo, Astrid"}
+GAME_CHECKS = ("game-size", "game-look")   # the in-game check: size (Theo), then look (Astrid), on the clean-up
 STEP_OWNER = {"lineup": "You", "pick": "You", "sheet": "You", "model": "TRELLIS.2, not set up yet"}
 # the short words a box shows (the panel shows the full state); the page speaks to Steven
 SHORT = {"not-started": "Not started", "ready": "Ready", "making": "Being made", "made": "Made", "waiting": "For you",
@@ -509,6 +513,30 @@ def _check_state(node: dict, made: dict, links: dict, check: str, problems: list
         node["state"] = "not-started"
 
 
+def _ingame_state(node: dict, clean: dict, links: dict, problems: list) -> None:
+    """Size and look in the game: both checks again on the clean-up's CURRENT take (the finished mesh, textures and
+    collider in the game), size first, as on the sheet. Passed only when both passed; failed when either failed."""
+    size = dict(node, id=node["id"] + "#size", step="Size in the game", notes=[], state="unknown")
+    look = dict(node, id=node["id"] + "#look", step="Look in the game", notes=[], state="unknown")
+    _check_state(size, clean, links, "game-size", problems)
+    _check_state(look, clean, links, "game-look", problems, after=size)
+    node["checks"] = [{"check": c, "label": x["step"], "state": x["state"], "verdict": x.get("verdict")}
+                      for c, x in zip(GAME_CHECKS, (size, look))]
+    for x in (size, look):
+        node["notes"] += [f"{x['step']}: {t}" for t in x["notes"]]
+    states = (size["state"], look["state"])
+    if "failed" in states:
+        node["state"] = "failed"
+    elif states == ("passed", "passed"):
+        node["state"] = "passed"
+    elif "unknown" in states:
+        node["state"] = "unknown"
+    elif "checking" in states:
+        node["state"] = "checking"
+    else:
+        node["state"] = "not-started"
+
+
 def _from_state(node: dict, source: dict) -> None:
     """A 3D model, clean-up or placement names what it was made from (step and take): a newer source marks it."""
     cur = node.get("current")
@@ -638,18 +666,22 @@ def graph(pr: dict | None = None, links: dict | None = None) -> dict:
             model["takes"] = _takes(links, f"model-{oid}", root, problems); _make_state(model, links); _from_state(model, sheet)
             clean = _node(f"clean-{oid}", "clean", fid, "Clean-up, textures, collider", oid)
             clean["takes"] = _takes(links, f"clean-{oid}", root, problems); _make_state(clean, links); _from_state(clean, model)
+            ingame = _node(f"ingame-{oid}", "ingame", fid, "Size and look in the game", oid)
+            _ingame_state(ingame, clean, links, problems)
             placed = _node(f"placed-{oid}", "placed", fid, "Placed in the world", oid)
             placed["takes"] = _takes(links, f"placed-{oid}", root, problems); _make_state(placed, links); _from_state(placed, clean)
             if placed["state"] == "not-started" and clean["state"] not in ("not-started",):
                 placed["state"] = "unknown"; placed["notes"].append("The dashboard doesn't read the game's scenes yet.")
             elif placed["state"] == "made":
                 placed["state"] = "passed"                     # a recorded placement is the object in the game
-            for n in (sheet, size, look, model, clean, placed):
+            if placed["state"] == "passed" and ingame["state"] != "passed":
+                placed["notes"].append("Placed before its size and look were checked in the game.")
+            for n in (sheet, size, look, model, clean, ingame, placed):
                 n["object_name"] = o["name"]
-            nodes += [sheet, size, look, model, clean, placed]
+            nodes += [sheet, size, look, model, clean, ingame, placed]
             edges += [(pick["id"], sheet["id"]), (style["id"], sheet["id"]), (sheet["id"], size["id"]),
                       (size["id"], look["id"]), (look["id"], model["id"]), (model["id"], clean["id"]),
-                      (clean["id"], placed["id"])]
+                      (clean["id"], ingame["id"]), (ingame["id"], placed["id"])]
         known_nodes |= {n["id"] for n in nodes}
         _pending(nodes, asked, problems)
         for n in nodes:

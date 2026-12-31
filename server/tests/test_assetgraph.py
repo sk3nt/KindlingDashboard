@@ -333,3 +333,44 @@ def test_a_take_without_a_number_is_not_guessed(world):
     _links(world, {"pictures": [{"node": "sheet-log", "picture": "Props/explored/sheet-log-a.png"}]})
     g = assetgraph.graph()
     assert _n(g, "sheet-log")["takes"] == [] and any("no take number" in p for p in g["problems"])
+
+
+def test_size_and_look_are_checked_again_on_the_finished_mesh_in_the_game(world):
+    # coordinator 2026-12-31: a model can still drift from its sheet, so both checks run again between clean-up and placed
+    ex = world / "World" / "Props" / "explored"
+    for f in ("model-log.png", "clean-log.png", "clean-log-b.png", "placed-log.png"):
+        (ex / f).write_bytes(JPEG)
+    model = {"node": "model-log", "picture": "Props/explored/model-log.png", "take": 1, "from": {"node": "sheet-log", "take": 1}}
+    clean = {"node": "clean-log", "picture": "Props/explored/clean-log.png", "take": 1, "from": {"node": "model-log", "take": 1}}
+    g = assetgraph.graph(links=assetgraph.read_links(_links(world, {"pictures": [SHEET1, model]})))
+    f = _fam(g)
+    assert [s["kind"] for s in g["steps"]][-3:] == ["clean", "ingame", "placed"]
+    edges = {(e["from"], e["to"]) for e in f["edges"]}
+    assert ("clean-log", "ingame-log") in edges and ("ingame-log", "placed-log") in edges and ("clean-log", "placed-log") not in edges
+    ig = _n(g, "ingame-log")
+    assert ig["state"] == "not-started" and ig["who"] == "Theo, Astrid" and [c["check"] for c in ig["checks"]] == ["game-size", "game-look"]
+    g = assetgraph.graph(links=assetgraph.read_links(_links(world, {"pictures": [SHEET1, model, clean]})))
+    assert _n(g, "ingame-log")["state"] == "checking"
+    # a sheet's own size and look verdicts never pass the in-game check
+    sheet_ok = [{"node": "sheet-log", "check": c, "take": 1, "verdict": "pass", "by": b} for c, b in (("size", "Theo"), ("look", "Astrid"))]
+    g = assetgraph.graph(links=assetgraph.read_links(_links(world, {"pictures": [SHEET1, model, clean], "verdicts": sheet_ok})))
+    assert _n(g, "look-log")["state"] == "passed" and _n(g, "ingame-log")["state"] == "checking"
+    size_ok = {"node": "clean-log", "check": "game-size", "take": 1, "verdict": "pass", "by": "Theo"}
+    look_ok = {"node": "clean-log", "check": "game-look", "take": 1, "verdict": "pass", "by": "Astrid"}
+    look_bad = dict(look_ok, verdict="fail", date="2026-12-31")
+    g = assetgraph.graph(links=assetgraph.read_links(_links(world, {"pictures": [SHEET1, model, clean], "verdicts": sheet_ok + [size_ok]})))
+    assert _n(g, "ingame-log")["state"] == "checking"          # size passed, the look still to come
+    g = assetgraph.graph(links=assetgraph.read_links(_links(world, {"pictures": [SHEET1, model, clean], "verdicts": sheet_ok + [size_ok, look_bad]})))
+    assert _n(g, "ingame-log")["state"] == "failed"
+    g = assetgraph.graph(links=assetgraph.read_links(_links(world, {"pictures": [SHEET1, model, clean], "verdicts": sheet_ok + [size_ok, look_ok]})))
+    assert _n(g, "ingame-log")["state"] == "passed" and [c["state"] for c in _n(g, "ingame-log")["checks"]] == ["passed", "passed"]
+    # a new clean-up take needs both checks again
+    clean2 = {"node": "clean-log", "picture": "Props/explored/clean-log-b.png", "take": 2, "from": {"node": "model-log", "take": 1}}
+    g = assetgraph.graph(links=assetgraph.read_links(_links(world, {"pictures": [SHEET1, model, clean, clean2], "verdicts": sheet_ok + [size_ok, look_ok]})))
+    assert _n(g, "ingame-log")["state"] == "checking"
+    # placed before the in-game check passed: still in the game, and the box says so
+    placed = {"node": "placed-log", "picture": "Props/explored/placed-log.png", "take": 1, "from": {"node": "clean-log", "take": 2}}
+    g = assetgraph.graph(links=assetgraph.read_links(_links(world, {"pictures": [SHEET1, model, clean, clean2, placed], "verdicts": sheet_ok})))
+    pl = _n(g, "placed-log")
+    assert pl["state"] == "passed" and any("before its size and look were checked in the game" in x for x in pl["notes"])
+    assert not g["problems"]

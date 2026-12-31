@@ -4,6 +4,7 @@
     python tools/asset_pictures.py add-picture --node lineup-path --picture "Props/explored/x.jpeg" --by Theo [--take 3] [--from-node sheet-log --from-take 2] [--note ...]
     python tools/asset_pictures.py pick --node lineup-path --take 2 --by coordinator [--note ...]
     python tools/asset_pictures.py verdict --node sheet-log --take 1 --check size --verdict pass --by Theo [--note ...]
+    python tools/asset_pictures.py verdict --node clean-log --take 1 --check game-size|game-look --verdict pass --by Theo
 
 The file is handover/asset-pictures.json in the engine's main checkout (or KINDLING_ASSET_PICTURES / --file). Every
 command checks the step and the take against the graph the page shows, then appends one row with who and when: rows
@@ -198,8 +199,11 @@ def pick(a, d: dict, g: dict) -> dict:
 
 def verdict(a, d: dict, g: dict) -> dict:
     n = _node(g, a.node)
-    if n["kind"] != "sheet":
+    game = a.check.startswith("game-")
+    if not game and n["kind"] != "sheet":
         raise Refused(f"size and look verdicts are on a sheet (like sheet-driftwood), not on {a.node}")
+    if game and n["kind"] != "clean":
+        raise Refused(f"the in-game checks are on the clean-up (like clean-driftwood), not on {a.node}")
     _steven(a)
     if not any(t["take"] == a.take and t["exists"] for t in n["takes"]):
         raise Refused(f"{a.node} has no take {a.take} on disk")
@@ -223,7 +227,7 @@ def main(argv=None) -> int:
         else:
             s.add_argument("--take", type=int, required=True)
         if name == "verdict":
-            s.add_argument("--check", required=True, choices=("size", "look"))
+            s.add_argument("--check", required=True, choices=("size", "look", "game-size", "game-look"))
             s.add_argument("--verdict", required=True, choices=("pass", "fail"))
     a = ap.parse_args(argv)
     p = _path(a)

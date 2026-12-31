@@ -13,7 +13,7 @@ window.kmAssets = (function(){
   // 1200 px of window): the style pictures, line-up and picked line-up stacked on the left, so the dashed lines leave
   // the style pictures and never pass behind the line-up; one row per object: its sheet, then small step boxes.
   var PAD=10, LW=134, LH=70, SX=162, SW=166, SH=64, RH=76, BX=346, BW=86, BG=6, BH=50;
-  var SMALL={size:'Size', look:'Look', model:'3D model', clean:'Clean-up', placed:'Placed'}, ORDER=['size','look','model','clean','placed'];
+  var SMALL={size:'Size', look:'Look', model:'3D model', clean:'Clean-up', ingame:'In game', placed:'Placed'}, ORDER=['size','look','model','clean','ingame','placed'];
   var INK={'not-started':['ink-slate',''], ready:['ink-steel','sh-ring'], making:['ink-amber','sh-dashed'], made:['ink-steel','sh-half'],
            waiting:['ink-ember','sh-half'], recording:['ink-ember','sh-ring'], checking:['ink-amber','sh-ring'], passed:['ink-moss','sh-solid'], failed:['ink-rust','sh-cross'],
            unknown:['ink-slate','sh-dashed']};
@@ -36,7 +36,7 @@ window.kmAssets = (function(){
         if(n.kind==='sheet') pos[n.id]={x:PAD+SX, y:y, w:SW, h:SH};
         else { var i=ORDER.indexOf(n.kind); pos[n.id]={x:PAD+BX+i*(BW+BG), y:y+(SH-BH)/2, w:BW, h:BH}; } }
     });
-    return {pos:pos, w:PAD*2+BX+5*BW+4*BG, h:PAD*2+H};
+    return {pos:pos, w:PAD*2+BX+ORDER.length*BW+(ORDER.length-1)*BG, h:PAD*2+H};
   }
   function graphHtml(f){
     var L=layout(f), byId={};
@@ -80,10 +80,12 @@ window.kmAssets = (function(){
     if(notes.length) h+='<ul class="ag-notes">'+notes.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>';
     if(n.kind==='pick'&&n.pick&&n.pick.yours&&!n.pending) h+='<p class="small">You picked take '+esc(n.pick.take)+(n.pick.date?' on '+esc(n.pick.date):'')+'.</p>';
     var takes=n.kind==='style'?[]:(n.takes||[]);
-    if(n.kind!=='style'&&n.kind!=='size'&&n.kind!=='look') h+='<h4>'+(n.kind==='pick'?'Takes of the line-up':'Takes')+' <span class="cnt">'+takes.length+'</span></h4>'+(n.choose?'<p class="small ag-words"><label>Your words with the pick (optional) <input type="text" maxlength="300" class="ag-wordsin"></label></p>':'')+(takes.length?'<ul class="ag-takes">'+takes.map(function(t){return takeHtml(t,n);}).join('')+'</ul>':'<p class="small jna">None yet.</p>');
+    if(n.kind!=='style'&&n.kind!=='size'&&n.kind!=='look'&&n.kind!=='ingame') h+='<h4>'+(n.kind==='pick'?'Takes of the line-up':'Takes')+' <span class="cnt">'+takes.length+'</span></h4>'+(n.choose?'<p class="small ag-words"><label>Your words with the pick (optional) <input type="text" maxlength="300" class="ag-wordsin"></label></p>':'')+(takes.length?'<ul class="ag-takes">'+takes.map(function(t){return takeHtml(t,n);}).join('')+'</ul>':'<p class="small jna">None yet.</p>');
     if(n.verdict&&n.verdict.void) h+='<h4>Verdict</h4><p class="ag-void"><b>'+esc(n.verdict.verdict)+'</b> on take '+esc(n.verdict.take)+(n.verdict.by?' by '+esc(n.verdict.by):'')+' <span class="st ink-slate">'+esc(n.verdict.void)+'</span></p>';
     else if(n.verdict) h+='<h4>Verdict</h4><p><b>'+esc(n.verdict.verdict)+'</b> on take '+esc(n.verdict.take)+(n.verdict.by?' by '+esc(n.verdict.by):'')+(n.verdict.date?', '+esc(n.verdict.date):'')+'</p>'+(n.verdict.note?'<p class="small">'+esc(n.verdict.note)+'</p>':'');
     else if(n.kind==='size'||n.kind==='look') h+='<h4>Verdict</h4><p class="small jna">No verdict recorded.</p>';
+    if(n.kind==='ingame') h+='<h4>Checks on the finished mesh</h4><ul class="ag-notes">'+(n.checks||[]).map(function(c){ var v=c.verdict;
+      return '<li><b>'+esc(c.label)+'</b>: '+(v?(v.void?'<span class="ag-void">'+esc(v.verdict)+' on take '+esc(v.take)+' ('+esc(v.void)+')</span>':esc(v.verdict)+' on take '+esc(v.take)+(v.by?' by '+esc(v.by):'')+(v.date?', '+esc(v.date):'')):'<span class="jna">no verdict recorded</span>')+'</li>'; }).join('')+'</ul>';
     if(n.card){
       var c=n.card;
       h+='<h4>Size</h4>'+(c.error?'<p class="small jna">Unknown: '+esc(c.error)+'</p>':
