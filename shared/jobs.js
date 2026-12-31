@@ -622,7 +622,7 @@ var kmJobs = (function(){
     var now=new Date(), it=[];
     (d.resources||[]).forEach(function(r){ (r.queue||r.waiters||[]).forEach(function(w,i){
       it.push({pl:'#'+(i+1), what:plain(w.why)||'no reason given', by:(w.lane||w.by)+(w.job?' (runner job)':''),
-        est:(w.est_min!=null?'about '+w.est_min+' min':'no estimate'), line:(i+1)+' of '+(r.queue||r.waiters).length+' for '+r.name+(r.held?', after '+r.by:', free: it takes the lock at its next poll'),
+        est:(w.est_min!=null?'about '+w.est_min+' min':'no estimate'), line:(i+1)+' of '+(r.queue||r.waiters).length+' for '+r.name+(r.held?', after '+(r.lane||r.by):', free: it takes the lock at its next poll'),
         waited:'waiting '+mins(new Date(w.enqueued),now)+' min'+(w.priority?', priority':'')}); }); });
     (d.lanes||[]).forEach(function(l){ (l.active||[]).filter(function(j){ return j.state==='queued'; }).forEach(function(j,i,a){
       it.push({pl:'#'+(i+1), what:j.step+(j.reason?': '+plain(j.reason):''), by:'job runner, '+l.name+' lane',
@@ -785,7 +785,7 @@ var kmJobs = (function(){
     var used={}; it.forEach(function(x){ used[x.resource]=1; });
     h+='<div class="wf-tl-key">'+Object.keys(used).map(function(r){ return '<span><i class="dot" style="background:'+resC(r)+'"></i>'+esc(r)+'</span>'; }).join('')+
       (off.length?'<span class="tl-off">'+esc(off.join(' · '))+'</span>':'')+'<span><i class="sw act"></i>ran so far</span><span><i class="sw fc"></i>forecast</span><span><i class="sw wait"></i>waiting</span><span><i class="sw over"></i>over estimate</span>'+(past.length?'<span><i class="sw pastrun"></i>finished (actual)</span>':'')+(pts.length?'<span><i class="pt k-merge sw0"></i>merge to main</span><span><i class="pt k-decision sw0"></i>decision</span><span><i class="pt k-playtest sw0"></i>playtest</span><span><i class="pt k-score sw0"></i>score</span>':'')+'</div>';
-    var up=(F.unplaced||[]).filter(function(u){ var t=tOf(u.start); return !t || t.getTime()>=t0; });
+    var up=(F.unplaced||[]).filter(function(u){ var t=tOf(u.end||u.start); return !t || t.getTime()>=t0; });
     if(F.lanes_error) h+='<p class="small wf-tl-unpl"><b>Lanes are the raw --by names:</b> the task table could not be built ('+esc(F.lanes_error)+').</p>';
     if(up.length) h+='<div class="wf-tl-unpl"><b>No task yet: '+up.length+' job'+(up.length>1?'s':'')+' in this range</b> <span class="small">(no rule in the task table places them; the coordinator names their task)</span><ul>'+up.map(function(u){ return '<li>'+esc(u.agent)+': '+esc(plain(u.what)||'no reason given')+(u.start?' <span class="small">'+esc(hmS(tOf(u.start)))+'</span>':'')+'</li>'; }).join('')+'</ul></div>';
     return h+'<p class="small jsrc">One lane per task, named "Task name (Agent)" from one table (server/lanes.py): the task from the job\'s own task, else the coordinator\'s rules on its holder and reason, else a "task N" in its reason; names from the milestones, then the queue. A job none of these places shows as "No task yet (Agent)" and is listed above. Past bars are finished lock runs (lock history, task 116), session jobs and the job runner\'s jobs, from logs/events.jsonl, kept for 7 days; red is a failed exit or an abandoned hold. Points: game main\'s commits (git, first parent) and Steven\'s decisions, acceptances, send-backs, playtests and scores (events). Until lock history is merged, a lock run shows only while it is held. Hover a bar or point for its details.</p></section>';

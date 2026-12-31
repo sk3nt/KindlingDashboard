@@ -1795,6 +1795,7 @@ def forecast(view: dict | None = None, now: datetime | None = None, past_hours: 
             fp = e.get("payload") or {}
             if sp.get("session"):                              # tools/job.py: the owner's lane, no lock
                 past.append({"agent": sp.get("by") or "unknown", "resource": "no lock", "what": _plain(sp.get("title") or "")[:200],
+                             "task": sp.get("task"),                    # task 128: tools/job.py --task names the lane
                              "start": _iso(st), "end": _iso(ts), "ok": fp.get("status") == "ok",
                              "outcome": {"ok": "finished ok", "blocked": "blocked"}.get(fp.get("status"), "failed")})
                 continue
@@ -1805,7 +1806,7 @@ def forecast(view: dict | None = None, now: datetime | None = None, past_hours: 
         est = sj.get("est_min")
         end = since + timedelta(minutes=est) if est is not None else None
         over = end is not None and end < now
-        items.append({"agent": sj["by"], "resource": "no lock", "what": sj["what"], "state": "running",
+        items.append({"agent": sj["by"], "resource": "no lock", "what": sj["what"], "state": "running", "task": sj.get("task"),
                       "start": _iso(since), "end": _iso(max(end, now) if end else None), "est_end": _iso(end), "est_min": est,
                       "over_min": round((now - end).total_seconds() / 60) if over else 0, "job": False, "session": True, "place": 0})
     ends = [(i, _ts(x["end"])) for i, x in enumerate(items) if x["end"] and x["over_min"] == 0]
@@ -2402,6 +2403,7 @@ def pending(view: dict | None = None, now: datetime | None = None, needs_cards: 
         st0 = _ts(sj["start"])
         old = st0 and (now - st0) > timedelta(hours=12)
         items.append({"what": sj["what"] or "no description", "task": int(sj["task"]) if str(sj.get("task") or "").isdigit() else None,
+                      "own_task": sj.get("task"),          # task 128: the job's --task as given (a milestone id too)
                       "owner": sj["by"], "state": "running",
                       "detail": "session job, no lock" + (f"; started {round((now - st0).total_seconds() / 3600)} h ago and no finish recorded" if old else ""),
                       "est_min": sj["est_min"], "start": sj["start"], "source": "tools/job.py"})

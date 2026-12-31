@@ -9,10 +9,13 @@ MS = [{"id": "jump-gym", "title": "The new jump in the gym, ready for Steven", "
       {"id": "ground-textures", "title": "Real ground textures in the main game", "owner": "Textures session"},
       {"id": "stuck-bot", "title": "Stop getting stuck at walls in the main game", "owner": "Daniel"},
       {"id": "steer-out", "title": "Fast jumps, turns and stops in the main game", "owner": "Daniel"},
-      {"id": "wake-up", "title": "Waking and getting up on the beach", "owner": "Alva"}]
+      {"id": "wake-up", "title": "Waking and getting up on the beach", "owner": "Alva"},
+      {"id": "edge-fall", "title": "A proper fall off an edge, then a smooth change from walking", "owner": "Ivar"}]
 Q = [{"n": "118", "title": "Hero clips batch 2: landing, take-off and locomotion keyed in Blender"},
      {"n": "129", "title": "The game opens at the screen's full size after a windowed run"},
-     {"n": "70", "title": "Terrain shader"}]
+     {"n": "70", "title": "Terrain shader"},
+     {"n": "125", "title": "Check the Episode 01 ledges against the grab window"},
+     {"n": "128", "title": "Timeline lanes named by task, with the agent in brackets"}]
 
 
 def _t():
@@ -51,7 +54,7 @@ def test_the_coordinators_names_for_the_day():
              ("ivar", "instant jump take-off gate (6 states x 20)", "jump-gym"),
              ("alva", "Blender chain capture alva-wu-r0f-b wake-up-b", "wake-up"),
              ("design-110", "task 110: rehearsal rebuild 0699eeac", "run-end"),
-             ("task-107", "task 110 run-end rehearsal", "run-end"),
+             ("task-107", "task 110 run-end rehearsal on the isolated 8774 dashboard: cards a and b", "run-end"),
              ("theo", "task 70: ground stills, main vs task/ground-textures", "ground-textures")]
     for by, why, key in cases:
         assert t.place(by, why)["key"] == "task:" + key, (by, why)
@@ -113,10 +116,11 @@ def test_a_job_name_nobody_listed_never_falls_through_to_a_neighbouring_task():
                     ("alva", "Blender chain capture alva-brakestop-r0 tr-run-wallstop"),
                     ("daniel", "build daniel-wells-1234-playtest"), ("daniel", "wall run film"),
                     ("daniel", "build daniel-turning-1234-playtest"),
-                    ("ivar", "edge-fall gym first build"), ("ivar", "jump films for Albin"),
+                    ("ivar", "edge gym first build"), ("ivar", "jump films for Albin"),
                     ("theo", "ground stills for task 71"), ("clean-start", "new HUD build"),
                     ("bengt", "build gate repeats"), ("tilda", "Kimodo walk-90 seeds"),
-                    ("design-110", "task 110: village trader build")]:
+                    ("design-110", "task 110 windowed run-end trader"),
+                    ("ivar", "take-off film for the new ledge task")]:
         assert t.place(by, why)["task"] is None, (by, why)
 
 
@@ -127,3 +131,31 @@ def test_lane_numbers_show_on_hover_not_in_the_name():
     lab = pay["forecast"]["past"][0]["lane"]
     assert lab == "Hero clips batch 2: landing, take-off and locomotion keyed in Blender (Alva)"
     assert pay["forecast"]["lane_nums"] == {lab: "118"} and pay["forecast"]["past"][0]["lane_num"] == "118"
+
+
+def test_a_task_named_in_the_why_wins_over_a_rule():
+    """Tor 2026-12-31: a rule's words with another task named in the why must not land in the rule's task."""
+    t = _t()
+    assert t.place("ivar", "edge-fall gym on ij30 base")["key"] == "task:edge-fall"
+    assert t.place("daniel", "FarmTest well for task 125")["key"] == "task:125"
+    assert t.place("daniel", "wall proof for task 130")["task"] is None          # a task the queue doesn't have
+    assert t.place("clean-start", "batch HUD probe: build abc1234 for task 131")["task"] is None
+    assert t.place("design-110", "task 110: rehearsal rebuild 0699eeac")["key"] == "task:run-end"   # 110 is the rule's own
+    assert t.place("theo", "task 70: ground stills, main vs task/ground-textures")["key"] == "task:ground-textures"
+
+
+def test_a_session_jobs_own_task_names_it_alike_everywhere():
+    """tools/job.py --task: the timeline (running and finished), the queue board and Recent activity agree."""
+    pay = {"forecast": {"items": [{"agent": "task-107", "what": "lanes fix", "state": "running", "task": "128"}],
+                        "past": [{"agent": "task-107", "what": "lanes fix", "task": "128", "start": "2026-12-31T09:00:00+00:00"}]},
+           "completed": {"items": [{"by": "task-107", "what": "lanes fix", "task": "128"}]},
+           "pending": {"items": [{"owner": "task-107", "what": "lanes fix", "task": 128, "own_task": "128", "source": "tools/job.py",
+                                  "state": "running"},
+                                 {"owner": "alva", "what": "Blender chain capture alva-vault-r0 tr-vault", "task": 125,
+                                  "source": "the shared locks", "state": "ready"}]}}
+    lanes.apply(pay, MS, Q)
+    want = "Timeline lanes named by task, with the agent in brackets (Dashboard)"
+    assert {pay["forecast"]["items"][0]["lane"], pay["forecast"]["past"][0]["lane"], pay["completed"]["items"][0]["lane"],
+            pay["pending"]["items"][0]["lane"]} == {want}
+    assert pay["pending"]["items"][1]["lane"].startswith("Hero clips")          # a lock's number from its why doesn't win
+    assert pay["forecast"]["unplaced"] == []

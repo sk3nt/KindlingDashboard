@@ -37,22 +37,29 @@ _ALVA_JUMP = ("jump-stand-air|jump-stand-land-run|jump-stand-land-walk|jump-leap
               "tr-jump-mantle-stand|wall-settle-step")
 _ALVA_118 = ("tr-vault|tr-idle-run-rt|tr-idle-walk-h01rt|tr-sprint-idle-s01|tr-run-idle-s02|tr-run-idle-s02r|turn-180-L|"
              "turn-180-jog-L|tr-idle-jog-launch")
+# (holder, why, task, task numbers the rule accepts in the why). A why that names any other "task N", or another
+# milestone task's id (edge-fall), is not placed by a rule: what it names wins (Tor, 2026-12-31).
 RULES = [
-    (r"^(design-110|task-110|task-107)$", r"run-end rehearsal|rehearsal rebuild|windowed run-end", "run-end"),
-    (r"^daniel$", r"^route player line on task 110 build", "run-end"),
-    (r"^theo$", r"^task 70:", "ground-textures"),
-    (r"^clean-start$", r"^timescale ControlsTest build", "green-tests"),
-    (r"^clean-start$", r"^fullscreen-native (build|proof)", "129"),
-    (r"^clean-start$", r"^(clean-start|compile check task/clean-start|batch HUD probe)", "clean-start"),
-    (r"^bengt\b", r"^build health:|^TimingTest repeats", "health-check"),
-    (r"^ivar$", r"\bij\d+[a-z]?\b|^gym/instant-jump|^gym step 1 proof|^take-off|^old-jump baselines|^walk-00 feet film|^instant jump (first film|take-off gate|gate on)", "jump-gym"),
-    (r"^alva$", r"^Blender chain capture alva-wu-\S+ (wake-up|wake-up-b)$", "wake-up"),
-    (r"^alva$", r"^Blender chain capture \S+ (" + _ALVA_118 + r")$", "118"),
-    (r"^alva$", r"^Blender chain capture \S+ (" + _ALVA_JUMP + r")$", "jump-gym"),
-    (r"^alva$", r"^Blender chain capture alva-settle-\S+ idle$", "jump-gym"),
-    (r"^daniel$", r"^build daniel-(turn|timing|small)-|^build \w+ \(gym timing baseline\)", "steer-out"),
-    (r"^daniel$", r"^build daniel-(wellsw|gymfilm)-|^FarmTest well|^well suspects|^parapet film|^wall proof|^route plain line, old wall slide", "stuck-bot"),
-    (r"^tilda$", r"^Kimodo walk-180 seeds", "118"),
+    (r"^(design-110|task-110)$", r"^task 110: (rehearsal rebuild|run-end rehearsal|windowed run-end pictures)", "run-end", {"110"}),
+    (r"^task-107$", r"^task 110 run-end rehearsal on the isolated 8774 dashboard", "run-end", {"110"}),
+    (r"^daniel$", r"^route player line on task 110 build", "run-end", {"110"}),
+    (r"^theo$", r"^task 70: (ground stills|ground-textures route build|path fix round 1)", "ground-textures", {"70"}),
+    (r"^clean-start$", r"^timescale ControlsTest build [0-9a-f]{7,}", "green-tests", set()),
+    (r"^clean-start$", r"^fullscreen-native (build [0-9a-f]{7,}|proof: )", "129", set()),
+    (r"^clean-start$", r"^(clean-start(-land)? (build|stills|dashboard stills|first-picture stills)|compile check task/clean-start"
+                       r"|batch HUD probe: build )", "clean-start", set()),
+    (r"^bengt\b", r"^build health: route player of |^TimingTest repeats: Daniel's ", "health-check", set()),
+    # ij<N> are the instant-jump gym builds: a run on one is that gym's work (the coordinator: "jump-gym, all of them")
+    (r"^ivar$", r"\bij\d+[a-z]?\b|^gym/instant-jump |^gym step 1 proof|^instant jump (first film|take-off gate|gate )"
+                r"|^take-off gate baseline, old jump$|^walk-00 feet film for Albin$", "jump-gym", set()),
+    (r"^alva$", r"^Blender chain capture alva-wu-\S+ (wake-up|wake-up-b)$", "wake-up", set()),
+    (r"^alva$", r"^Blender chain capture \S+ (" + _ALVA_118 + r")$", "118", set()),
+    (r"^alva$", r"^Blender chain capture \S+ (" + _ALVA_JUMP + r")$", "jump-gym", set()),
+    (r"^alva$", r"^Blender chain capture alva-settle-\S+ idle$", "jump-gym", set()),
+    (r"^daniel$", r"^build daniel-(turn|timing|small)-[0-9a-f]{8}|^build [0-9a-f]{8} \(gym timing baseline\)", "steer-out", set()),
+    (r"^daniel$", r"^build daniel-(wellsw|gymfilm)-[0-9a-f]{8}|^FarmTest well |^well suspects |^parapet film|^wall proof"
+                  r"|^route plain line, old wall slide", "stuck-bot", set()),
+    (r"^tilda$", r"^Kimodo walk-180 seeds", "118", set()),
 ]
 NO_TASK = "No task yet"
 JOB_SOURCES = ("the shared locks", "tools/job.py", "the job runner")   # pending items that are jobs, not tasks
@@ -108,14 +115,18 @@ class Table:
         if task not in (None, ""):
             key, how = str(task).strip().lstrip("#"), "the job's own task"
         else:
-            for br, wr, k in RULES:
+            nums = {m.group(1) for m in _TASK_IN_WHY.finditer(w)}
+            ids = {i for i in self.names if "-" in i and re.search(r"(?<![\w-])" + re.escape(i) + r"(?![\w-])", w, re.I)}
+            for br, wr, k, ok_nums in RULES:
                 if re.search(br, b) and re.search(wr, w, re.I):
+                    if nums - ok_nums or ids - {k}:
+                        break                                 # it names another task: that wins below
                     key, how = k, "rule"
                     break
-            else:
-                m = _TASK_IN_WHY.search(w)
-                if m and m.group(1) in self.queue:
-                    key, how = m.group(1), "task number in the why"
+            if key is None:
+                named = [n for n in nums if n in self.queue] + sorted(ids)
+                if len(named) == 1 and not (nums - set(self.queue)):
+                    key, how = named[0], "named in the why"
         name = self.name(key)
         if name is None:
             return {"key": "none:" + who, "task": None, "agent": who, "how": "", "num": None}
@@ -163,7 +174,7 @@ def unplaced(rows_lists) -> list:
                 k = (r.get("lane_agent"), r.get("what") or r.get("why") or "")
                 if k not in seen:
                     seen.add(k)
-                    out.append({"agent": k[0], "what": k[1][:200], "start": r.get("start")})
+                    out.append({"agent": k[0], "what": k[1][:200], "start": r.get("start"), "end": r.get("end")})
     return out
 
 
@@ -186,7 +197,9 @@ def apply(payload: dict, milestone_tasks: list | None, queue_tasks: list | None)
     pall = (payload.get("pending") or {}).get("items") or []
     pend = [x for x in pall if x.get("state") == "scheduled" or x.get("source") in JOB_SOURCES]
     for x in pend:                                   # a job's task number came from its why: the rules come first
-        p = t.place(x.get("owner"), x.get("what"), None if x.get("source") in JOB_SOURCES else x.get("task"))
+        # one source for a job's task: tools/job.py --task as given (own_task); a lock item's number came from its why
+        own = x.get("own_task") if x.get("source") == "tools/job.py" else None if x.get("source") in JOB_SOURCES else x.get("task")
+        p = t.place(x.get("owner"), x.get("what"), own)
         x["lane_key"], x["lane_task"], x["lane_agent"], x["lane_num"] = p["key"], p["task"], p["agent"], p["num"]
     lists.append(pend)
     for x in pall:
