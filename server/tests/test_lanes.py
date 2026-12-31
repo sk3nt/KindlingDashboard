@@ -52,6 +52,9 @@ def test_the_coordinators_names_for_the_day():
              ("daniel", "build daniel-turn-64311b52-playtest", "steer-out"),
              ("daniel", "route player line on task 110 build (coordinator)", "run-end"),
              ("ivar", "instant jump take-off gate (6 states x 20)", "jump-gym"),
+             ("design-110", "task 110: rehearsal build 91fc8a71 (the rest hold rules)", "run-end"),
+             ("clean-start", "batch HUD probe: -batchmode -force-d3d11, build 3397448a, ~30 s, no window", "clean-start"),
+             ("bengt health 1a38b52ac5", "build health 1a38b52ac5: gameplay tests, route, Play launch", "health-check"),
              ("alva", "Blender chain capture alva-wu-r0f-b wake-up-b", "wake-up"),
              ("design-110", "task 110: rehearsal rebuild 0699eeac", "run-end"),
              ("task-107", "task 110 run-end rehearsal on the isolated 8774 dashboard: cards a and b", "run-end"),
@@ -120,6 +123,9 @@ def test_a_job_name_nobody_listed_never_falls_through_to_a_neighbouring_task():
                     ("theo", "ground stills for task 71"), ("clean-start", "new HUD build"),
                     ("bengt", "build gate repeats"), ("tilda", "Kimodo walk-90 seeds"),
                     ("design-110", "task 110 windowed run-end trader"),
+                    ("alva", "Blender chain capture alva-launch-w2 tr-idle-walk-launch"),
+                    ("ivar", "old main reference: run head-on into the wall (ws-run-00's place)"),
+                    ("bengt", "20 gameplay tests headless, one at a time, on Daniel's old-main player"),
                     ("ivar", "take-off film for the new ledge task")]:
         assert t.place(by, why)["task"] is None, (by, why)
 
