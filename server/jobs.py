@@ -75,19 +75,45 @@ def _read_events(sources: list) -> list[dict]:
         return []
 
 
+class _NoTasks(Exception):
+    """The queue read but held no tasks: shown as before, never kept."""
+    def __init__(self, text):
+        self.text = text
+
+
+def _queue_files(r: Path) -> list[Path]:
+    """Every file the queue reader may read: the index, header, order and each task file (an added or removed task
+    file changes the list, so it counts as a new version too)."""
+    d = r / "handover" / "queue"
+    try:
+        tasks = sorted((d / "tasks").glob("*.md"))
+    except OSError:
+        tasks = []
+    return [d / "kindling-task-queue.md", d / "header.md", d / "order.txt", *tasks]
+
+
+def _parse_queue_files(r: Path):
+    text = QS.read_queue(r)
+    tasks, _ = QS.parse_queue(text)
+    if not tasks:
+        raise _NoTasks(text)
+    return text, tasks, QS.task_bodies(text)
+
+
 def queue(sources: list):
+    """The queue's text, tasks and bodies, parsed once per version of its files (server/filecache.py). Each caller
+    gets its own list and dict; the task dicts are shared, so no caller may change one in place."""
     r = root()
     try:
-        text = QS.read_queue(r)
+        text, tasks, bodies = filecache.by_version("queue:" + str(r), _queue_files(r), lambda: _parse_queue_files(r))
     except (OSError, UnicodeDecodeError) as exc:
         sources.append(_src("queue", r / "handover/queue", False, f"unreadable: {exc}"))
         return "", [], {}
-    tasks, _ = QS.parse_queue(text)
-    if not tasks:
+    except _NoTasks as nt:
         sources.append(_src("queue", r / "handover/queue", False, "no tasks parsed"))
-        return text, [], {}
+        return nt.text, [], {}
     sources.append(_src("queue", r / "handover/queue"))
-    return text, tasks, QS.task_bodies(text)
+    return text, list(tasks), dict(bodies)
 
 
 # --- Needs you ---------------------------------------------------------------------------------------------------

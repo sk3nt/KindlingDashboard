@@ -143,3 +143,63 @@ def test_requests_at_once_get_whole_answers(tmp_path, monkeypatch):
     for t in ts: t.start()
     for t in ts: t.join()
     assert not errs and got == [500] * 16
+
+
+# --- the queue, kept per version of its files --------------------------------------------------------------------
+
+def _split_queue(r, tasks):
+    d = r / "handover" / "queue"; (d / "tasks").mkdir(parents=True)
+    (d / "header.md").write_text("# Queue\n\n", encoding="utf-8")
+    for n, title in tasks:
+        (d / "tasks" / f"{n}.md").write_text(f"### {n}. {title}\n\n- Status: todo\n\n", encoding="utf-8")
+    (d / "order.txt").write_text("".join(f"{n}\n" for n, _ in tasks), encoding="utf-8")
+    (d / "kindling-task-queue.md").write_text("index\n", encoding="utf-8")
+    for p in [*d.rglob("*")]:
+        if p.is_file(): _settle(p)
+    return d
+
+
+def _queue_root(tmp_path, monkeypatch, tasks):
+    d = _split_queue(tmp_path, tasks)
+    monkeypatch.setattr(jobs, "root", lambda: tmp_path)
+    filecache.clear()
+    calls = []
+    real = jobs._parse_queue_files
+    monkeypatch.setattr(jobs, "_parse_queue_files", lambda r: (calls.append(1), real(r))[1])
+    return d, calls
+
+
+def test_the_queue_is_parsed_once_per_version_of_its_files(tmp_path, monkeypatch):
+    d, calls = _queue_root(tmp_path, monkeypatch, [(1, "One"), (2, "Two")])
+    a = jobs.queue([]); b = jobs.queue([])
+    assert a == b and len(a[1]) == 2 and len(calls) == 1
+    p = d / "tasks" / "2.md"                                              # a task file edited
+    p.write_text(p.read_text(encoding="utf-8").replace("Two", "Two, renamed"), encoding="utf-8"); _settle(p, 5)
+    assert "Two, renamed" in jobs.queue([])[0] and len(calls) == 2
+    (d / "tasks" / "3.md").write_text("### 3. Three\n\n- Status: todo\n\n", encoding="utf-8")   # a task file added
+    with open(d / "order.txt", "a", encoding="utf-8") as f: f.write("3\n")
+    _settle(d / "tasks" / "3.md", 5); _settle(d / "order.txt", 5)
+    assert len(jobs.queue([])[1]) == 3 and len(calls) == 3
+
+
+def test_a_queue_written_just_now_is_read_afresh(tmp_path, monkeypatch):
+    d, calls = _queue_root(tmp_path, monkeypatch, [(1, "One")])
+    (d / "tasks" / "1.md").write_text("### 1. One again\n\n- Status: todo\n\n", encoding="utf-8")
+    jobs.queue([]); jobs.queue([])
+    assert len(calls) == 2
+
+
+def test_an_empty_queue_is_shown_as_before_and_not_kept(tmp_path, monkeypatch):
+    d, calls = _queue_root(tmp_path, monkeypatch, [])
+    src = []
+    assert jobs.queue(src)[1:] == ([], {}) and src[0]["reason"] == "no tasks parsed"
+    jobs.queue([])
+    assert len(calls) == 2
+
+
+def test_callers_get_their_own_task_list_and_bodies(tmp_path, monkeypatch):
+    _queue_root(tmp_path, monkeypatch, [(1, "One")])
+    _, tasks, bodies = jobs.queue([])
+    tasks.append({"x": 1}); bodies["x"] = "y"
+    _, tasks2, bodies2 = jobs.queue([])
+    assert len(tasks2) == 1 and "x" not in bodies2
