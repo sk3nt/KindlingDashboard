@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from server import engine  # noqa: F401  (engine on sys.path)
+from server import filecache
 from server import queue_state as QS
 
 from kindling import askguard, dashactions, events, jobview, locks, replies  # noqa: E402
@@ -54,12 +55,18 @@ def _without_withdrawn_scores(evs: list[dict]) -> list[dict]:
     return [e for e in evs if not (e.get("type") == "score" and e.get("event_id") in gone)] if gone else evs
 
 
+def _parse_events(p: Path) -> list[dict]:
+    return _without_withdrawn_scores([json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()])
+
+
 def _read_events(sources: list) -> list[dict]:
+    """Every event, parsed once per version of the file (server/filecache.py): a new list each call, but the event
+    dicts are shared between calls, so no caller may change one in place."""
     p = _events_path()
     try:
-        out = [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+        out = filecache.by_version("events:" + str(p), [p], lambda: _parse_events(p))
         sources.append(_src("events", p))
-        return _without_withdrawn_scores(out)
+        return list(out)
     except FileNotFoundError:
         sources.append(_src("events", p))
         return []
@@ -68,19 +75,45 @@ def _read_events(sources: list) -> list[dict]:
         return []
 
 
+class _NoTasks(Exception):
+    """The queue read but held no tasks: shown as before, never kept."""
+    def __init__(self, text):
+        self.text = text
+
+
+def _queue_files(r: Path) -> list[Path]:
+    """Every file the queue reader may read: the index, header, order and each task file (an added or removed task
+    file changes the list, so it counts as a new version too)."""
+    d = r / "handover" / "queue"
+    try:
+        tasks = sorted((d / "tasks").glob("*.md"))
+    except OSError:
+        tasks = []
+    return [d / "kindling-task-queue.md", d / "header.md", d / "order.txt", *tasks]
+
+
+def _parse_queue_files(r: Path):
+    text = QS.read_queue(r)
+    tasks, _ = QS.parse_queue(text)
+    if not tasks:
+        raise _NoTasks(text)
+    return text, tasks, QS.task_bodies(text)
+
+
 def queue(sources: list):
+    """The queue's text, tasks and bodies, parsed once per version of its files (server/filecache.py). Each caller
+    gets its own list and dict; the task dicts are shared, so no caller may change one in place."""
     r = root()
     try:
-        text = QS.read_queue(r)
+        text, tasks, bodies = filecache.by_version("queue:" + str(r), _queue_files(r), lambda: _parse_queue_files(r))
     except (OSError, UnicodeDecodeError) as exc:
         sources.append(_src("queue", r / "handover/queue", False, f"unreadable: {exc}"))
         return "", [], {}
-    tasks, _ = QS.parse_queue(text)
-    if not tasks:
+    except _NoTasks as nt:
         sources.append(_src("queue", r / "handover/queue", False, "no tasks parsed"))
-        return text, [], {}
+        return nt.text, [], {}
     sources.append(_src("queue", r / "handover/queue"))
-    return text, tasks, QS.task_bodies(text)
+    return text, list(tasks), dict(bodies)
 
 
 # --- Needs you ---------------------------------------------------------------------------------------------------
