@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from server import engine  # noqa: F401  (engine on sys.path)
+from server import filecache
 from server import queue_state as QS
 
 from kindling import askguard, dashactions, events, jobview, locks, replies  # noqa: E402
@@ -54,12 +55,18 @@ def _without_withdrawn_scores(evs: list[dict]) -> list[dict]:
     return [e for e in evs if not (e.get("type") == "score" and e.get("event_id") in gone)] if gone else evs
 
 
+def _parse_events(p: Path) -> list[dict]:
+    return _without_withdrawn_scores([json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()])
+
+
 def _read_events(sources: list) -> list[dict]:
+    """Every event, parsed once per version of the file (server/filecache.py): a new list each call, but the event
+    dicts are shared between calls, so no caller may change one in place."""
     p = _events_path()
     try:
-        out = [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+        out = filecache.by_version("events:" + str(p), [p], lambda: _parse_events(p))
         sources.append(_src("events", p))
-        return _without_withdrawn_scores(out)
+        return list(out)
     except FileNotFoundError:
         sources.append(_src("events", p))
         return []
