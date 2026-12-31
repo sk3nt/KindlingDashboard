@@ -13,7 +13,8 @@ MS = [{"id": "jump-gym", "title": "The new jump in the gym, ready for Steven", "
       {"id": "edge-fall", "title": "A proper fall off an edge, then a smooth change from walking", "owner": "Ivar"}]
 Q = [{"n": "118", "title": "Hero clips batch 2: landing, take-off and locomotion keyed in Blender"},
      {"n": "129", "title": "The game opens at the screen's full size after a windowed run"},
-     {"n": "70", "title": "Terrain shader"},
+     {"n": "70", "title": "Terrain material sets built in-house (PBR)"},
+     {"n": "110", "title": "Next fishing, gathering and trade slice"},
      {"n": "125", "title": "Check the Episode 01 ledges against the grab window"},
      {"n": "128", "title": "Timeline lanes named by task, with the agent in brackets"}]
 
@@ -122,10 +123,8 @@ def test_a_job_name_nobody_listed_never_falls_through_to_a_neighbouring_task():
                     ("ivar", "edge gym first build"), ("ivar", "jump films for Albin"),
                     ("theo", "ground stills for task 71"), ("clean-start", "new HUD build"),
                     ("bengt", "build gate repeats"), ("tilda", "Kimodo walk-90 seeds"),
-                    ("design-110", "task 110 windowed run-end trader"),
-                    ("alva", "Blender chain capture alva-launch-w2 tr-idle-walk-launch"),
-                    ("ivar", "old main reference: run head-on into the wall (ws-run-00's place)"),
-                    ("bengt", "20 gameplay tests headless, one at a time, on Daniel's old-main player"),
+
+
                     ("ivar", "take-off film for the new ledge task")]:
         assert t.place(by, why)["task"] is None, (by, why)
 
@@ -147,6 +146,7 @@ def test_a_task_named_in_the_why_wins_over_a_rule():
     assert t.place("daniel", "wall proof for task 130")["task"] is None          # a task the queue doesn't have
     assert t.place("clean-start", "batch HUD probe: build abc1234 for task 131")["task"] is None
     assert t.place("design-110", "task 110: rehearsal rebuild 0699eeac")["key"] == "task:run-end"   # 110 is the rule's own
+    assert t.place("daniel", "wall proof for task 110")["key"] == "task:run-end"                   # 110 -> run-end (map)
     assert t.place("theo", "task 70: ground stills, main vs task/ground-textures")["key"] == "task:ground-textures"
 
 
@@ -165,3 +165,22 @@ def test_a_session_jobs_own_task_names_it_alike_everywhere():
             pay["pending"]["items"][0]["lane"]} == {want}
     assert pay["pending"]["items"][1]["lane"].startswith("Hero clips")          # a lock's number from its why doesn't win
     assert pay["forecast"]["unplaced"] == []
+
+
+def test_queue_numbers_that_are_milestone_work_land_in_the_milestone_lane():
+    """The coordinator 2026-12-31: queue 70 is ground-textures, queue 110 is run-end; rules still come first."""
+    t = _t()
+    assert t.place("theo", "task 70: pair of TEST builds for batch-mode stills")["key"] == "task:ground-textures"
+    assert t.place("design-110", "task 110 windowed run-end trader")["key"] == "task:run-end"
+    assert t.place("someone", "anything", task="110")["key"] == "task:run-end"
+    assert t.place("someone", "anything", task="70")["num"] is None                  # a milestone lane has no number
+    assert t.place("ivar", "edge-fall check for task 110")["task"] is None            # two tasks named: no guess
+
+
+def test_the_coordinators_later_names_for_the_day():
+    t = _t()
+    assert t.place("bengt", "20 gameplay tests headless, one at a time, on Daniel's old-main player daniel-small")["key"] == "task:health-check"
+    assert t.place("alva", "Blender chain capture alva-launch-w2 tr-idle-walk-launch")["key"] == "task:118"
+    assert t.place("ivar", "old main reference: run head-on into the wall (ws-run-00's place)")["key"] == "task:jump-gym"
+    assert t.place("ivar", "old main reference: SlopeFallTest filmed (slides on the 18 deg ramp)")["key"] == "task:jump-gym"
+    assert t.place("ivar", "old main reference: a new film")["task"] is None

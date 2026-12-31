@@ -36,7 +36,7 @@ _ALVA_JUMP = ("jump-stand-air|jump-stand-land-run|jump-stand-land-walk|jump-leap
               "jump-leap-land-stand|jump-land-high|jump-block-B|jump-block-today|tr-jump-mantle-run|tr-jump-mantle-walk|"
               "tr-jump-mantle-stand|wall-settle-step")
 _ALVA_118 = ("tr-vault|tr-idle-run-rt|tr-idle-walk-h01rt|tr-sprint-idle-s01|tr-run-idle-s02|tr-run-idle-s02r|turn-180-L|"
-             "turn-180-jog-L|tr-idle-jog-launch")
+             "turn-180-jog-L|tr-idle-jog-launch|tr-idle-walk-launch")
 # (holder, why, task, task numbers the rule accepts in the why). A why that names any other "task N", or another
 # milestone task's id (edge-fall), is not placed by a rule: what it names wins (Tor, 2026-12-31).
 RULES = [
@@ -48,10 +48,12 @@ RULES = [
     (r"^clean-start$", r"^fullscreen-native (build [0-9a-f]{7,}|proof: )", "129", set()),
     (r"^clean-start$", r"^(clean-start(-land)? (build|stills|dashboard stills|first-picture stills)|compile check task/clean-start"
                        r"|batch HUD probe: )", "clean-start", set()),
-    (r"^bengt\b", r"^build health( [0-9a-f]{7,})?: |^TimingTest repeats: Daniel's ", "health-check", set()),
+    (r"^bengt\b", r"^build health( [0-9a-f]{7,})?: |^TimingTest repeats: Daniel's "
+                   r"|^\d+ gameplay tests headless, one at a time, on Daniel's old-main player", "health-check", set()),
     # ij<N> are the instant-jump gym builds: a run on one is that gym's work (the coordinator: "jump-gym, all of them")
     (r"^ivar$", r"\bij\d+[a-z]?\b|^gym/instant-jump |^gym step 1 proof|^instant jump (first film|take-off gate|gate )"
-                r"|^take-off gate baseline, old jump$|^walk-00 feet film for Albin$", "jump-gym", set()),
+                r"|^take-off gate baseline, old jump$|^walk-00 feet film for Albin$"
+                r"|^old main reference: (run head-on into the wall|SlopeFallTest filmed)", "jump-gym", set()),
     (r"^alva$", r"^Blender chain capture alva-wu-\S+ (wake-up|wake-up-b)$", "wake-up", set()),
     (r"^alva$", r"^Blender chain capture \S+ (" + _ALVA_118 + r")$", "118", set()),
     (r"^alva$", r"^Blender chain capture \S+ (" + _ALVA_JUMP + r")$", "jump-gym", set()),
@@ -62,6 +64,9 @@ RULES = [
     (r"^tilda$", r"^Kimodo walk-180 seeds", "118", set()),
 ]
 NO_TASK = "No task yet"
+# A queue number that is the same work as a milestone task (the coordinator, 2026-12-31): a "task N" in a why, or a
+# job's own --task N, lands in the milestone's lane. Rules run first, so a wording named for another task still wins.
+QUEUE_TO_MILESTONE = {"70": "ground-textures", "110": "run-end"}
 JOB_SOURCES = ("the shared locks", "tools/job.py", "the job runner")   # pending items that are jobs, not tasks
 _TASK_IN_WHY = re.compile(r"\btask (\d{1,4}[a-z]?)\b", re.I)
 
@@ -117,16 +122,17 @@ class Table:
         else:
             nums = {m.group(1) for m in _TASK_IN_WHY.finditer(w)}
             ids = {i for i in self.names if "-" in i and re.search(r"(?<![\w-])" + re.escape(i) + r"(?![\w-])", w, re.I)}
+            named = {QUEUE_TO_MILESTONE.get(n, n) for n in nums} | ids     # 110 and run-end are one task
             for br, wr, k, ok_nums in RULES:
                 if re.search(br, b) and re.search(wr, w, re.I):
-                    if nums - ok_nums or ids - {k}:
+                    if named - {k} - ok_nums:
                         break                                 # it names another task: that wins below
                     key, how = k, "rule"
                     break
-            if key is None:
-                named = [n for n in nums if n in self.queue] + sorted(ids)
-                if len(named) == 1 and not (nums - set(self.queue)):
-                    key, how = named[0], "named in the why"
+            if key is None and len(named) == 1 and not (nums - set(self.queue)):
+                key, how = next(iter(named)), "named in the why"
+        if key in QUEUE_TO_MILESTONE and QUEUE_TO_MILESTONE[key] in self.names:
+            key = QUEUE_TO_MILESTONE[key]
         name = self.name(key)
         if name is None:
             return {"key": "none:" + who, "task": None, "agent": who, "how": "", "num": None}
