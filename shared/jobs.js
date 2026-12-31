@@ -559,6 +559,8 @@ var kmJobs = (function(){
   // blocked/waiting"): server jobs.pending. States from records only; "state not recorded" where none says.
   var pendF=null;
   var ST_CLS={running:'run',ready:'rdy',scheduled:'sch',waiting_steven:'wst',waiting_other:'wot',blocked:'blk',unknown:'unk',parked:'prk'};
+  // Task 128: a job on the board carries its lane ("Task name (Agent)"); a queue task shows its owner as a name.
+  function pOwner(x){ return x.lane_agent||x.owner||'owner not recorded'; }
   function pItem(x, L, compact){
     var tl=x.task?'<a href="#T'+esc(x.task)+'" class="small">Task '+esc(x.task)+'</a>':'<span class="small jna">no task</span>';
     var st='<span class="wf-st '+ST_CLS[x.state]+'">'+esc(L[x.state]||x.state)+'</span>';
@@ -566,7 +568,7 @@ var kmJobs = (function(){
     var est=x.est_min!=null?'about '+esc(dur(x.est_min*60)):x.estimate?esc(clip(x.estimate,compact?60:160)):'';
     return '<li class="st-'+ST_CLS[x.state]+'"><span class="wh">'+esc(compact?clip(x.what,90):x.what)+'</span>'+
       '<span class="mt">'+st+(det?' <span class="small">'+det+'</span>':'')+'</span>'+
-      '<span class="mt">'+tl+' · <span class="small">'+esc(compact?clip(x.owner||'owner not recorded',40):(x.owner||'owner not recorded'))+'</span>'+(est?' · <span class="small">Estimate: '+est+'</span>':'')+
+      '<span class="mt">'+(x.lane?'<span class="small">'+esc(x.lane)+'</span>':tl+' · <span class="small">'+esc(compact?clip(pOwner(x),40):pOwner(x))+'</span>')+(est?' · <span class="small">Estimate: '+est+'</span>':'')+
       (compact?'':' · <span class="small jsrc">'+esc(x.source||'')+((x.also&&x.also.length)?' (also '+esc(x.also.join(', '))+')':'')+'</span>')+'</span></li>';
   }
   // Kanban (Steven 2026-12-12: "Queue: all pending work: convert to kanban board, remove "waiting on steven" items"):
@@ -576,12 +578,12 @@ var kmJobs = (function(){
     var tl=x.task?'<a href="#T'+esc(x.task)+'" class="small">Task '+esc(x.task)+'</a>':'<span class="small jna">no task</span>';
     var est=x.est_min!=null?'about '+esc(dur(x.est_min*60)):x.estimate?esc(clip(x.estimate,110)):'';
     return '<li class="kb-c st-'+ST_CLS[x.state]+'"><b class="wh">'+esc(clip(x.what,140))+'</b>'+(x.detail?'<span class="small">'+esc(clip(x.detail,140))+'</span>':'')+
-      '<span class="small">'+tl+' · '+esc(clip(x.owner||'owner not recorded',40))+'</span>'+(est?'<span class="small">Estimate: '+est+'</span>':'')+
+      '<span class="small">'+(x.lane?esc(x.lane):tl+' · '+esc(clip(pOwner(x),40)))+'</span>'+(est?'<span class="small">Estimate: '+est+'</span>':'')+
       '<span class="small jsrc">'+esc(clip(x.source||'',80))+'</span></li>';
   }
   function kbDone(x){
     var st=x.status==='ok'?'<span class="wf-pill fr">ok</span>':'<span class="wf-pill '+(x.status==='cancelled'||x.status==='released'?'':'bad')+'">'+esc(x.status)+'</span>';
-    return '<li class="kb-c st-done"><b class="wh">'+esc(clip(x.what,140))+'</b><span class="small">'+st+' '+esc(x.by)+(x.task?' · task '+esc(x.task):'')+' · ended '+esc(hmS(tOf(x.ended)))+'</span>'+
+    return '<li class="kb-c st-done"><b class="wh">'+esc(clip(x.what,140))+'</b><span class="small">'+st+' '+esc(x.lane||x.by)+(x.task&&!x.lane?' · task '+esc(x.task):'')+' · ended '+esc(hmS(tOf(x.ended)))+'</span>'+
       '<span class="small">Next: '+esc(clip(x.next.text,120))+'</span><span class="small jsrc">'+esc(x.resource)+'</span></li>';
   }
   function pendingHtml(P, C){
@@ -619,7 +621,7 @@ var kmJobs = (function(){
   function queuedCardLocks(d){
     var now=new Date(), it=[];
     (d.resources||[]).forEach(function(r){ (r.queue||r.waiters||[]).forEach(function(w,i){
-      it.push({pl:'#'+(i+1), what:plain(w.why)||'no reason given', by:w.by+(w.job?' (runner job)':''),
+      it.push({pl:'#'+(i+1), what:plain(w.why)||'no reason given', by:(w.lane||w.by)+(w.job?' (runner job)':''),
         est:(w.est_min!=null?'about '+w.est_min+' min':'no estimate'), line:(i+1)+' of '+(r.queue||r.waiters).length+' for '+r.name+(r.held?', after '+r.by:', free: it takes the lock at its next poll'),
         waited:'waiting '+mins(new Date(w.enqueued),now)+' min'+(w.priority?', priority':'')}); }); });
     (d.lanes||[]).forEach(function(l){ (l.active||[]).filter(function(j){ return j.state==='queued'; }).forEach(function(j,i,a){
@@ -628,7 +630,7 @@ var kmJobs = (function(){
     var h='<section class="wf-card" id="jqueued"><h3>Queued runs <span class="cnt">'+it.length+'</span></h3>';
     if(!it.length) return h+'<p class="small">Nothing queued: no run is waiting for a lock and the job runner has nothing queued.</p></section>';
     return h+'<ul class="wf-q">'+it.map(function(x){ return '<li><span class="pl" title="Place in line">'+x.pl+'</span><span class="wh">'+esc(x.what)+'</span>'+
-      '<span class="mt">Asked by <b>'+esc(x.by)+'</b> · '+esc(x.est)+'</span><span class="mt">'+esc(x.line)+(x.waited?' · '+esc(x.waited):'')+'</span></li>'; }).join('')+'</ul></section>';
+      '<span class="mt">Asked by <b>'+esc(x.lane||x.by)+'</b> · '+esc(x.est)+'</span><span class="mt">'+esc(x.line)+(x.waited?' · '+esc(x.waited):'')+'</span></li>'; }).join('')+'</ul></section>';
   }
   function benchCard(d, M){
     var now=new Date(), L=(M&&M.long_min)||30, R=d.resources||[], nh=R.filter(function(r){return r.held}).length;
@@ -642,12 +644,12 @@ var kmJobs = (function(){
         var time = est==null ? 'Held '+ran+' min; no estimate given' :
           end>now ? 'Held '+ran+' min of about '+est+' min; about '+mins(now,end)+' min left (ends about '+hmS(end)+')' :
           'Held '+ran+' min; '+mins(end,now)+' min over its '+est+' min estimate';
-        body='<p class="who"><b>'+esc(r.by)+'</b>'+(r.kind==='job'?' <span class="small">(runner job)</span>':'')+(r.stale?' <span class="wf-flag bad">stale</span>':'')+'</p>'+
+        body='<p class="who"><b>'+esc(r.lane||r.by)+'</b>'+(r.kind==='job'?' <span class="small">(runner job)</span>':'')+(r.stale?' <span class="wf-flag bad">stale</span>':'')+'</p>'+
           '<p class="why">'+(why?esc(why):'<span class="jna">no reason given</span>')+'</p>'+
           '<p class="tm'+(end&&end<now?' over':'')+'">'+time+(r.pid?'':(r.until?'; manual lock, expires '+hmS(new Date(r.until)):''))+'</p>'+
           (est!=null?'<span class="pb"><i'+(end<now?' class="over"':'')+' style="width:'+Math.min(100, 100*ran/Math.max(1,est))+'%"></i></span>':'');
       } else body='<p class="small">'+(Q.length?'Free; the next waiter takes it at its next poll.':'Free.')+'</p>';
-      if(Q.length) body+='<p class="wq">'+Q.length+' waiting (in Queued runs above), next: '+esc(Q[0].by)+(Q[0].est_min!=null?', about '+Q[0].est_min+' min':'')+'</p>';
+      if(Q.length) body+='<p class="wq">'+Q.length+' waiting (in Queued runs above), next: '+esc(Q[0].lane||Q[0].by)+(Q[0].est_min!=null?', about '+Q[0].est_min+' min':'')+'</p>';
       return '<li class="'+(r.held?'held':'free')+'"><div class="bh"><span class="nm">'+esc(r.name)+'</span><span class="wf-pill '+(r.held?'lk':'fr')+'">'+(r.held?'Locked':'Free')+'</span></div>'+body+'</li>';
     }).join('')+'</ul>';
     return h+'<p class="small jsrc">From the shared locks (tools/lock.py); estimates are the holder\'s and waiters\' own --est-min.</p></section>';
@@ -700,12 +702,12 @@ var kmJobs = (function(){
   function qTableHtml(F, d){
     var Q=F.items.filter(function(x){ return x.state==='queued'; }).sort(function(a,b){ var A=tOf(a.start),B=tOf(b.start); return (A?A:9e15)-(B?B:9e15); });
     var nx=F.next!=null?F.items[F.next]:null, h='<section class="wf-card" id="jqtable" data-pg="queue"><h3>Queue <span class="cnt">'+Q.length+'</span></h3>';
-    h+='<p class="small">'+(nx?'Finishes next: <b>'+esc(nx.agent)+'</b> on '+esc(nx.resource)+', '+esc(plain(nx.what)||'no reason given')+', done about <b>'+hmS(tOf(nx.end))+'</b>.':'No run has a known end time, so nothing can be named as finishing next.')+'</p>';
+    h+='<p class="small">'+(nx?'Finishes next: <b>'+esc(nx.lane||nx.agent)+'</b> on '+esc(nx.resource)+', '+esc(plain(nx.what)||'no reason given')+', done about <b>'+hmS(tOf(nx.end))+'</b>.':'No run has a known end time, so nothing can be named as finishing next.')+'</p>';
     var jq=[]; (d.lanes||[]).forEach(function(l){ (l.active||[]).filter(function(j){ return j.state==='queued'; }).forEach(function(j,i,a){ jq.push([l,j,i+1,a.length]); }); });
     if(!Q.length && !jq.length) return h+'<p class="small">Nothing queued: no run is waiting for a lock and the job runner has nothing queued.</p></section>';
     h+='<div class="wf-qt-wrap"><table class="wf-qt"><thead><tr><th>Place</th><th>Run</th><th>Asked by</th><th>Resource</th><th>Estimate</th><th>Predicted start</th><th>Predicted done</th></tr></thead><tbody>';
     Q.forEach(function(x){ var s=tOf(x.start), e=tOf(x.end);
-      h+='<tr'+(x===nx?' class="nx"':'')+'><td><span class="pl">#'+x.place+'</span></td><td>'+esc(plain(x.what)||'no reason given')+(x.priority?' <span class="wf-flag">priority</span>':'')+(x===nx?' <span class="wf-pill lk">finishes next</span>':'')+'</td><td>'+esc(x.agent)+(x.job?' (runner job)':'')+'</td>'+
+      h+='<tr'+(x===nx?' class="nx"':'')+'><td><span class="pl">#'+x.place+'</span></td><td>'+esc(plain(x.what)||'no reason given')+(x.priority?' <span class="wf-flag">priority</span>':'')+(x===nx?' <span class="wf-pill lk">finishes next</span>':'')+'</td><td>'+esc(x.lane||x.agent)+(x.job?' (runner job)':'')+'</td>'+
         '<td><i class="dot" style="background:'+resC(x.resource)+'"></i>'+esc(x.resource)+'</td><td>'+(x.est_min!=null?x.est_min+' min':'<span class="jna">unknown</span>')+'</td>'+
         '<td>'+(s?(x.earliest?'from ':'')+hmS(s):'<span class="jna">unknown</span>')+'</td><td>'+(e?(x.earliest?'from ':'')+hmS(e)+(x.past_stop?' <span class="wf-flag stop">past 22:00</span>':''):'<span class="jna">unknown</span>')+'</td></tr>'; });
     jq.forEach(function(q){ var l=q[0], j=q[1];
@@ -718,6 +720,9 @@ var kmJobs = (function(){
   var tlRange='today', fcData=null, TL_PPH={today:110, '3d':36, '7d':16};
   function tlScroll(){ var sc=document.querySelector('#jtl .wf-tl-scroll'), nw=document.querySelector('#jtl .mk.now'); if(!sc||!nw) return;
     var x=nw.getBoundingClientRect().left-sc.getBoundingClientRect().left+sc.scrollLeft; sc.scrollLeft=Math.max(0, x-sc.clientWidth*0.62); }
+  // Task 128 (Steven 2026-12-31): a lane is a task, "Task name (Agent)"; the agents are shown lighter, and a long
+  // name wraps in full (the title shows it on hover too).
+  function lnHtml(n){ var m=/^(.*) (\([^()]*\))$/.exec(n); return m?esc(m[1])+' <span class="ag">'+esc(m[2])+'</span>':esc(n); }
   function timelineHtml(F, P){
     var now=tOf(F.at)||new Date(), M=60000, H=3600000, it=F.items, pts=F.points||[];
     var sch=((P&&P.items)||[]).filter(function(x){ return x.state==='scheduled' && x.start && x.est_min!=null; });
@@ -731,18 +736,19 @@ var kmJobs = (function(){
     [de,hs].forEach(function(b){ if(b && b>now && b.getTime()-t1<20*M && b.getTime()-t1>0) t1=b.getTime()+15*M; });   // a boundary just past the forecast is brought in
     var span=t1-t0, X=function(t){ return Math.max(0,Math.min(100,(t-t0)/span*100)); };
     var lanes={}, order=[]; function lane(n){ if(!lanes[n]){ lanes[n]=[]; order.push(n); } return lanes[n]; }
-    it.filter(function(x){ return x.state==='running'; }).forEach(function(x){ lane(x.agent); });
+    it.filter(function(x){ return x.state==='running'; }).forEach(function(x){ lane(x.lane||x.agent); });
     it.forEach(function(x){ var e=tOf(x.end), s=tOf(x.start), q=tOf(x.enqueued);
-      lane(x.agent).push({x:x, a:(x.state==='queued'?(q||s||now):s).getTime(), z:(e?e.getTime():t1)}); });
-    past.forEach(function(p){ var s=tOf(p.start), e=tOf(p.end); if(s&&e) lane(p.agent||'job runner').push({p:p, a:Math.max(s.getTime(),t0), z:e.getTime()}); });
-    var ptl={}; pts.forEach(function(p){ lane(p.lane); (ptl[p.lane]=ptl[p.lane]||[]).push(p); });
-    sch.forEach(function(x){ var s=tOf(x.start).getTime(); lane(x.owner||'owner not recorded').push({s:x, a:s, z:s+x.est_min*M}); });
+      lane(x.lane||x.agent).push({x:x, a:(x.state==='queued'?(q||s||now):s).getTime(), z:(e?e.getTime():t1)}); });
+    past.forEach(function(p){ var s=tOf(p.start), e=tOf(p.end); if(s&&e) lane(p.lane||p.agent||'job runner').push({p:p, a:Math.max(s.getTime(),t0), z:e.getTime()}); });
+    var PTL={'Steven':'Steven\'s decisions, playtests and scores', 'game main':'Merges into the main game'}, ptn=function(p){ return PTL[p.lane]||p.lane; };
+    var ptl={}; pts.forEach(function(p){ var n=ptn(p); lane(n); (ptl[n]=ptl[n]||[]).push(p); });
+    sch.forEach(function(x){ var s=tOf(x.start).getTime(); lane(x.lane||x.owner||'owner not recorded').push({s:x, a:s, z:s+x.est_min*M}); });
     function tip(x){ var s=tOf(x.start), e=tOf(x.end);
       return (plain(x.what)||'no reason given')+'\n'+x.resource+' · '+(x.state==='running'?'running':'queued, #'+x.place+' in line')+'\nEstimate: '+(x.est_min!=null?x.est_min+' min':'unknown')+
         '\nStart: '+(s?(x.earliest?'no earlier than ':'')+hmS(s)+(x.state==='running'?'':' (predicted)'):'unknown')+'\nDone: '+(x.over_min?'unknown, '+x.over_min+' min past its estimate':e?(x.earliest?'no earlier than ':'')+hmS(e)+' (predicted)':'unknown')+(x.earliest?'\nThe run ahead is over its estimate, so these times are the earliest possible':'')+(x.past_stop?'\nCrosses the 22:00 hard stop':''); }
     var RL={today:'Today', '3d':'3 days', '7d':'7 days'};
     var h='<section class="wf-card" id="jtl" data-pg="queue"><h3>Timeline and forecast</h3><div class="wf-chips wf-tlr">'+['today','3d','7d'].map(function(r){ return '<button class="wf-chip'+(tlRange===r?' on':'')+'" data-j="tlr" data-r="'+r+'">'+RL[r]+'</button>'; }).join('')+'<span class="small">back in time; the forecast stays to the right of now</span></div>';
-    h+='<div class="wf-tl-scroll"><div class="wf-tl" style="min-width:'+Math.round(160+span/H*TL_PPH[tlRange])+'px">';
+    h+='<div class="wf-tl-scroll"><div class="wf-tl" style="min-width:'+Math.round(270+span/H*TL_PPH[tlRange])+'px">';
     var step=span>4*86400000?12*H:span>36*H?6*H:span>8*H?H:1800000, ax='';
     var tk=new Date(t0); tk.setMinutes(0,0,0); tk=tk.getTime(); while(tk<t0 || (step>=6*H && new Date(tk).getHours()%(step/H))) tk+=H;
     for(;tk<t1;tk+=step){ var dt=new Date(tk); ax+='<span class="tk'+(dt.getHours()===0?' day':'')+'" style="left:'+X(tk)+'%">'+(step>=6*H||dt.getHours()===0?dt.toLocaleDateString([], {weekday:'short', day:'numeric'})+(dt.getHours()?' '+hmS(dt):''):hmS(dt))+'</span>'; }
@@ -772,13 +778,16 @@ var kmJobs = (function(){
       });
       (ptl[n]||[]).forEach(function(p){ var t=tOf(p.at); bars+='<i class="pt k-'+esc(p.kind)+'" style="top:'+(rows.length?6+rows.length*30:8)+'px;left:'+X(t)+'%" data-tip="'+esc(p.what+'\n'+hm(p.at))+'"></i>'; });
       var ph=(ptl[n]&&ptl[n].length)?22:0;
-      h+='<div class="wf-tl-row" style="height:'+(rows.length*30+10+ph)+'px"><div class="ln" title="'+esc(n)+'">'+esc(n)+'</div><div class="tr">'+bars+'</div></div>';
+      h+='<div class="wf-tl-row" style="min-height:'+(rows.length*30+10+ph)+'px"><div class="ln'+(/^No task yet /.test(n)?' none':'')+'" title="'+esc(n)+'">'+lnHtml(n)+'</div><div class="tr">'+bars+'</div></div>';
     });
     h+='<div class="wf-tl-marks"><div class="ln"></div><div class="tr">'+marks+'</div></div></div></div>';
     var used={}; it.forEach(function(x){ used[x.resource]=1; });
     h+='<div class="wf-tl-key">'+Object.keys(used).map(function(r){ return '<span><i class="dot" style="background:'+resC(r)+'"></i>'+esc(r)+'</span>'; }).join('')+
       (off.length?'<span class="tl-off">'+esc(off.join(' · '))+'</span>':'')+'<span><i class="sw act"></i>ran so far</span><span><i class="sw fc"></i>forecast</span><span><i class="sw wait"></i>waiting</span><span><i class="sw over"></i>over estimate</span>'+(past.length?'<span><i class="sw pastrun"></i>finished (actual)</span>':'')+(pts.length?'<span><i class="pt k-merge sw0"></i>merge to main</span><span><i class="pt k-decision sw0"></i>decision</span><span><i class="pt k-playtest sw0"></i>playtest</span><span><i class="pt k-score sw0"></i>score</span>':'')+'</div>';
-    return h+'<p class="small jsrc">One lane per agent, named as lock.py --by and tools/job.py --by name it. Past bars are finished lock runs (lock history, task 116), session jobs and the job runner\'s jobs, from logs/events.jsonl, kept for 7 days; red is a failed exit or an abandoned hold. Points: game main\'s commits (git, first parent) and Steven\'s decisions, acceptances, send-backs, playtests and scores (events). Until lock history is merged, a lock run shows only while it is held. Hover a bar or point for its details.</p></section>';
+    var up=(F.unplaced||[]).filter(function(u){ var t=tOf(u.start); return !t || t.getTime()>=t0; });
+    if(F.lanes_error) h+='<p class="small wf-tl-unpl"><b>Lanes are the raw --by names:</b> the task table could not be built ('+esc(F.lanes_error)+').</p>';
+    if(up.length) h+='<div class="wf-tl-unpl"><b>No task yet: '+up.length+' job'+(up.length>1?'s':'')+' in this range</b> <span class="small">(no rule in the task table places them; the coordinator names their task)</span><ul>'+up.map(function(u){ return '<li>'+esc(u.agent)+': '+esc(plain(u.what)||'no reason given')+(u.start?' <span class="small">'+esc(hmS(tOf(u.start)))+'</span>':'')+'</li>'; }).join('')+'</ul></div>';
+    return h+'<p class="small jsrc">One lane per task, named "Task name (Agent)" from one table (server/lanes.py): the task from the job\'s own task, else the coordinator\'s rules on its holder and reason, else a "task N" in its reason; names from the milestones, then the queue. A job none of these places shows as "No task yet (Agent)" and is listed above. Past bars are finished lock runs (lock history, task 116), session jobs and the job runner\'s jobs, from logs/events.jsonl, kept for 7 days; red is a failed exit or an abandoned hold. Points: game main\'s commits (git, first parent) and Steven\'s decisions, acceptances, send-backs, playtests and scores (events). Until lock history is merged, a lock run shows only while it is held. Hover a bar or point for its details.</p></section>';
   }
   // Branches and where their builds are, below the playtest asks (Steven 2026-12-12). From /api/branches: git for the
   // branch, head and ahead/behind game main; the checkout's Builds folder for the newest build. Information only:
@@ -879,7 +888,7 @@ var kmJobs = (function(){
       var st=x.status==='ok'?'<span class="wf-pill fr">ok</span>':'<span class="wf-pill '+(x.status==='cancelled'||x.status==='released'?'':'bad')+'">'+esc(x.status)+'</span>';
       var nx=x.next.link?'<a class="nx t-'+esc(x.next.tag)+'" href="'+esc(x.next.link)+'">'+esc(x.next.text)+'</a>':'<span class="nx t-'+esc(x.next.tag)+'">'+esc(x.next.text)+'</span>';
       return '<li><div class="w"><b>'+esc(x.what)+'</b> <span class="small mono">'+esc(x.job)+'</span></div>'+
-        '<div class="small">'+esc(x.by)+(x.task?' · task '+esc(x.task):'')+' · '+esc(x.resource)+' · ended '+esc(hm(x.ended))+' · '+(x.kind==='lock'?'held ':'took ')+esc(dur(x.took_s))+(x.kind==='lock'&&x.waited_s!=null?' after waiting '+esc(dur(x.waited_s)):'')+(x.reason?' · '+esc(x.reason):'')+'</div>'+
+        '<div class="small">'+esc(x.lane||x.by)+(x.task&&!x.lane?' · task '+esc(x.task):'')+' · '+esc(x.resource)+' · ended '+esc(hm(x.ended))+' · '+(x.kind==='lock'?'held ':'took ')+esc(dur(x.took_s))+(x.kind==='lock'&&x.waited_s!=null?' after waiting '+esc(dur(x.waited_s)):'')+(x.reason?' · '+esc(x.reason):'')+'</div>'+
         '<div>'+st+' <span class="small">Next:</span> '+nx+'</div></li>'; }).join('')+'</ul>';
     return h+'<p class="small jsrc">From logs/events.jsonl: lock.released, lock.reaped and lock.release_failed (task 116), and job.finished and job.cancelled with job.started for the duration. Next steps: for a lock run naming a task, that task\'s queue record (awaiting acceptance, Steven\'s decision, sent back, done); for jobs, re-queues (retry_of), watcher to-dos and the job\'s status; exit 0 with no task reads done. Where none of those says, it reads "next step not recorded".</p></section>';
   }
