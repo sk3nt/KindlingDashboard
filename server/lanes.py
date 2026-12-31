@@ -40,15 +40,15 @@ _ALVA_118 = ("tr-vault|tr-idle-run-rt|tr-idle-walk-h01rt|tr-sprint-idle-s01|tr-r
 # (holder, why, task, task numbers the rule accepts in the why). A why that names any other "task N", or another
 # milestone task's id (edge-fall), is not placed by a rule: what it names wins (Tor, 2026-12-31).
 RULES = [
-    (r"^(design-110|task-110)$", r"^task 110: (rehearsal rebuild|run-end rehearsal|windowed run-end pictures)", "run-end", {"110"}),
+    (r"^(design-110|task-110)$", r"^task 110: (rehearsal (re)?build|run-end rehearsal|windowed run-end pictures)", "run-end", {"110"}),
     (r"^task-107$", r"^task 110 run-end rehearsal on the isolated 8774 dashboard", "run-end", {"110"}),
     (r"^daniel$", r"^route player line on task 110 build", "run-end", {"110"}),
     (r"^theo$", r"^task 70: (ground stills|ground-textures route build|path fix round 1)", "ground-textures", {"70"}),
     (r"^clean-start$", r"^timescale ControlsTest build [0-9a-f]{7,}", "green-tests", set()),
     (r"^clean-start$", r"^fullscreen-native (build [0-9a-f]{7,}|proof: )", "129", set()),
     (r"^clean-start$", r"^(clean-start(-land)? (build|stills|dashboard stills|first-picture stills)|compile check task/clean-start"
-                       r"|batch HUD probe: build )", "clean-start", set()),
-    (r"^bengt\b", r"^build health: route player of |^TimingTest repeats: Daniel's ", "health-check", set()),
+                       r"|batch HUD probe: )", "clean-start", set()),
+    (r"^bengt\b", r"^build health( [0-9a-f]{7,})?: |^TimingTest repeats: Daniel's ", "health-check", set()),
     # ij<N> are the instant-jump gym builds: a run on one is that gym's work (the coordinator: "jump-gym, all of them")
     (r"^ivar$", r"\bij\d+[a-z]?\b|^gym/instant-jump |^gym step 1 proof|^instant jump (first film|take-off gate|gate )"
                 r"|^take-off gate baseline, old jump$|^walk-00 feet film for Albin$", "jump-gym", set()),
